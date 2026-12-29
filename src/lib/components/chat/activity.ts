@@ -1,0 +1,21 @@
+/** Phrase for each tool; used by the interface and by the summary the model receives. */
+const LABELS: Record<string, { doing: string; did: string; failed: string; arg?: string }> = {
+	list_project: { doing: 'Looking at the project structure', did: 'Looked at the project structure', failed: 'Could not look at the project structure' },
+	read_file: { doing: 'Reading', did: 'Read', failed: 'Could not read', arg: 'path' },
+	write_file: { doing: 'Preparing', did: 'Proposed', failed: 'Could not propose', arg: 'path' },
+	edit_file: { doing: 'Preparing a change to', did: 'Proposed changing', failed: 'Could not propose a change to', arg: 'path' },
+	create_folder: { doing: 'Preparing the folder', did: 'Proposed the folder', failed: 'Could not propose the folder', arg: 'name' },
+	change_variable: { doing: 'Preparing a change to', did: 'Proposed changing', failed: 'Could not propose a change to', arg: 'key' },
+	propose_rule: { doing: 'Proposing a rule', did: 'Proposed a rule', failed: 'Could not propose a rule' },
+	search: { doing: 'Searching', did: 'Searched', failed: 'Could not search', arg: 'query' },
+	validate: { doing: 'Validating the project', did: 'Validated the project', failed: 'Could not validate the project' }
+};
+
+export function describeTool(name: string, args: Record<string, unknown>, state: 'doing' | 'did' | 'failed'): string {
+	const label = LABELS[name];
+	if (!label) return `Unknown tool: ${name}`;
+	const value = label.arg ? args[label.arg] : undefined;
+	if (typeof value !== 'string' || !value) return label[state];
+	const parent = name === 'create_folder' && typeof args.parent === 'string' && args.parent ? args.parent + '/' : '';
+	return `${label[state]} ${name === 'search' ? `"${value}"` : parent + value}`;
+}

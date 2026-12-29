@@ -1,0 +1,117 @@
+import { randomUUID } from 'node:crypto';
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { ChatMessage, ChatSession, ChatSessionMeta } from '#lib/types.ts';
+import { cacheDir } from './cache.ts';
+import { AppError } from '#lib/server/http.ts';
+
+/**
+ * A subsection stores in `inherited` a copy of the mother conversation (with whatever she had inherited)
+ * as it was when it was created. The model receives it before the own messages; what is written afterwards
+ * in the mother does not affect it, and resetting the subsection only erases its messages.
+ */
+export interface StoredSession extends ChatSession {
+	inherited: ChatMessage[];
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const emptyTitle = (parentId: string | null) => (parentId ? 'New subsection' : 'New conversation');
+
+async function fileOf(id: string): Promise<string> {
+	if (!UUID.test(id)) throw new AppError('The conversation identifier is not valid.', 400);
+	return path.join(await cacheDir('chat'), `${id}.json`);
+}
+
+export async function loadSession(id: string): Promise<StoredSession> {
+	const file = await fileOf(id);
+	let text: string;
+	try {
+		text = await readFile(file, 'utf8');
+	} catch (e) {
+		if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new AppError('That conversation does not exist.', 404);
+		throw e;
+	}
+	try {
+		return JSON.parse(text);
+	} catch {
+		throw new AppError(`The conversation file is damaged: ${file}`, 500);
+	}
+}
+
+export async function saveSession(session: StoredSession): Promise<void> {
+	const file = await fileOf(session.id);
+	session.updatedAt = new Date().toISOString();
+	const tmp = `${file}.${randomUUID()}.tmp`;
+	await writeFile(tmp, JSON.stringify(session, null, '\t'));
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await rename(tmp, file);
+		} catch (e) {
+			// Windows rejects the rename while another process is reading the file.
+			if (attempt === 5) throw e;
+			await new Promise((r) => setTimeout(r, 30 * attempt));
+		}
+	}
+}
+
+const metaOf = ({ id, title, parentId, createdAt, updatedAt }: StoredSession): ChatSessionMeta => ({
+	id, title, parentId, createdAt, updatedAt
+});
+
+export const publicSession = (s: StoredSession): ChatSession => ({ ...metaOf(s), messages: s.messages });
+
+export async function listSessions(): Promise<ChatSessionMeta[]> {
+	const names = (await readdir(await cacheDir('chat'))).filter((n) => n.endsWith('.json'));
+	const sessions = await Promise.all(names.map((n) => loadSession(n.slice(0, -5)).catch(() => null)));
+	return sessions
+		.filter((s) => s !== null)
+		.map(metaOf)
+		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function createSession(parentId: string | null): Promise<StoredSession> {
+	const parent = parentId ? await loadSession(parentId) : null;
+	const now = new Date().toISOString();
+	const session: StoredSession = {
+		id: randomUUID(), title: emptyTitle(parentId), parentId, createdAt: now, updatedAt: now, messages: [],
+		inherited: parent ? [...parent.inherited, ...parent.messages] : []
+	};
+	await saveSession(session);
+	return session;
+}
+
+export function titleFrom(text: string): string {
+	const line = text.trim().replace(/\s+/g, ' ');
+	return line.length > 60 ? line.slice(0, 59).trimEnd() + '…' : line;
+}
+
+/** Turns in course: only one per conversation. */
+const active = new Map<string, { signal: AbortSignal; finished: Promise<void> }>();
+
+export async function lockSession(id: string, signal: AbortSignal): Promise<() => void> {
+	// An already stopped turn is saving its partial answer: it is waited for instead of rejected.
+	for (let turn = active.get(id); turn; turn = active.get(id)) {
+		if (!turn.signal.aborted) throw new AppError('The AI is still answering in this conversation.', 409);
+		await turn.finished;
+	}
+	let finish = () => {};
+	const finished = new Promise<void>((resolve) => (finish = resolve));
+	active.set(id, { signal, finished });
+	return () => {
+		active.delete(id);
+		finish();
+	};
+}
+
+export async function resetSession(id: string): Promise<StoredSession> {
+	const release = await lockSession(id, new AbortController().signal);
+	try {
+		const session = await loadSession(id);
+		session.messages = [];
+		session.title = emptyTitle(session.parentId);
+		await saveSession(session);
+		return session;
+	} finally {
+		release();
+	}
+}

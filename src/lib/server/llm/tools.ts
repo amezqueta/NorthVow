@@ -1,0 +1,177 @@
+import { posix } from 'node:path';
+import { assertWritable, getProject, newDoc, readProjectFile, searchProject, slug } from '#lib/server/files.ts';
+import { ENTRY_DOCS } from '#lib/entries.ts';
+import { applyEdit, draftText, proposeEdit, proposeRule } from '#lib/server/proposals.ts';
+import { variableEdit, VARIABLES_PATH } from '#lib/server/variables.ts';
+import { parseValue } from '#lib/components/pages/variables.ts';
+import { runValidation } from '#lib/server/validation.ts';
+import { outline } from './outline.ts';
+
+/** Maximum delivered of a file at once; the rest is asked with from_line. */
+const MAX_READ = 60_000;
+const MAX_HITS = 60;
+
+const tool = (name: string, description: string, properties: Record<string, { type: string; description: string }>, required: string[]) => ({
+	type: 'function',
+	function: { name, description, parameters: { type: 'object', properties, required } }
+});
+const text = (description: string) => ({ type: 'string', description });
+
+export const TOOLS = [
+	tool('list_project', 'Lists all folders and files of .northvow with their type and description.', {}, []),
+	tool('read_file', 'Reads the text of a .northvow file.', {
+		path: text('Path relative to .northvow, with "/". Example: lighthouse/energy/energy.md'),
+		from_line: { type: 'integer', description: 'First line read (starts at 1). Only for long files.' }
+	}, ['path']),
+	tool('write_file', 'Proposes a new file or replacing one entirely. The person accepts or rejects it.', {
+		path: text('Path relative to .northvow, with "/". Example: lighthouse/energy/energy.md'),
+		content: text('Full content of the file, with its metadata.'),
+		reason: text('Why it is worth it, in one sentence.')
+	}, ['path', 'content', 'reason']),
+	tool('edit_file', 'Proposes changing a fragment of a file. The current text must match exactly and appear only once. The person accepts or rejects it.', {
+		path: text('Path relative to .northvow, with "/". Example: lighthouse/energy/energy.md'),
+		current_text: text('Exact fragment that is in the file now.'),
+		new_text: text('Text that replaces it. Empty to delete the fragment.'),
+		reason: text('Why it is worth it, in one sentence.')
+	}, ['path', 'current_text', 'new_text', 'reason']),
+	tool('change_variable', 'Proposes a value for a variable or creates a new one.', {
+		key: text('Key, like lighthouse.battery.'),
+		value: text('New value. A number is written with digits only.'),
+		unit: text('Unit, like «seconds». Only if it changes or is new.'),
+		purpose: text('What it is for. Only if it changes or is new.'),
+		reason: text('Why it is worth it, in one sentence.')
+	}, ['key', 'value', 'reason']),
+	tool('create_folder', 'Proposes a folder with the document that gives it context.', {
+		parent: text('Path of the folder where it is created; empty for the root of .northvow.'),
+		name: text('Folder title, like «The lighthouse».'),
+		description: text('What it contains, in one sentence.')
+	}, ['name', 'description']),
+	tool('propose_rule', 'Proposes a rule for rules.md, new or in place of another. Not applied until the person accepts it.', {
+		rule: text('The rule in one short imperative sentence, without explanations.'),
+		reason: text('What happens to the product if it is not followed, in fewer than fifteen words. Empty if evident.'),
+		replaces: text('Exact title of the rules.md rule it replaces, if there is already one on the same topic.'),
+		scope: text('Code paths it is limited to, like src/api/**. Empty if it applies always.'),
+		check: text('Command that verifies it, if one exists.')
+	}, ['rule']),
+	tool('search', 'Searches a text in the names and content of the project.', { query: text('Text searched for.') }, ['query']),
+	tool('validate', 'Says what is missing or failing before handing the project to the other AI.', {}, [])
+];
+
+export interface ToolOutput {
+	result: string;
+	/** Has left something to accept in Review. */
+	proposed: boolean;
+}
+
+type Args = Record<string, unknown>;
+
+function str(args: Args, key: string, optional = false): string {
+	const value = args[key];
+	if (typeof value === 'string') return value;
+	if (optional && value == null) return '';
+	throw new Error(`The argument "${key}" is missing or is not text.`);
+}
+
+const clean = (path: string) => posix.normalize(path.replace(/\\/g, '/')).replace(/^\/+/, '');
+
+/** What the file would say with what is already proposed in this conversation. Empty if it does not exist. */
+async function currentDraft(path: string, session: string | null): Promise<string> {
+	// A wrong rule repeats in all work sessions: it goes through its own tool.
+	if (path.replace(/[. ]+$/, '').toLowerCase() === ENTRY_DOCS.rules.path) throw new Error('You cannot write to rules.md. Use propose_rule.');
+	if (!/\.(md|json)$/i.test(path)) throw new Error('You can only propose changes in .md files and variables.json.');
+	await assertWritable(path);
+	return draftText(path, session);
+}
+
+export async function runTool(name: string, args: Args, session: string | null = null): Promise<ToolOutput> {
+	const read = (result: string): ToolOutput => ({ result, proposed: false });
+	const proposed = (result: string): ToolOutput => ({ result: `${result} The person still has to accept it.`, proposed: true });
+	switch (name) {
+		case 'list_project':
+			return read(outline((await getProject()).root).join('\n'));
+		case 'read_file': {
+			const path = clean(str(args, 'path'));
+			const draft = /\.md$/i.test(path) ? await draftText(path, session) : '';
+			const file = await readProjectFile(path).catch((e) => {
+				// It may be a file it just proposed itself.
+				if (draft && e?.code === 'ENOENT') return null;
+				throw e;
+			});
+			if (file?.type === 'image') return read('It is an image: there is no text to read.');
+			const from = Math.max(1, Number(args.from_line) || 1);
+			const own = draft || (file?.type === 'variables' ? await draftText(path, session) : file!.raw);
+			const rest = own.split('\n').slice(from - 1).join('\n');
+			if (rest.length <= MAX_READ) return read(rest || '(empty)');
+			const part = rest.slice(0, rest.lastIndexOf('\n', MAX_READ) + 1 || MAX_READ);
+			const next = from + part.split('\n').length - 1;
+			return read(`${part}\n[The file continues: read it again with from_line=${next}]`);
+		}
+		case 'write_file': {
+			const path = clean(str(args, 'path'));
+			const after = str(args, 'content');
+			const current = await currentDraft(path, session);
+			if (current === after) throw new Error('The file already says that.');
+			await proposeEdit(session, current ? `Rewrite ${path}` : `Create ${path}`, str(args, 'reason', true), { path, before: current || null, after });
+			return proposed(`Proposed ${path}.`);
+		}
+		case 'edit_file': {
+			const path = clean(str(args, 'path'));
+			const current = await currentDraft(path, session);
+			if (!current) throw new Error('That file does not exist. Use list_project to see the paths.');
+			const lf = (s: string) => s.replace(/\r\n/g, '\n');
+			const before = lf(str(args, 'current_text'));
+			const after = lf(str(args, 'new_text'));
+			if (!before) throw new Error('The argument "current_text" is empty.');
+			const count = current.split(before).length - 1;
+			if (!count) throw new Error('That text was not found. Read the file and copy the exact fragment.');
+			if (count > 1) throw new Error(`That text appears ${count} times. Include more context so it is unique.`);
+			applyEdit(current, { path, before, after });
+			await proposeEdit(session, `Change ${path}`, str(args, 'reason', true), { path, before, after });
+			return proposed(`Proposed the change in ${path}.`);
+		}
+		case 'change_variable': {
+			const key = str(args, 'key').trim();
+			const { type: _, value } = parseValue(typeof args.value === 'string' ? args.value : JSON.stringify(args.value ?? ''));
+			const edit = variableEdit(await draftText(VARIABLES_PATH, session), key, {
+				value, unit: str(args, 'unit', true) || undefined, description: str(args, 'purpose', true) || undefined
+			});
+			if (!edit) throw new Error('The variable already has that value.');
+			await proposeEdit(session, `Change ${key}`, str(args, 'reason', true), edit);
+			return proposed(`Proposed ${key} = ${JSON.stringify(value)}.`);
+		}
+		case 'create_folder': {
+			const title = str(args, 'name');
+			const name = slug(title);
+			if (!name) throw new Error('The name needs letters or numbers.');
+			const parent = clean(str(args, 'parent', true) || '.').replace(/^\.$/, '');
+			if (parent && !(await getProject()).paths.some((p) => p.startsWith(`${parent}/`)) && !(await draftText(`${parent}/${posix.basename(parent)}.md`, session))) {
+				throw new Error(`The folder ${parent} does not exist.`);
+			}
+			const path = `${parent ? `${parent}/` : ''}${name}/${name}.md`;
+			if (await currentDraft(path, session)) throw new Error(`${path} already exists.`);
+			const description = str(args, 'description');
+			await proposeEdit(session, `Create the folder «${title.trim()}»`, description, { path, before: null, after: newDoc(title, description) });
+			return proposed(`Proposed the folder ${path}.`);
+		}
+		case 'propose_rule': {
+			const { title } = await proposeRule(str(args, 'rule'), {
+				reason: str(args, 'reason', true), scope: str(args, 'scope', true), check: str(args, 'check', true)
+			}, session, str(args, 'replaces', true));
+			return proposed(`Proposed the rule «${title}».`);
+		}
+		case 'search': {
+			const hits = await searchProject(str(args, 'query'));
+			if (!hits.length) return read('No results.');
+			const shown = hits.slice(0, MAX_HITS).map((h) => `- ${h.path}${h.line ? `:${h.line}` : ''} (${h.kind}) ${h.snippet || h.title}`);
+			if (hits.length > MAX_HITS) shown.push(`[There are ${hits.length - MAX_HITS} more results: refine the search]`);
+			return read(shown.join('\n'));
+		}
+		case 'validate': {
+			const { ok, checks } = await runValidation();
+			const list = checks.map((c) => `- ${c.ok ? 'OK' : 'Pending'}: ${c.name}${c.ok || !c.detail ? '' : ` → ${c.detail}`}`);
+			return read([ok ? 'Nothing prevents starting.' : 'Something prevents starting.', ...list].join('\n'));
+		}
+		default:
+			throw new Error(`The tool "${name}" does not exist.`);
+	}
+}

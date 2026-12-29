@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+/.svelte-kit/
+/build/
+
+# Local settings
+.env
+.env.*
+!.env.example
+
+# NorthVow: private data of this machine (conversations, AI log, trash, backups).
+# The rest of .northvow is the project documentation and is committed.
+**/.northvow/.cache/
+/.northvow/chat/
+/.northvow/debug/
+*.local.json
+
+# Logs, editors and system files
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+---
+description: What the AI is doing at each moment
+---
+
+# AI bar
+
+It is at the bottom of the whole web app. It says whether the AI is idle, thinking or disconnected and how many proposals there are to review. While it thinks, it shows what it is comparing, the seconds elapsed and a moving icon. Expanding it shows the steps and what it is thinking, and it can be stopped.
+
+- The person always knows whether the AI is busy and with what. A local model can take minutes.
+
+## How it will look
+
+![Bar expanded while the AI thinks](status-bar.png)
