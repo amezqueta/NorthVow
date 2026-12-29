@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Check, Circle } from '@lucide/svelte';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import { errorMessage } from '#lib/components/pages/util.ts';
@@ -17,11 +18,32 @@
 	const busy = $derived(
 		chat.running ? { doing: `${chat.running.doing ?? 'Writing'}, in the chat`, since: chat.running.startedAt, review: false }
 		: asking ? { doing: `Answering "${review.proposals.find((p) => p.id === asking[0])?.title ?? 'a proposal'}"`, since: asking[1].since, review: false }
-		: sketching.since ? { doing: 'Drawing the sketch', since: sketching.since, review: false }
+		: sketching.since ? { doing: sketching.doing, since: sketching.since, review: false }
 		: s?.status === 'thinking' ? { doing: `${s.doing}${s.subject !== ALL && !s.doing.includes(s.subject) ? ` for ${subject}` : ''}`, since: s.startedAt ?? now, review: true }
 		: null
 	);
 	const seconds = $derived(busy ? Math.max(0, Math.floor((now - busy.since) / 1000)) : 0);
+
+	const reviewing = $derived(s?.status === 'thinking');
+	/** What it thought can still be read when it finishes. */
+	const readable = $derived(reviewing || !!s?.thinking);
+	let box = $state<HTMLElement>();
+	/** New text pulls down only while the person is at the end. */
+	let atEnd = true;
+
+	$effect.pre(() => {
+		// Measured before the new text goes in.
+		const el = untrack(() => box);
+		if (s && el) atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 20;
+	});
+	$effect(() => {
+		if (s && box && atEnd) box.scrollTop = box.scrollHeight;
+	});
+
+	function toggle() {
+		open = !open;
+		atEnd = true;
+	}
 
 	$effect(() => {
 		// Every second while it thinks; otherwise it is enough for "2 min ago".
@@ -60,10 +82,10 @@
 </script>
 
 <div class="wrap">
-	{#if open && busy?.review && s}
+	{#if open && readable && s}
 		<section class="detail" aria-label="What the AI is doing">
 			<div>
-				<h3>Reviewing {subject}</h3>
+				<h3>{reviewing ? 'Reviewing' : s.status === 'idle' ? 'Reviewed' : 'Review of'} {subject}</h3>
 				<ul>
 					{#each s.steps as step, i (i)}
 						<li class={step.state.replace(' ', '-')}>
@@ -74,9 +96,9 @@
 				</ul>
 			</div>
 			<div>
-				<h3>What it is thinking</h3>
-				<p class="thinking">{s.thinking || 'Reading the documents. The model may take a little while to start.'}</p>
-				<button class="btn" onclick={stop}>Stop</button>
+				<h3>{reviewing ? 'What it is thinking' : 'What it thought'}</h3>
+				<p class="thinking" bind:this={box}>{s.thinking || 'Reading the documents. The model may take a little while to start.'}</p>
+				{#if reviewing}<button class="btn" onclick={() => run('stop')}>Stop</button>{/if}
 			</div>
 		</section>
 	{/if}
@@ -86,7 +108,7 @@
 			{#if busy}
 				<span class="spin"></span><b>Thinking</b><span class="text">{busy.doing}</span>
 			{:else if !s}
-				<span class="dot off"></span><b>No connection to NorthVow</b><span class="text">Check that the web is still running.</span>
+				<span class="dot off"></span><b>No connection to Projectbook</b><span class="text">Check that the web is still running.</span>
 			{:else if s.status === 'offline'}
 				<span class="dot off"></span><b>AI disconnected</b>
 				<span class="text" title={s.error}>{s.error} {s.waiting ? 'Your changes are saved and will be reviewed when it returns.' : 'What you change is saved and will be reviewed when it returns.'}</span>
@@ -104,9 +126,9 @@
 		{#if busy}<span class="time" aria-hidden="true">{seconds} s</span>{/if}
 		<div class="right">
 			{#if failed}<span class="error-text">{failed}</span>{/if}
+			{#if readable}<button aria-expanded={open} onclick={toggle}>{open ? 'Hide' : reviewing ? 'See what it is thinking' : 'See what it thought'}</button>{/if}
 			{#if busy}
-				{#if busy.review}<button aria-expanded={open} onclick={() => (open = !open)}>{open ? 'Hide' : 'See what it is thinking'}</button>
-				{:else}<button onclick={stop}>Stop</button>{/if}
+				{#if !busy.review}<button onclick={stop}>Stop</button>{/if}
 			{:else if s && s.status !== 'idle'}
 				<button onclick={() => run('retry')}>{s.status === 'stopped' ? 'Review now' : 'Retry'}</button>
 			{/if}
@@ -147,6 +169,9 @@
 	li > :global(svg) { flex: none; }
 	.running { color: var(--text); }
 	.pending { color: var(--text-faint); }
-	.thinking { max-height: 120px; margin: 0 0 12px; overflow: hidden; display: flex; flex-direction: column-reverse; font-size: 14px; color: var(--text-dim); overflow-wrap: anywhere; }
+	.thinking {
+		max-height: min(260px, 30vh); margin: 0 0 12px; padding-right: 12px; overflow-y: auto; scrollbar-width: auto; scrollbar-color: var(--text-faint) transparent;
+		font-size: 14px; color: var(--text-dim); white-space: pre-wrap; overflow-wrap: anywhere;
+	}
 	@media (max-width: 700px) { .text { display: none; } }
 </style>

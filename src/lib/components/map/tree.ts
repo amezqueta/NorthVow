@@ -1,5 +1,6 @@
 import { mapPage } from '#lib/doc.ts';
-import type { Doc, FolderNode, ProjectInfo, Proposal } from '#lib/types.ts';
+import { isDesign } from '#lib/design.ts';
+import type { Doc, FileEntry, FolderNode, ProjectInfo, Proposal } from '#lib/types.ts';
 
 /** A folder or a loose document, as it appears on the map. */
 export interface MapNode {
@@ -11,6 +12,8 @@ export interface MapNode {
 	title: string;
 	description: string;
 	image: string | null;
+	/** Its first design, shown if there is no image. */
+	design: FileEntry | null;
 	doc: Doc | null;
 	/** null if it is a loose document. */
 	folder: FolderNode | null;
@@ -25,6 +28,7 @@ export function buildTree(info: ProjectInfo): MapNode {
 	const docs = new Map(info.docs.map((d) => [d.path, d]));
 	const walk = (f: FolderNode, parent: string | null, depth: number): MapNode => ({
 		id: f.path, parent, depth, title: f.title, description: f.description, image: f.image,
+		design: (f.path && f.files.find((x) => isDesign(x.path))) || null,
 		doc: docs.get(f.mainDoc ?? '') ?? null,
 		folder: f,
 		href: mapPage(f.path),
@@ -33,14 +37,14 @@ export function buildTree(info: ProjectInfo): MapNode {
 			...f.files.filter((x) => x.type === 'markdown' && x.path !== f.mainDoc).map((x): MapNode => {
 				const doc = docs.get(x.path) ?? null;
 				const image = doc?.links.find((l) => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(l)) ?? null;
-				return { id: x.path, parent: f.path, depth: depth + 1, title: doc?.title ?? x.name, description: x.description, image, doc, folder: null, href: mapPage(x.path), children: [] };
+				return { id: x.path, parent: f.path, depth: depth + 1, title: doc?.title ?? x.name, description: x.description, image, design: null, doc, folder: null, href: mapPage(x.path), children: [] };
 			})
 		]
 	});
 	const root = walk(info.root, null, 0);
 	if (info.paths.includes(VARIABLES)) root.children.push({
 		id: VARIABLES, parent: '', depth: 1, title: 'Variables', description: 'Data that repeats, each written only once',
-		image: null, doc: null, folder: null, href: mapPage(VARIABLES), children: []
+		image: null, design: null, doc: null, folder: null, href: mapPage(VARIABLES), children: []
 	});
 	return root;
 }

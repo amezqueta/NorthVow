@@ -1,4 +1,4 @@
-/** Parts of a .northvow document: metadata, sections and index. Everything works with "\n" breaks. */
+/** Parts of a _projectbook document: metadata, sections and index. Everything works with "\n" breaks. */
 
 import { splitSections } from './entries.ts';
 
@@ -9,7 +9,7 @@ export interface Meta {
 	cover: string;
 }
 
-// Section titles written into .northvow documents.
+// Section titles written into _projectbook documents.
 export const VIEWS = 'How it will look';
 export const INDEX = 'Index';
 
@@ -34,7 +34,7 @@ function unquote(s: string): string {
 /** Quoted only if YAML would read it another way. */
 const quote = (s: string) => (/^[\s"'`\-\?:,[\]{}#&*!|>%@]|:\s|:$|\s#/.test(s) ? JSON.stringify(s) : s);
 
-/** Separates the metadata from the text. rest keeps the field lines NorthVow does not know. */
+/** Separates the metadata from the text. rest keeps the field lines Projectbook does not know. */
 export function splitFront(text: string): { meta: Meta; rest: string[]; body: string } {
 	const meta: Meta = { description: '', cover: '' };
 	const m = FRONT.exec(text);
@@ -73,7 +73,7 @@ export function withMeta(text: string, patch: Partial<Meta>): string {
 // --- Sections ---
 
 /** Lines "## title" takes, not counting code blocks. end is the first line that no longer belongs to it. */
-function locate(lines: string[], title: string): { start: number; end: number } | null {
+export function sectionAt(lines: string[], title: string): { start: number; end: number } | null {
 	let fence = '';
 	let start = -1;
 	for (const [i, line] of lines.entries()) {
@@ -90,20 +90,20 @@ function locate(lines: string[], title: string): { start: number; end: number } 
 
 export function getSection(text: string, title: string): string {
 	const lines = text.split('\n');
-	const at = locate(lines, title);
+	const at = sectionAt(lines, title);
 	return at ? lines.slice(at.start + 1, at.end).join('\n').trim() : '';
 }
 
 /** Replaces the content of a section. Empty removes it; if it does not exist, it is added at the end or before another. */
 export function setSection(text: string, title: string, content: string, before: string[] = []): string {
 	const lines = text.split('\n');
-	const at = locate(lines, title);
+	const at = sectionAt(lines, title);
 	const block = content.trim() ? [`## ${title}`, '', ...content.trim().split('\n'), ''] : [];
 	if (at) {
 		if (block.length) block[0] = lines[at.start];
 		lines.splice(at.start, at.end - at.start, ...block);
 	} else if (block.length) {
-		const next = before.map((t) => locate(lines, t)).filter((x) => x !== null).sort((a, b) => a.start - b.start)[0];
+		const next = before.map((t) => sectionAt(lines, t)).filter((x) => x !== null).sort((a, b) => a.start - b.start)[0];
 		if (next) lines.splice(next.start, 0, ...block);
 		else return `${text.trimEnd()}\n\n${block.join('\n')}`;
 	}
@@ -117,14 +117,14 @@ export const withoutSections = (text: string, titles: string[]) => titles.reduce
 export function addParagraph(text: string, paragraph: string): string {
 	const lines = text.split('\n');
 	const { sections } = splitSections(splitFront(text).body);
-	const at = sections.length ? locate(lines, sections[0].title) : null;
+	const at = sections.length ? sectionAt(lines, sections[0].title) : null;
 	const [before, after] = at ? [lines.slice(0, at.start), lines.slice(at.start)] : [lines, []];
 	return `${before.join('\n').trimEnd()}\n\n${paragraph.trim()}\n${after.length ? `\n${after.join('\n')}` : ''}`;
 }
 
 // --- Hand editing ---
 
-/** What the person edits: neither the metadata nor the index, which NorthVow writes on its own. */
+/** What the person edits: neither the metadata nor the index, which Projectbook writes on its own. */
 export function editable(text: string): { description: string; body: string } {
 	const { meta, body } = splitFront(text.replace(/\r\n?/g, '\n'));
 	return { description: meta.description, body: setSection(body, INDEX, '').trim() };
@@ -155,13 +155,14 @@ export function setIndex(text: string, entries: IndexEntry[]): string {
 	return next.trimEnd() === text.trimEnd() ? text : next;
 }
 
-/** Comparable text: without the index, which NorthVow writes, and without trailing-space differences. */
+/** Comparable text: without the index, which Projectbook writes, and without trailing-space differences. */
 export const comparable = (text: string) =>
 	setSection(text.replace(/\r\n?/g, '\n'), INDEX, '').replace(/[ \t]+$/gm, '').trimEnd();
 
 /** The web page where a file is seen. */
 export function pageOf(path: string): string {
 	if (path === 'variables.json') return '/variables';
+	if (/\.html?$/i.test(path)) return `/design?path=${encodeURIComponent(path)}`;
 	return /\.md$/i.test(path) ? mapPage(path) : `/document?path=${encodeURIComponent(path)}`;
 }
 

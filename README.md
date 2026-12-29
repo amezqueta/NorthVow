@@ -1,13 +1,13 @@
-# NorthVow
+# Projectbook
 
 [![CI](https://github.com/amezqueta/NorthVow/actions/workflows/ci.yml/badge.svg)](https://github.com/amezqueta/NorthVow/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 Local web app where everything about a game, a website or a tool lives in a single place before you build it. You see it on a map, a critical AI helps you define it, and the AI that builds it reads it from a short `AGENTS.md`.
 
-![The whole project on a map, with the state of each folder](.northvow/screens/map/map.png)
+![The whole project on a map, with the state of each folder](_projectbook/screens/map/map.png)
 
-It is all plain files inside a `.northvow` folder in your project, so it travels with Git and you can edit it by hand.
+It is all plain files inside a `_projectbook` folder in your project, so it travels with Git and you can edit it by hand.
 
 ## Getting started
 
@@ -20,55 +20,59 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5273. You will see NorthVow's own project, which is a good example to look around in.
+Open http://localhost:5273. You will see Projectbook's own project, which is a good example to look around in.
 
-To open your project instead, copy [.env.example](.env.example) as `.env` and set `NORTHVOW_ROOT` to its folder. It does not need a `.northvow` folder yet: NorthVow helps you create it.
+To open your project, click the name at the top left and choose **Open folder…** It opens in a new tab, and from then on it is in that same menu. It does not need a `_projectbook` folder yet: Projectbook helps you create it.
+
+To start always with your project, copy [.env.example](.env.example) as `.env` and set `PROJECTBOOK_ROOT` to its folder.
 
 For the compiled version: `npm run build` and then `npm start`.
 
 ## The AI
 
-Chat, change review and sketches need an AI server with an OpenAI-compatible API, on your machine or online. By default NorthVow looks for it at `http://127.0.0.1:8080/v1`. Without it, the rest of the app works the same.
+Chat, change review, sketches and designs need an AI server with an OpenAI-compatible API, on your machine or online. By default Projectbook looks for it at `http://127.0.0.1:8080/v1`. Without it, the rest of the app works the same.
 
 | Variable | What it is for | Default |
 | --- | --- | --- |
-| `NORTHVOW_ROOT` | Project folder that is opened | The current folder |
-| `NORTHVOW_LLM_URL` | Address of the AI server | `http://127.0.0.1:8080/v1` |
-| `NORTHVOW_LLM_MODEL` | Model to use. Required with a key | The first one the server offers |
-| `NORTHVOW_LLM_KEY` | Key, for services that ask for one | None |
+| `PROJECTBOOK_ROOT` | Project folder that is opened on starting | The current folder |
+| `PROJECTBOOK_LLM_URL` | Address of the AI server | `http://127.0.0.1:8080/v1` |
+| `PROJECTBOOK_LLM_MODEL` | Model to use. Required with a key | The first one the server offers |
+| `PROJECTBOOK_LLM_KEY` | Key, for services that ask for one | None |
 
 For a service with a key, such as OpenRouter, put this in `.env`:
 
 ```sh
-NORTHVOW_LLM_URL=https://openrouter.ai/api/v1
-NORTHVOW_LLM_MODEL=the-model-you-choose
-NORTHVOW_LLM_KEY=your-key
+PROJECTBOOK_LLM_URL=https://openrouter.ai/api/v1
+PROJECTBOOK_LLM_MODEL=the-model-you-choose
+PROJECTBOOK_LLM_KEY=your-key
 ```
 
 The AI reviews your changes on its own a few seconds after you make them, so a paid service may charge you for each review.
 
-The app is in English, but the AI answers in the language you write in.
+The app is in English, but the AI answers in the language you write in. In **Settings** you can choose another one. The documents it writes are always in English.
 
 ## Usage
 
 1. **Create the project:** pick game, web or tool and start with its folders. You can change them whenever you want.
 2. **Map:** drag it to move around and use the wheel to zoom. Click a card to read and edit everything in it. `Ctrl+F` searches the whole project.
-3. **Read everything, Variables and Questions:** the full text of the project, the data that repeats, and what is not clear yet.
+3. **Read everything, Variables and Questions:** the full text of the project, the data that repeats, and the doubts the AI has, each with answers to choose from.
 4. **Panes:** the two buttons at the top right of each section split it in two. Links open beside, at the exact spot.
-5. **Review:** the AI looks at each change and proposes what else would have to change, or warns about what clashes. You can ask it before deciding. Nothing changes until you accept it.
-6. **Hand off to the AI:** generates `AGENTS.md` at the root of your project.
+5. **Design:** from the card of a folder, say how a screen should look and the AI draws it. Drag and resize things by hand, or choose one and ask for a change.
+6. **Review:** the AI looks at each change and proposes what else would have to change, or warns about what clashes. You can ask it before deciding. Nothing changes until you accept it.
+7. **Hand off to the AI:** generates `AGENTS.md` at the root of your project.
 
-![A conflict found by the AI, a question about it and another solution](.northvow/functions/review/review.png)
+![A conflict found by the AI, a question about it and another solution](_projectbook/functions/review/review.png)
 
 ## Privacy
 
 - The app only listens on your machine. It has no password, so do not expose it to a network.
 - The text of your documents is sent only to the AI server you configure. The key stays in `.env`, which Git ignores.
-- Conversations, the AI log, unanswered questions and what you remove are kept in `.northvow/.cache`, which Git ignores. What you remove goes to `.northvow/.cache/trash`.
+- Conversations, the AI log, designs you have not accepted, unanswered questions and what you remove are kept in `_projectbook/.cache`, which Git ignores. What you remove goes to `_projectbook/.cache/trash`.
+- The list of recent projects is kept in your user folder, outside any project.
 
 ## Contributing
 
-Issues, forks and pull requests are welcome. [.northvow](.northvow/project.md) describes how NorthVow works and [AGENTS.md](AGENTS.md) sums it up for coding agents. If you change how something behaves, update its document too.
+Issues, forks and pull requests are welcome. [_projectbook](_projectbook/project.md) describes how Projectbook works and [AGENTS.md](AGENTS.md) sums it up for coding agents. If your change takes a decision, write it in its document as part of the same change.
 
 Before opening a pull request, check that these pass:
 
@@ -78,14 +82,14 @@ npm test
 npm run build
 ```
 
-`AGENTS.md` is generated: change `.northvow` and use **Hand off to the AI** instead of editing it.
+`AGENTS.md` is generated: change `_projectbook` and use **Hand off to the AI** instead of editing it.
 
 ## License
 
 Copyright (C) 2026 [DiceNook](https://dicenook.com/)
 
-[GPL-3.0-or-later](LICENSE). You can use, change and share NorthVow. If you distribute a modified version, it must be under the same license and include its source code.
+[GPL-3.0-or-later](LICENSE). You can use, change and share Projectbook. If you distribute a modified version, it must be under the same license and include its source code.
 
 ### Forks
 
-Forks are welcome under the license. Please give yours its own name, say that it is unofficial and based on NorthVow, and keep the DiceNook copyright notice.
+Forks are welcome under the license. Please give yours its own name, say that it is unofficial and based on Projectbook, and keep the DiceNook copyright notice.

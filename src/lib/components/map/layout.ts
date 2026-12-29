@@ -29,7 +29,7 @@ const GAP = 14;
 const BRANCH_GAP = 34;
 const ROOT_GAP = 72;
 
-export const heightOf = (n: MapNode) => (n.image ? CARD.cover : 0) + (n.description ? CARD.text : CARD.title);
+export const heightOf = (n: MapNode) => (n.image || n.design ? CARD.cover : 0) + (n.description ? CARD.text : CARD.title);
 
 /**
  * The project on top and each main folder with everything of its own below, in its own column.

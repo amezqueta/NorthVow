@@ -5,7 +5,7 @@ export interface Template {
 	folders: { title: string; description: string }[];
 }
 
-// type, titles and descriptions go into .northvow. Only hint is UI text.
+// type, titles and descriptions go into _projectbook. Only hint is UI text.
 export const TEMPLATES: Template[] = [
 	{
 		type: 'Game', hint: 'To play on mobile, computer or console',
@@ -23,7 +23,7 @@ export const TEMPLATES: Template[] = [
 		type: 'Web', hint: 'Pages, shops and portals',
 		folders: [
 			{ title: 'Vision', description: 'Why the site exists and what it must achieve' },
-			{ title: 'Users', description: 'Who visits it and what they come to do' },
+			{ title: 'Personas', description: 'Who visits it and what they come to do, one folder per persona' },
 			{ title: 'Pages', description: 'Which pages there are and what can be done on each one' },
 			{ title: 'Content', description: 'Which texts, images and data it shows and in what tone' },
 			{ title: 'Look', description: 'Colors, type and style of the elements' },
@@ -34,7 +34,7 @@ export const TEMPLATES: Template[] = [
 		type: 'Tool', hint: 'Programs and utilities',
 		folders: [
 			{ title: 'Vision', description: 'What problem it solves and what makes it better than what already exists' },
-			{ title: 'Users', description: 'Who uses it and in what situation' },
+			{ title: 'Personas', description: 'Who uses it and in what situation, one folder per persona' },
 			{ title: 'Functions', description: 'What the tool does and how it behaves' },
 			{ title: 'Screens', description: 'What is seen and how it is operated' },
 			{ title: 'Data', description: 'What is stored, where and in what format' },

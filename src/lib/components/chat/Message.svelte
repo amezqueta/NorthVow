@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { Check, Sparkles, TriangleAlert, Wrench } from '@lucide/svelte';
 	import { renderAnswer } from '#lib/markdown.ts';
+	import { withoutOptions } from '#lib/options.ts';
 	import type { ChatMessage } from '#lib/types.ts';
 	import { describeTool } from './activity.ts';
 
 	let { message, doing = null, seconds = 0 }: { message: ChatMessage; doing?: string | null; seconds?: number } = $props();
 
-	const html = $derived(renderAnswer(message.content));
+	/** While it is being written it may carry the options, which are shown apart. */
+	const content = $derived(message.role === 'user' ? message.content : withoutOptions(message.content));
+	const html = $derived(renderAnswer(content));
 	const time = $derived(message.at ? new Date(message.at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }) : '');
 	const tools = $derived(message.tools ?? []);
 	const label = (t: (typeof tools)[number]) => describeTool(t.name, t.args, t.ok ? 'did' : 'failed');
@@ -39,7 +42,7 @@
 					</ul>
 				</details>
 			{/if}
-			{#if message.content}
+			{#if content}
 				<div class="bubble prose">{@html html}</div>
 			{/if}
 			{#if doing}

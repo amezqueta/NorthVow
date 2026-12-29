@@ -7,8 +7,11 @@ import { above, buildTree, flatten, inConflict, nodeFor, statesOf } from '../../
 import { addParagraph, editable, joinFront, setIndex, splitFront, withEditable, withMeta } from '../../src/lib/doc.ts';
 import { format, leaves, openFrom, parse, place, replace, resize, sameContent, split, type Pane } from '../../src/lib/panes.ts';
 import { phrases } from '../../src/lib/point.ts';
-import { renderMarkdown } from '../../src/lib/markdown.ts';
-import type { Doc, FolderNode, ProjectInfo, Proposal } from '../../src/lib/types.ts';
+import { linksIn, relativeLink, renderMarkdown } from '../../src/lib/markdown.ts';
+import { citeValue, linkName, looseValues, mentionsOf, namesIn, valuesIn } from '../../src/lib/mentions.ts';
+import { optionsFor, replaced, typingAt } from '../../src/lib/complete.ts';
+import { cleanCss, dropSpot, freeDesign, hexColor, readAnswer, readTokens, relinkStyle, setToken, styleHref, visibleLines } from '../../src/lib/design.ts';
+import type { Doc, FolderNode, ProjectInfo, Proposal, Variable } from '../../src/lib/types.ts';
 
 const marked = (text: string, query: string) =>
 	highlight(text, query).map((s) => (s.hit ? `[${s.text}]` : s.text)).join('');
@@ -177,4 +180,99 @@ test('quotes: searched without Markdown marks and by pieces', () => {
 test('images of a document open their page, except inside a link', () => {
 	assert.match(renderMarkdown('![x](f.png)', 'a/a.md'), /<a href="\/document\?path=a%2Ff\.png" data-beside[^>]*><img src="\/api\/raw\?path=a%2Ff\.png"/);
 	assert.doesNotMatch(renderMarkdown('[![x](f.png)](b.md) ![y](https://x.com/y.png)', 'a/a.md'), /data-beside/);
+});
+
+const variable = (key: string, value: unknown, unit = ''): Variable => ({ id: key, key, value, type: typeof value, unit, description: '' });
+
+test('relative links: from one folder to another and back', () => {
+	for (const [from, to, link] of [['a/a.md', 'b/b.md', '../b/b.md'], ['a/a.md', 'a/x/x.md', 'x/x.md'], ['a/x/x.md', 'project.md', '../../project.md'], ['project.md', 'a/my file.md', 'a/my%20file.md']]) {
+		assert.equal(relativeLink(from, to), link);
+		assert.deepEqual(linksIn(from, `[x](${link})`), [to]);
+	}
+});
+
+test('mentions: links and names, without counting the indexes, the code or the headings', () => {
+	const texts = [
+		{ path: 'a/a.md', text: '# A\n\nMe: Night boat.\n' },
+		{ path: 'b/b.md', text: '# B\n\nOne.\n\n- It goes to [the boat](../a/a.md#x).\n' },
+		{ path: 'c/c.md', text: '---\ndescription: night boat\n---\n\n# C\n\n## Night boat\n\nThe **night boat** arrives.\n' },
+		{ path: 'd/d.md', text: '# D\n\n`Night boat` and ```[x](../a/a.md)```\n\n```\nNight boat\n```\n\n## Index\n\n- [Night boat](../a/a.md): Night boat\n' },
+		{ path: 'e/e.md', text: '# E\n\nThe night boats.\n' }
+	];
+	assert.deepEqual(mentionsOf('a/a.md', 'Night boat', texts), {
+		linked: [{ path: 'b/b.md', line: '- It goes to [the boat](../a/a.md#x).' }],
+		named: [{ path: 'c/c.md', line: 'The **night boat** arrives.' }]
+	});
+	assert.equal(linkName('c/c.md', texts[2].text, 'a/a.md', 'Night boat'), texts[2].text.replace('**night boat**', '**[night boat](../a/a.md)**'));
+});
+
+test('mentions: a title of one word is not confused with a common word', () => {
+	const count = (text: string) => namesIn(text, 'Search').length;
+	assert.deepEqual(['Search is fast.', '- Search is fast.', 'Fast. Search it.', 'It has a search box.', 'See Research.', 'see /Search/x'].map(count), [0, 0, 0, 0, 0, 0]);
+	assert.deepEqual(['It opens Search.', 'It opens "Search" beside.'].map(count), [1, 1]);
+	assert.equal(namesIn('Any text', 'Te').length, 0);
+});
+
+test('values written by hand: only the ones that are surely the variable', () => {
+	const battery = variable('lighthouse.battery', 40, 'seconds');
+	const count = (text: string, v: Variable) => valuesIn(text, v).length;
+	assert.deepEqual(['It lasts 40 seconds.', 'It lasts 40seconds', 'It lasts 40.', '140 seconds', '1.40 seconds', '{{lighthouse.battery}} seconds', '```\n40 seconds\n```'].map((t) => count(t, battery)), [1, 1, 0, 0, 0, 0, 0]);
+	assert.equal(count('It costs 1,5 €', variable('price', 1.5, '€')), 1);
+	const url = variable('url', 'http://x.com:80/v1');
+	assert.deepEqual(['At `http://x.com:80/v1`.', '[x](http://x.com:80/v1)', 'http://x.com:80/v1/models', 'http://x.com:80/v12'].map((t) => count(t, url)), [1, 0, 0, 0]);
+	assert.deepEqual([count('A dark sky', variable('theme', 'dark')), count('It is Mara', variable('hero', 'Mara')), count('true', variable('on', true)), count('It is 7', variable('n', 7))], [0, 1, 0, 0]);
+
+	const text = '---\ndescription: 40 seconds\n---\n\n# T\n\n40 seconds, and then 40 seconds.\n';
+	assert.deepEqual(looseValues({ path: 'a.md', text }, [battery, url]), [{ path: 'a.md', line: '40 seconds, and then 40 seconds.', key: battery.key, written: '40 seconds' }]);
+	assert.equal(citeValue(text, battery), text.replace('40 seconds, and then 40', '{{lighthouse.battery}} seconds, and then {{lighthouse.battery}}'));
+});
+
+test('while writing: what is offered and what is replaced', () => {
+	assert.deepEqual(typingAt('one [[bo', 8), { kind: 'document', start: 4, query: 'bo' });
+	assert.deepEqual(typingAt('{{a}} {{', 8), { kind: 'variable', start: 6, query: '' });
+	for (const text of ['[[a]]', '[[a\nb', '[a', '{{a}}', 'x']) assert.equal(typingAt(text, text.length), null, text);
+
+	const doc = (path: string, title: string): Doc => ({ path, title, description: '', variables: [], links: [], empty: false });
+	const docs = [doc('a/a.md', 'The café'), doc('b/b.md', 'Café'), doc('c/c.md', 'Other')];
+	const ask = (query: string, from: string | null) => optionsFor({ kind: 'document', start: 0, query }, from, docs, []).map((o) => o.insert);
+	assert.deepEqual(ask('cafe', 'c/c.md'), ['[Café](../b/b.md)', '[The café](../a/a.md)']);
+	assert.deepEqual(ask('cafe', 'a/a.md'), ['[Café](../b/b.md)'], 'not itself');
+	assert.deepEqual(ask('', null), []);
+	const vars = optionsFor({ kind: 'variable', start: 0, query: 'batt' }, null, [], [variable('lighthouse.battery', 40, 's'), variable('x', 1)]);
+	assert.deepEqual(vars.map((o) => [o.insert, o.hint]), [['{{lighthouse.battery}}', '40 s']]);
+	assert.deepEqual(replaced('{{a}} b', 3, { kind: 'variable', start: 0, query: 'a' }), { start: 0, end: 5 });
+	assert.deepEqual(replaced('{{a b', 3, { kind: 'variable', start: 0, query: 'a' }), { start: 0, end: 3 });
+});
+
+test('design: takes the answer of the model however it comes', () => {
+	const page = '<!doctype html>\n<html><body>x</body></html>';
+	for (const text of [page, `Here:\n${page}\nDone.`, `\`\`\`html\n${page}\n\`\`\``, `\`\`\`html\n${page}`]) assert.deepEqual(readAnswer(text, false), { html: page, css: null }, text);
+	assert.deepEqual(readAnswer(`\`\`\`css\n:root{}\n\`\`\`\n${page}`, false), { html: page, css: ':root{}' });
+	assert.deepEqual(readAnswer('Sure: <b>x</b> ok', true), { html: '<b>x</b>', css: null });
+	assert.equal(readAnswer('I cannot', false), null);
+});
+
+test('design: shared look, names and links', () => {
+	const css = ':root {\n  --bg: #FFF;\n  --font: "A", serif\n}\n.a { --bg: red; }\n';
+	assert.deepEqual(readTokens(css.replace('serif\n', 'serif;\n')), [{ name: '--bg', value: '#FFF' }, { name: '--font', value: '"A", serif' }]);
+	assert.equal(setToken(css, '--bg', '#000; } x {'), css.replace('#FFF', '#000  x'));
+	assert.equal(setToken(css, '--bg', ' '), css);
+	assert.deepEqual([hexColor('#FA0'), hexColor('#AABBCC'), hexColor('red')], ['#ffaa00', '#aabbcc', null]);
+	assert.equal(styleHref('screens/map/map.html'), '../../design.css');
+	assert.equal(relinkStyle('<link rel="stylesheet" href="../../design.css"><a href="../design.css">', 'a/b.html'), '<link rel="stylesheet" href="../design.css"><a href="../design.css">');
+	assert.equal(freeDesign('screens/map', ['map.md', 'MAP.html', 'map-2.html']), 'screens/map/map-3.html');
+	assert.equal(cleanCss('@import "x.css";a{background:url(https://e.com/x)}b{background:url("data:image/png;base64,AA")}'), 'a{background:none}b{background:url("data:image/png;base64,AA")}');
+	assert.deepEqual(visibleLines('<style>\n.a{}\n</style>\n<p class="b">Hi</p>').split('\n').map((l) => l.trim()), ['', '', '', 'Hi']);
+});
+
+test('design: where something lands when it is dropped', () => {
+	const box = { x: 0, y: 0, w: 300, h: 300 };
+	const row = [0, 100, 200].map((x) => ({ x, y: 0, w: 90, h: 50 }));
+	assert.equal(dropSpot(row, box, 10, 20, false).index, 0);
+	assert.deepEqual(dropSpot(row, box, 180, 20, false), { index: 2, line: { x: 190, y: 0, w: 0, h: 50 } });
+	const column = [0, 60].map((y) => ({ x: 0, y, w: 300, h: 50 }));
+	assert.deepEqual(dropSpot(column, box, 290, 70, true), { index: 1, line: { x: 0, y: 60, w: 300, h: 0 } });
+	assert.equal(dropSpot(column, box, 10, 290, false).index, 2);
+	assert.equal(dropSpot([], box, 10, 10, false).index, 0);
+	assert.equal(dropSpot([row[0]], box, 80, 5, true).index, 1);
 });

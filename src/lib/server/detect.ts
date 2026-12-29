@@ -18,7 +18,7 @@ export async function readPackage(): Promise<{ name?: unknown; version?: unknown
 	}
 }
 
-// Labels go into the brief, which is stored in .northvow.
+// Labels go into the brief, which is stored in _projectbook.
 const SCRIPTS: [string, string][] = [
 	['dev', 'Start'], ['check', 'Types'], ['typecheck', 'Types'], ['lint', 'Lint'], ['test', 'Tests'], ['build', 'Build']
 ];

@@ -1,21 +1,28 @@
 ---
-description: What .northvow stores and in what format
+description: What _projectbook stores and in what format
 ---
 
 # Data
 
-Everything is files inside `.northvow`:
+Everything is files inside `_projectbook`:
 
 - `project.md`: the premises. The name is the title and each part has its section, with fixed titles. Sections added by hand are kept.
 - `<folder>/<folder>.md`: the document of each folder, with its images beside it. There can be other loose `.md` files.
+- `<folder>/<name>.html`: a design, linked from the document of its folder. It carries its own styles and links to `design.css`.
+- `design.css`: the look shared by all designs, at the root because it belongs to no folder. Its colors and type are the variables of `:root`.
 - `rules.md`: one `## rule` entry with `- Field: value` fields. What is not a field is kept as a note.
 - `variables.json`: `{id, key, value, type, unit, description}`. They are cited with the key between double braces. The `env` type is an environment variable, with only its name.
-- `.cache/`: conversations, proposals, unanswered questions, log and trash of this machine, outside Git. It is the only thing that is not part of the project.
+- `README.md`: says what the folder is to whoever finds it without knowing Projectbook. It is created with the project and appears neither on the map nor in `AGENTS.md`.
+- `.cache/`: conversations, proposals, designs not accepted yet, unanswered questions, settings, log and trash of this machine, outside Git. Together with `README.md`, it is the only thing that is not part of the project.
+
+The underscore puts the folder at the top of the project and, unlike a dot, does not hide it. A project that still has `.northvow`, the old name, opens the same and keeps it until the person renames it. If both exist, `_projectbook` is used.
+
+The only file outside is `projects.json`, the list of recent projects with their path, name and port. It belongs to the person and not to a project, so it lives in `%APPDATA%\Projectbook` on Windows and in `~/.config/projectbook` elsewhere.
 
 When they are written:
 
 - There are two metadata fields. `description`, one sentence, always. `cover`, the map image, if there are several. What can be computed is not written.
-- Indexes are generated. The document of each folder lists its direct children with their description. NorthVow writes it so it never falls behind, and its order is the order of the map.
+- Indexes are generated. The document of each folder lists its direct children with their description. Projectbook writes it so it never falls behind, and its order is the order of the map.
 - Everything written is the reality of the project. There are no sections for decisions, doubts, history or pending items: if something changes, the sentence is fixed.
 - The last write wins, with a warning first if the file changed. Conflicts between people are resolved with Git.
 

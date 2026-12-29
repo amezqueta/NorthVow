@@ -1,31 +1,43 @@
 <script lang="ts">
-	import { ENTRY_DOCS } from '#lib/entries.ts';
+	import { ChevronLeft, ChevronRight, Hammer } from '@lucide/svelte';
 	import { pointTo } from '#lib/doc.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
 	import Diff from './Diff.svelte';
 	import ProposalTalk from './ProposalTalk.svelte';
-	import { labelOf } from './proposals.ts';
+	import { hasToBeBuilt, labelOf, targets, versionsOf } from './proposals.ts';
 	import { errorMessage } from './util.ts';
 
 	/** talk: false where there is already a chat beside. */
 	let { proposal, compact = false, talk = true }: { proposal: Proposal; compact?: boolean; talk?: boolean } = $props();
 
+	const id = $props.id();
 	const kind = $derived(labelOf(proposal));
-	/** If the AI has given another solution, each button says which one it accepts. */
-	const another = $derived(talk && !!proposal.talk?.some((t) => t.edits.length && !t.stale));
-	const actionable = $derived((proposal.edits.length > 0 || !!proposal.rule) && proposal.stale !== 'change');
+
+	const versions = $derived(versionsOf(proposal));
+	/** The version chosen by hand. When another one arrives, the new one is shown. */
+	let chosen = $state<{ at: number; of: number } | null>(null);
+	const at = $derived(chosen?.of === versions.length ? chosen.at : versions.length - 1);
+	const version = $derived<ReturnType<typeof versionsOf>[number] | undefined>(versions[at]);
+	const names = $derived(version ? targets(version).map((p) => project.titleOf(p)).join(', ') : '');
+	const show = (n: number) => (chosen = { at: n, of: versions.length });
+
+	let change = $state<HTMLElement>();
+	// svelte-ignore state_referenced_locally
+	let seen = versions.length;
+	$effect(() => {
+		// The new version takes the place of the one above, which may be out of sight.
+		if (versions.length > seen) change?.scrollIntoView({ block: 'nearest' });
+		seen = versions.length;
+	});
 
 	/** From variables.json, the key being quoted; from a document, the phrase. */
 	const place = (q: { path: string; text: string }) => q.path === 'variables.json' ? (project.variables.find((v) => q.text.includes(v.key))?.key ?? '') : q.text;
 
-	const NO_MORE = 'It is not a problem. It will not appear again while the text stays the same';
-
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	const resolve = (accept: boolean, answer?: string) => act(() => review.resolve(proposal.id, accept, answer));
 	async function act(work: () => Promise<void>) {
 		busy = true;
 		error = null;
@@ -37,29 +49,15 @@
 			busy = false;
 		}
 	}
+	const resolve = (accept: boolean) => act(() => review.resolve(proposal, accept, version, !talk));
 </script>
 
 <article class={['panel', { compact }]}>
-	<div class="head">
-		<div class="text">
-			<span class="kind" style:color={kind.color}>{kind.label}</span>
-			<h2>{proposal.title}</h2>
-			{#if proposal.why}<p class="muted">{proposal.why}</p>{/if}
-		</div>
-		<div class="actions">
-			{#if actionable}
-				<button class={['btn', { primary: !another }]} disabled={busy} onclick={() => resolve(true)}>{another ? 'Accept the initial change' : 'Accept'}</button>
-				<button class="btn" disabled={busy} title={NO_MORE} onclick={() => resolve(false)}>Reject</button>
-			{:else}
-				<button class="btn" disabled={busy} title={NO_MORE} onclick={() => resolve(false)}>Dismiss warning</button>
-			{/if}
-			{#if talk && !proposal.rule}<button class="btn ghost" disabled={busy} title="It is true, but I do not know what to do yet: it goes to Questions" onclick={() => act(() => review.leave(proposal.id))}>Leave as a question</button>{/if}
-		</div>
+	<div class="text">
+		<span class="kind" style:color={kind.color}>{kind.label}</span>
+		<h2>{proposal.title}</h2>
+		{#if proposal.why}<p class="muted">{proposal.why}</p>{/if}
 	</div>
-	{#if proposal.stale}
-		<p class="stale" role="status">{proposal.stale === 'quote' ? 'The phrase quoted has changed: it may already be resolved.' : `The text has changed and this change no longer fits. ${talk ? 'Ask for another way to solve it or discard it' : 'Ask for another or discard it'}.`}</p>
-	{/if}
-	{#if error}<p class="error-text" role="alert">Could not apply. {error}</p>{/if}
 	{#if proposal.quotes.length && !compact}
 		<ul>
 			{#each proposal.quotes as q, i (i)}
@@ -67,27 +65,71 @@
 			{/each}
 		</ul>
 	{/if}
-	{#if proposal.rule}
-		{#if proposal.replaces}<p class="muted">Replaces "{proposal.replaces}"</p>{/if}
-		{#each ENTRY_DOCS.rules.fields.filter((f) => f.key !== 'reason' && proposal.rule![f.key]) as f (f.key)}
-			<p class="muted">{f.label}: <code>{proposal.rule[f.key]}</code></p>
-		{/each}
+
+	<section class="change" bind:this={change} aria-label="Proposed change">
+		{#if versions.length > 1}
+			<div class="versions">
+				<p role="status">{version?.asked ? `Changed as you asked: "${version.asked}"` : 'The initial change'}</p>
+				<span>
+					<button class="btn ghost icon" aria-label="Previous version" title="Previous version" disabled={at === 0} onclick={() => show(at - 1)}><ChevronLeft size={16} /></button>
+					Version {at + 1} of {versions.length}
+					<button class="btn ghost icon" aria-label="Next version" title="Next version" disabled={at === versions.length - 1} onclick={() => show(at + 1)}><ChevronRight size={16} /></button>
+				</span>
+			</div>
+		{/if}
+		{#if version}<Diff edits={version.edits} {compact} />
+		{:else}<p class="muted">The AI does not propose a concrete change{talk ? ': tell it below what you want' : ''}.</p>{/if}
+		{#if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
+		{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>{/if}
+		{#if version && !version.stale && hasToBeBuilt(proposal)}
+			<p class="build"><Hammer size={15} aria-hidden="true" /> This only changes the document. What it says still has to be built.</p>
+		{/if}
+
+		<div class="decide">
+			{#if version && !version.stale}
+				<div>
+					<button class="btn primary" aria-describedby={`${id}-accept`} disabled={busy} onclick={() => resolve(true)}>Accept</button>
+					<small id={`${id}-accept`}>Writes this change in {names}.</small>
+				</div>
+			{/if}
+			<div>
+				<button class="btn" aria-describedby={`${id}-reject`} disabled={busy} onclick={() => resolve(false)}>Reject</button>
+				<small id={`${id}-reject`}>{proposal.session ? 'Everything stays as it is.' : 'It is not a problem. Everything stays as it is, and it does not come back while the text is the same.'}</small>
+			</div>
+			{#if talk && !proposal.rule}
+				<div>
+					<button class="btn" aria-describedby={`${id}-later`} disabled={busy} onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>
+					<small id={`${id}-later`}>Everything stays as it is for now. It goes to Questions, with answers to choose from.</small>
+				</div>
+			{/if}
+		</div>
+		{#if error}<p class="error-text" role="alert">Could not apply. {error}</p>{/if}
+	</section>
+
+	{#if talk}
+		<ProposalTalk {proposal} showing={version?.answer} show={(answer) => show(versions.findIndex((v) => v.answer === answer))} />
 	{/if}
-	<Diff edits={proposal.edits} {compact} />
-	{#if talk}<ProposalTalk {proposal} {compact} {busy} accept={(answer) => resolve(true, answer)} />{/if}
 </article>
 
 <style>
-	article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 18px; border-radius: 12px; min-width: 0; }
-	.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 18px; }
-	.text { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
+	article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 18px; border-radius: 12px; min-width: 0; }
+	.text { min-width: 0; overflow-wrap: anywhere; }
 	.kind { font-size: 13px; font-weight: 600; }
 	h2 { margin: 2px 0 4px; font-size: 17px; }
 	p { margin: 0; font-size: 14px; }
-	.stale { color: var(--warn); }
-	.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+	.warn { color: var(--warn); }
 	ul { margin: 0; padding-left: 18px; font-size: 14px; }
+	.change { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+	.versions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+	.versions p { min-width: 0; overflow-wrap: anywhere; }
+	.versions span { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+	.build { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
+	.build :global(svg) { flex: none; color: var(--accent-text); }
+	.decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 18px; }
+	.decide > div { display: grid; align-content: start; gap: 5px; }
+	.decide .btn { justify-self: start; min-width: 110px; justify-content: center; }
+	small { font-size: 13px; line-height: 18px; color: var(--text-dim); overflow-wrap: anywhere; }
 	.compact { padding: 12px; }
-	.compact .text { flex-basis: 100%; }
 	.compact h2 { font-size: 15px; }
+	.compact .decide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 </style>

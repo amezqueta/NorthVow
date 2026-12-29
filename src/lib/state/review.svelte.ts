@@ -1,5 +1,6 @@
 import { api } from '#lib/api.ts';
 import { pathsOf } from '#lib/components/map/tree.ts';
+import { targets, type Version } from '#lib/components/pages/proposals.ts';
 import { readSSE } from '#lib/components/chat/sse.ts';
 import type { AskEvent, Proposal, ReviewState } from '#lib/types.ts';
 import { project } from './project.svelte.ts';
@@ -19,6 +20,9 @@ class Review {
 	error = $state<string | null>(null);
 	/** Questions in progress or that have failed, per proposal. They survive changing page. */
 	asking = $state<Record<string, Asking>>({});
+
+	/** The last proposal accepted, to see where it was written and take it back. inChat: it was accepted in the chat. */
+	accepted = $state.raw<{ proposal: Proposal; paths: string[]; inChat: boolean; error?: string } | null>(null);
 
 	conflicts = $derived(this.proposals.filter((p) => p.kind === 'conflict'));
 
@@ -48,10 +52,22 @@ class Review {
 	}
 
 	/** Throws the error so each view can show it next to its proposal. */
-	async resolve(id: string, accept: boolean, answer?: string) {
-		this.proposals = await api.resolveProposal(id, accept, answer);
-		this.stopAsking(id);
+	async resolve(proposal: Proposal, accept: boolean, version?: Version, inChat = false) {
+		this.proposals = await api.resolveProposal(proposal.id, accept, version?.answer);
+		this.stopAsking(proposal.id);
+		if (accept && version) this.accepted = { proposal, paths: targets(version), inChat };
 		if (accept) await project.refresh();
+	}
+
+	async undo() {
+		if (!this.accepted) return;
+		try {
+			this.proposals = await api.undoProposal(this.accepted.proposal.id);
+			this.accepted = null;
+			await project.refresh();
+		} catch (e) {
+			if (this.accepted) this.accepted = { ...this.accepted, error: e instanceof Error ? e.message : String(e) };
+		}
 	}
 
 	/** It is true, but it is not yet known what to do: it moves to Questions. */

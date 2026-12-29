@@ -11,6 +11,11 @@ class ProjectState {
 	/** What is unanswered. It is not part of the project until it is answered. */
 	questions = $state.raw<Question[]>([]);
 	error = $state<string | null>(null);
+	questionsError = $state<string | null>(null);
+	/** Question whose answers the AI is preparing. */
+	preparing = $state<string | null>(null);
+	/** Why the AI could not prepare the answers of a question. */
+	unprepared = $state<Record<string, string>>({});
 	/** Increases on every reload: use it in an $effect to re-read content. */
 	revision = $state(0);
 
@@ -20,16 +25,49 @@ class ProjectState {
 	/** look: additionally, the AI checks whether there are changes to review. */
 	async refresh(look = true) {
 		try {
-			const [info, variables, questions] = await Promise.all([api.project(), api.variables().catch(() => []), api.questions().catch(() => [])]);
+			const [info, variables] = await Promise.all([api.project(), api.variables().catch(() => []), this.loadQuestions()]);
 			this.info = info;
 			this.variables = variables;
-			this.questions = questions;
 			this.error = null;
 			if (look && !info.missing) void api.review('check').catch(() => {});
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e);
 		}
 		this.revision++;
+	}
+
+	async loadQuestions() {
+		try {
+			this.setQuestions(await api.questions());
+			this.questionsError = null;
+		} catch (e) {
+			this.questionsError = e instanceof Error ? e.message : String(e);
+		}
+	}
+
+	setQuestions(list: Question[]) {
+		this.questions = list;
+		void this.prepare();
+	}
+
+	/** Asks for the answers of the questions that do not have them yet, one at a time. */
+	private async prepare() {
+		while (!this.preparing) {
+			const next = this.questions.find((q) => !q.answers.length && !this.unprepared[q.id]);
+			if (!next) return;
+			this.preparing = next.id;
+			try {
+				this.questions = await api.prepareQuestion(next.id);
+			} catch (e) {
+				this.unprepared[next.id] = e instanceof Error ? e.message : String(e);
+			}
+			this.preparing = null;
+		}
+	}
+
+	prepareAgain(id: string) {
+		delete this.unprepared[id];
+		void this.prepare();
 	}
 
 	folders(): FolderNode[] {

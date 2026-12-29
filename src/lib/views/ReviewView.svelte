@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
 	import { RefreshCw } from '@lucide/svelte';
+	import AcceptedNotice from '#lib/components/pages/AcceptedNotice.svelte';
 	import ProposalCard from '#lib/components/pages/ProposalCard.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -31,6 +32,7 @@
 	</div>
 	{#if error ?? review.error}<div class="pg-notice danger" role="alert"><p>{error ?? review.error}</p></div>{/if}
 
+	<AcceptedNotice />
 	{#if list.length}
 		<ul class="pg-list">
 			{#each list as p (p.id)}
@@ -49,6 +51,6 @@
 </div>
 
 <style>
-	.page > * { max-width: 1060px; }
+	.page > :global(*) { max-width: 1060px; }
 	.cause { margin: 0 0 4px; font-size: 13px; }
 </style>

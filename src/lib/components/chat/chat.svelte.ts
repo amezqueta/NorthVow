@@ -1,6 +1,7 @@
 import { api } from '#lib/api.ts';
+import { project } from '#lib/state/project.svelte.ts';
 import { review } from '#lib/state/review.svelte.ts';
-import type { ChatEvent, ChatMessage, ChatSession, ChatSessionMeta } from '#lib/types.ts';
+import type { ChatEvent, ChatMessage, ChatSession, ChatSessionMeta, Question } from '#lib/types.ts';
 import { describeTool } from './activity.ts';
 import { readSSE } from './sse.ts';
 
@@ -15,6 +16,7 @@ interface Running {
 
 const textOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const THINKING = 'Thinking';
+const OFFERING = 'Preparing answers to choose from';
 
 export class Chat {
 	sessions = $state.raw<ChatSessionMeta[]>([]);
@@ -90,9 +92,44 @@ export class Chat {
 		}
 	}
 
-	open = (id: string) => this.guard(async () => { this.current = await api.chatSession(id); });
+	open = (id: string) => this.guard(async () => {
+		const next = await api.chatSession(id);
+		this.leave();
+		this.current = next;
+	});
+
+	/** What the AI asked in this conversation and is left unanswered goes to Questions. */
+	private leave() {
+		const last = this.current?.messages.at(-1);
+		if (!this.current || this.runningHere || last?.role !== 'assistant') return;
+		// If it fails, the question is still in its conversation.
+		api.leaveChatSession(this.current.id).then((list) => project.setQuestions(list), () => {});
+	}
+
+	/** The conversation about a question: the one it already had or a new one, where the AI starts by explaining it. */
+	discuss = (question: Question) => this.guard(async () => {
+		this.visible = true;
+		if (this.running) return;
+		const old = question.talk && this.sessions.some((s) => s.id === question.talk) ? question.talk : null;
+		if (old) await this.open(old);
+		if (old && (this.error || this.current?.messages.length)) return;
+		if (!old) {
+			const session = await api.createChatSession();
+			project.setQuestions(await api.changeQuestion(question.id, { talk: session.id }));
+			this.leave();
+			this.current = session;
+			this.sessions = [session, ...this.sessions];
+		}
+		const answers = question.answers.map((a) => `- ${a.label}`).join('\n');
+		await this.send([
+			`Help me decide this question: "${question.title}"`,
+			answers && `The answers suggested are:\n${answers}`,
+			`${question.target ? `The answer goes in ${question.target}. ` : ''}Explain in a few words what changes with each answer and which one you would choose. Do not propose any change until I choose.`
+		].filter(Boolean).join('\n\n'));
+	});
 
 	startNew() {
+		this.leave();
 		this.current = null;
 		this.error = null;
 		this.failed = null;
@@ -109,6 +146,7 @@ export class Chat {
 		this.guard(async () => {
 			if (!this.current) return;
 			this.current = await api.resetChatSession(this.current.id);
+			void project.loadQuestions();
 			this.sessions = await api.chatSessions();
 		});
 
@@ -147,6 +185,7 @@ export class Chat {
 			accepted = true;
 			// The server has already set the title from the first message.
 			void this.refreshList();
+			if (project.questions.some((q) => q.session === running.sessionId)) void project.loadQuestions();
 			let done = false;
 			for await (const data of readSSE(res.body)) {
 				const event: ChatEvent = JSON.parse(data);
@@ -155,7 +194,8 @@ export class Chat {
 			}
 			if (!done) running.message.error ??= 'The connection dropped before it finished.';
 		} catch (e) {
-			if (controller.signal.aborted) running.message.error = 'Answer stopped.';
+			// While the options were being prepared, the answer was already complete.
+			if (controller.signal.aborted) running.message.error = running.doing === OFFERING ? undefined : 'Answer stopped.';
 			else if (accepted) running.message.error = `The connection dropped: ${textOf(e)}`;
 			else {
 				// Nothing was saved: the text goes back to the box so it is not lost.
@@ -196,6 +236,9 @@ export class Chat {
 			case 'tool-end':
 				message.tools!.push(event.run);
 				running.doing = THINKING;
+				break;
+			case 'options':
+				running.doing = OFFERING;
 				break;
 			case 'proposed':
 				void review.load();

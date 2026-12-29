@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head>
+<meta name="projectbook-size" content="desktop">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, initial-scale=1">
+<title>Projectbook — Search</title>
+<link rel="stylesheet" href="../../design.css">
+<style>
+  .page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 88px 24px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .searchbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .searchbar:focus-within { border-color: var(--accent); }
+  .searchbar svg { flex: none; color: var(--text-dim); }
+  .searchbar:focus-within svg { color: var(--accent); }
+
+  .search-input {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-size: 17px;
+  }
+  .search-input:focus { outline: none; }
+
+  .hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .results { display: flex; flex-direction: column; gap: 22px; }
+
+  .group { display: flex; flex-direction: column; gap: 6px; }
+
+  .group-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0 4px;
+  }
+  .group-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .group-count { font-size: 12px; color: var(--text-dim); }
+
+  .result {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+  }
+  .result.is-open { border-color: var(--accent); }
+  .result-icon { flex: none; margin-top: 2px; color: var(--text-dim); }
+  .result.is-open .result-icon { color: var(--accent); }
+
+  .result-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .result-title { font-size: 14px; font-weight: 600; }
+  .result-snippet { font-size: 14px; }
+  .result-meta { font-size: 13px; color: var(--text-dim); }
+
+  mark {
+    background: #35205f;
+    color: #cdb0ff;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+</style>
+</head>
+<body>
+  <main class="page">
+
+    <div class="card searchbar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-4.5-4.5"></path>
+      </svg>
+      <input class="input search-input" value="AI" aria-label="Search" spellcheck="false">
+    </div>
+
+    <p class="hint">Search ignores accents and case. A result opens beside, at the phrase found.</p>
+
+    <div class="results">
+
+      <section class="group">
+        <div class="group-head">
+          <h2 class="group-title">Documents</h2>
+          <span class="group-count">1</span>
+        </div>
+        <div class="card result is-open">
+          <svg class="result-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path>
+            <path d="M14 3v5h5"></path>
+          </svg>
+          <div class="result-body">
+            <span class="result-title">Projectbook</span>
+            <span class="result-snippet">It is the bible of the project. The person takes it in at a glance on a map, a critical <mark>AI</mark> helps define it better, and the <mark>AI</mark> that builds it works from those premises as if they were a constitution.</span>
+            <span class="result-meta">project.md · Tool</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-head">
+          <h2 class="group-title">Content</h2>
+          <span class="group-count">2</span>
+        </div>
+
+        <div class="card result">
+          <svg class="result-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M4 7h16"></path>
+            <path d="M4 12h16"></path>
+            <path d="M4 17h10"></path>
+          </svg>
+          <div class="result-body">
+            <span class="result-snippet">Building the final product: another <mark>AI</mark> does that.</span>
+            <span class="result-meta">project.md · Out of scope</span>
+          </div>
+        </div>
+
+        <div class="card result">
+          <svg class="result-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M4 7h16"></path>
+            <path d="M4 12h16"></path>
+            <path d="M4 17h10"></path>
+          </svg>
+          <div class="result-body">
+            <span class="result-snippet">Agents, experts or skills for that other <mark>AI</mark>.</span>
+            <span class="result-meta">project.md · Out of scope</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+</body></html>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head>
+<meta name="projectbook-size" content="desktop">
+<meta charset="utf-8">
+<title>Projectbook — Questions</title>
+<link rel="stylesheet" href="../../design.css">
+<style>
+  .page { max-width: 828px; margin: 0 auto; padding: 32px 24px 48px; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  h2 { margin: 0 0 2px; font-size: 19px; }
+  h2 span { font-size: 15px; font-weight: 400; color: var(--text-dim); }
+  h3 { margin: 0; font-size: 16px; }
+  p { margin: 0; }
+  section { margin-bottom: 36px; }
+  .help { margin-bottom: 12px; font-size: 14px; }
+  .question { padding: 14px 18px; }
+  .question + .question { margin-top: 12px; }
+  .question.open { border-color: #4a4670; }
+  .head { display: flex; justify-content: space-between; gap: 14px; }
+  .why { font-size: 14px; }
+  .answers { display: grid; gap: 8px; margin: 16px 0; }
+  .answer { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; border: 1px solid #4a4670; border-radius: 7px; }
+  .answer span { flex: 1; }
+  .answer small { font-size: 12px; color: #cdb0ff; }
+  .answer.chosen { background: #35205f; border-color: var(--accent); }
+  .dot { width: 13px; height: 13px; border: 1px solid var(--text-dim); border-radius: 50%; }
+  .chosen .dot { border: 4px solid var(--accent); background: #fff; }
+  .caption { margin-bottom: 6px; font-size: 13px; }
+  .diff { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; font: 13px/20px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .diff div { padding: 4px 12px; }
+  .file { color: var(--text-dim); background: #181829; }
+  .del { color: #ffc2c8; background: #321a26; }
+  .add { color: #b6f0cd; background: #15301f; }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .primary { background: #7a3fd1; border-color: #7a3fd1; color: #fff; }
+  .rest { display: flex; gap: 20px; margin-left: auto; font-size: 14px; color: var(--text-dim); }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="top">
+    <div>
+      <h1>Questions</h1>
+      <p class="muted">What the AI still doubts about your project. Your answer is written in its document.</p>
+    </div>
+    <button class="button">Interview me</button>
+  </header>
+
+  <section>
+    <h2>Before starting <span>2</span></h2>
+    <p class="muted help">Without these answers, the AI that builds would have to guess.</p>
+      <article class="card question open">
+        <div class="head"><h3>How many panes fit at most?</h3><span class="muted">⌃</span></div>
+        <p class="muted why">It decides how the screen is divided and when a link stops opening beside.</p>
+        <div class="answers">
+          <div class="answer"><i class="dot"></i><span>Six, as now</span><small>Recommended</small></div>
+          <div class="answer chosen"><i class="dot"></i><span>Four, so they can be read well</span></div>
+          <div class="answer"><i class="dot"></i><span>No limit</span></div>
+          <input class="input" placeholder="Or write your own answer">
+        </div>
+        <p class="muted caption">What will be written</p>
+        <div class="diff">
+          <div class="file">screens/panes/panes.md</div>
+          <div class="del">− Six fit at most.</div>
+          <div class="add">+ Four fit at most, so each one stays readable.</div>
+        </div>
+        <div class="actions">
+          <button class="button primary">Write this answer</button>
+          <button class="button">Ask the AI</button>
+          <div class="rest"><span>It can wait</span><span>Remove</span></div>
+        </div>
+      </article>
+      <article class="card question">
+        <div class="head"><h3>Is the project folder committed with the code?</h3><span class="muted">⌄</span></div>
+        <p class="muted why">Two documents say different things about what Git carries.</p>
+      </article>
+  </section>
+
+  <section>
+    <h2>Can wait <span>1</span></h2>
+    <p class="muted help">The project can start without them.</p>
+      <article class="card question">
+        <div class="head"><h3>Does the map remember which folders were collapsed?</h3><span class="muted">⌄</span></div>
+        <p class="muted why">It only changes how the map looks when it is opened again.</p>
+      </article>
+  </section>
+</main>
+</body></html>

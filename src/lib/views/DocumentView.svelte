@@ -4,6 +4,7 @@
 	import { ChevronRight, Eye, FilePlus, Pencil, Save } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import NewDocumentDialog from '#lib/components/pages/NewDocumentDialog.svelte';
+	import Suggest from '#lib/components/pages/Suggest.svelte';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { errorMessage, parentOf } from '#lib/components/pages/util.ts';
 	import { mapPage } from '#lib/doc.ts';
@@ -153,7 +154,7 @@
 	<div class="page-head">
 		{#if path}
 			<nav aria-label="Location">
-				<a href="/">{project.info?.name ?? '.northvow'}</a>
+				<a href="/">{project.info?.name ?? '_projectbook'}</a>
 				{#each folders as f (f.path)}
 					<ChevronRight size={14} aria-hidden="true" />
 					<a href={mapPage(f.path)}>{project.folder(f.path)?.title ?? f.name}</a>
@@ -212,10 +213,13 @@
 		</div>
 	{:else if file}
 		{#if editing}
-			<textarea
-				bind:this={textarea} bind:value={draft} hidden={preview} class="input editor"
-				aria-label={`Content of ${file.name}`} spellcheck={isMarkdown}
-			></textarea>
+			{#snippet editor()}
+				<textarea
+					bind:this={textarea} bind:value={draft} hidden={preview} class="input editor"
+					aria-label={`Content of ${file?.name}`} spellcheck={isMarkdown}
+				></textarea>
+			{/snippet}
+			{#if isMarkdown}<Suggest from={file.path}>{@render editor()}</Suggest>{:else}{@render editor()}{/if}
 			{#if preview}
 				{#if draft.includes('{{')}<p class="muted hint">References to variables are replaced by their value on save.</p>{/if}
 				<div class="panel prose body">{@html renderMarkdown(draft, file.path)}</div>

@@ -7,6 +7,7 @@
 	import { project } from '#lib/state/project.svelte.ts';
 	import SearchView from '#lib/views/SearchView.svelte';
 	import DebugView from '#lib/views/DebugView.svelte';
+	import DesignView from '#lib/views/DesignView.svelte';
 	import DocumentView from '#lib/views/DocumentView.svelte';
 	import HandoffView from '#lib/views/HandoffView.svelte';
 	import ReadView from '#lib/views/ReadView.svelte';
@@ -15,6 +16,7 @@
 	import ProjectView from '#lib/views/ProjectView.svelte';
 	import RulesView from '#lib/views/RulesView.svelte';
 	import ReviewView from '#lib/views/ReviewView.svelte';
+	import SettingsView from '#lib/views/SettingsView.svelte';
 	import VariablesView from '#lib/views/VariablesView.svelte';
 	import { homeOf, SECTIONS, TOOLS } from './sections.ts';
 
@@ -22,7 +24,7 @@
 
 	const VIEWS: Record<string, Component> = {
 		'/': MapView, '/read': ReadView, '/variables': VariablesView, '/review': ReviewView, '/questions': QuestionsView, '/search': SearchView,
-		'/handoff': HandoffView, '/debug': DebugView, '/document': DocumentView, '/project': ProjectView, '/rules': RulesView
+		'/handoff': HandoffView, '/debug': DebugView, '/settings': SettingsView, '/document': DocumentView, '/design': DesignView, '/project': ProjectView, '/rules': RulesView
 	};
 	const ALL = [...SECTIONS, ...TOOLS];
 

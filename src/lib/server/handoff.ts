@@ -1,21 +1,26 @@
 import path, { posix } from 'node:path';
 import { BRIEF_PATH, commandLine, parseBrief, parseCommands, type Brief } from '#lib/brief.ts';
 import { ENTRY_DOCS, type Entry } from '#lib/entries.ts';
+import { isDesign, STYLE_PATH } from '#lib/design.ts';
 import { INDEX, mapPage, pageOf, pointTo, setSection, splitFront } from '#lib/doc.ts';
 import type { Doc, FileEntry, FolderNode, Handoff, Issue, IssueCheck, Proposal, Question, Variable } from '#lib/types.ts';
 import { readPackage, readRoot } from './detect.ts';
 import { readEntries } from './entries.ts';
-import { exclusive, getProject, linksIn, readMarkdown, readText, withoutCode, writeText } from './files.ts';
+import { exclusive, getProject, readMarkdown, readText, writeText } from './files.ts';
+import { linksIn, withoutCode } from '#lib/markdown.ts';
+import { looseValues } from '#lib/mentions.ts';
 import { AppError } from './http.ts';
-import { PROJECT_ROOT } from './paths.ts';
+import { BOOK_NAME, PROJECT_ROOT } from './paths.ts';
 import { listProposals } from './proposals.ts';
 import { listQuestions } from './questions.ts';
 import { hasSecret } from './secrets.ts';
 import { readVariables, refsIn, resolveRefs } from './variables.ts';
 
-const START = '<!-- northvow:start · generated from .northvow; do not edit here -->';
-const END = '<!-- northvow:end -->';
-const START_RE = /<!-- northvow:start[^>]*-->/g;
+const START = `<!-- projectbook:start · generated from ${BOOK_NAME}; do not edit here -->`;
+const END = '<!-- projectbook:end -->';
+/** northvow: the old name of the app. */
+const START_RE = /<!-- (?:projectbook|northvow):start[^>]*-->/g;
+const END_RE = /<!-- (?:projectbook|northvow):end -->/g;
 export const MAX_LINES = 150;
 
 /** Measured with an OpenAI tokenizer: these files give between 3.6 and 4.8 characters per token. The worst case is used. */
@@ -53,6 +58,20 @@ function topDocs(s: Sources): { title: string; path: string; description: string
 /** With more, copying the values costs more than opening variables.json. */
 const MAX_VALUES = 15;
 
+const DESIGNS = ` The \`.html\` files next to a document are its design: what is built has to look like them, with the values of \`${BOOK_NAME}/${STYLE_PATH}\`.`;
+
+/** Goes in every project: without it, what is decided while building stays only in the code. */
+const RECORD = [
+	`Any change to the code that takes a decision writes it in \`${BOOK_NAME}\` as part of the same change, without waiting to be asked. A decision is whatever the documents do not say yet or no longer say right: how something behaves or looks, a limit, a format, a dependency, or a way out chosen because something was missing.`,
+	[
+		`- Write it in the document of its folder, by fixing the phrase that is no longer true. If it holds across the whole project, write it in \`${BOOK_NAME}/rules.md\`.`,
+		'- Write only how the product is now, with the reason if it is not obvious. No history or list of changes.',
+		'- If it goes against what a document says, ask the person before changing either of them.',
+		'- If nothing was decided, as in a refactor or a fix that returns to what is written, no document changes.',
+		'- The change is not finished until its decisions are written. At the end, say which ones you took and in which document each one is.'
+	].join('\n')
+].join('\n\n');
+
 /** What the AI always reads: only what it cannot deduce, and where the rest is. */
 export function compile(s: Sources): string {
 	const { brief } = s;
@@ -78,14 +97,16 @@ export function compile(s: Sources): string {
 	add('Out of scope', brief.outOfScope);
 	add('Done means', brief.done);
 
-	const top = topDocs(s).map((d) => `- ${d.title}${d.description ? `: ${d.description}` : ''} → \`.northvow/${d.path}\``);
+	add(`Every decision goes in \`${BOOK_NAME}\``, RECORD, true);
+
+	const top = topDocs(s).map((d) => `- ${d.title}${d.description ? `: ${d.description}` : ''} → \`${BOOK_NAME}/${d.path}\``);
 	add('Where everything is', top.length
-		? `Before changing anything, read the document of its folder; its index leads to the ones inside. What they say is what has to be built. If the task clashes with them or something is missing, say so before going on.\n\n${top.join('\n')}`
+		? `Before changing anything, read the document of its folder; its index leads to the ones inside. What they say is what has to be built. If the task clashes with them or something is missing, say so before going on.${s.paths.some(isDesign) ? DESIGNS : ''}\n\n${top.join('\n')}`
 		: '', true);
 
 	const used = new Set(s.docs.filter((d) => !COPIED.includes(d.path)).flatMap((d) => d.variables));
 	const values = s.variables.filter((v) => used.has(v.key) && v.type !== 'env');
-	if (values.length > MAX_VALUES) add('Key values', 'The `{{keys}}` of the documents live in `.northvow/variables.json`.', true);
+	if (values.length > MAX_VALUES) add('Key values', `The \`{{keys}}\` of the documents live in \`${BOOK_NAME}/variables.json\`.`, true);
 	else add('Key values', values.map((v) =>
 		`- \`{{${v.key}}}\` = \`${typeof v.value === 'string' ? v.value : JSON.stringify(v.value)}\`${v.unit ? ` ${v.unit}` : ''}`).join('\n'), true);
 	add('Environment variables', s.variables.filter((v) => v.type === 'env').map((v) =>
@@ -110,7 +131,7 @@ export async function findIssues(s: Sources): Promise<Issue[]> {
 		if (p.kind === 'conflict') add('Conflicts resolved', true, `Unresolved: ${p.title}`, `/review?quote=${p.id}`);
 	}
 	for (const q of s.questions) {
-		add('Questions resolved', q.blocking, `Unanswered: ${q.title}`, `/questions?quote=${encodeURIComponent(q.title)}`);
+		add('Questions resolved', q.blocks, `Unanswered: ${q.title}`, `/questions?quote=${encodeURIComponent(q.title)}`);
 	}
 
 	// A broken variables.json leaves the list empty: warn about the failure, not about each key.
@@ -130,6 +151,9 @@ export async function findIssues(s: Sources): Promise<Issue[]> {
 			const v = byKey.get(key);
 			if (!v) add('Variables', true, `{{${key}}} does not exist and is cited in ${paths.join(', ')}.`, pointTo(paths[0], `{{${key}}}`));
 			else if (v.type !== 'env' && (v.value === null || v.value === '')) add('Variables', true, `{{${key}}} has no value and is cited in ${paths.join(', ')}.`, pointTo('variables.json', key));
+		}
+		for (const d of s.docs) for (const v of looseValues(d, s.variables)) {
+			add('Variables', false, `"${v.written}" is written by hand in ${d.path} and is already {{${v.key}}}.`, pointTo(d.path, v.line));
 		}
 	}
 
@@ -167,6 +191,7 @@ export async function findIssues(s: Sources): Promise<Issue[]> {
 	for (const f of walk(s.root)) {
 		if (f.path && !f.mainDoc) add('Format', false, `The folder ${f.path} does not have its document ${f.name}.md.`, mapPage(f.path));
 		for (const x of f.files) {
+			if (isDesign(x.path) && !linked.has(x.path)) add('Links', false, `No document links to the design ${x.path}.`, mapPage(f.path));
 			if (x.type === 'image' && !linked.has(x.path)) add('Links', false, `No document shows the image ${x.path}.`, mapPage(f.path));
 		}
 	}
@@ -180,17 +205,17 @@ export const checkProject = async (): Promise<Issue[]> => findIssues(await readS
 
 // --- AGENTS.md ---
 
-/** Locates the NorthVow block. If the markers do not match, nothing is touched: it could delete the person's text. */
+/** Locates the Projectbook block. If the markers do not match, nothing is touched: it could delete the person's text. */
 function split(text: string): { before: string; block: string | null; after: string } {
 	const starts = [...text.matchAll(START_RE)];
-	const ends = text.split(END).length - 1;
-	if (!starts.length && !ends) return { before: text, block: null, after: '' };
+	const ends = [...text.matchAll(END_RE)];
+	if (!starts.length && !ends.length) return { before: text, block: null, after: '' };
 	const start = starts[0]?.index ?? -1;
-	const end = text.indexOf(END);
-	if (starts.length !== 1 || ends !== 1 || end < start) {
-		throw new AppError('The NorthVow markers in AGENTS.md are incomplete or repeated. Delete them by hand and generate again.', 409);
+	const end = (ends[0]?.index ?? -1) + (ends[0]?.[0].length ?? 0);
+	if (starts.length !== 1 || ends.length !== 1 || end < start) {
+		throw new AppError('The Projectbook markers in AGENTS.md are incomplete or repeated. Delete them by hand and generate again.', 409);
 	}
-	return { before: text.slice(0, start), block: text.slice(start, end + END.length), after: text.slice(end + END.length) };
+	return { before: text.slice(0, start), block: text.slice(start, end), after: text.slice(end) };
 }
 
 const wrap = (body: string) => `${START}\n${body}\n${END}`;

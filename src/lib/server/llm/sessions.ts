@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { ChatMessage, ChatSession, ChatSessionMeta } from '#lib/types.ts';
 import { cacheDir } from './cache.ts';
 import { AppError } from '#lib/server/http.ts';
+import { endsAsking } from '#lib/options.ts';
+import { addQuestion, listQuestions } from '#lib/server/questions.ts';
 
 /**
  * A subsection stores in `inherited` a copy of the mother conversation (with whatever she had inherited)
@@ -12,6 +14,8 @@ import { AppError } from '#lib/server/http.ts';
  */
 export interface StoredSession extends ChatSession {
 	inherited: ChatMessage[];
+	/** Last answer whose question went to Questions, so it does not go twice. */
+	left?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -38,9 +42,9 @@ export async function loadSession(id: string): Promise<StoredSession> {
 	}
 }
 
-export async function saveSession(session: StoredSession): Promise<void> {
+export async function saveSession(session: StoredSession, at = new Date().toISOString()): Promise<void> {
 	const file = await fileOf(session.id);
-	session.updatedAt = new Date().toISOString();
+	session.updatedAt = at;
 	const tmp = `${file}.${randomUUID()}.tmp`;
 	await writeFile(tmp, JSON.stringify(session, null, '\t'));
 	for (let attempt = 1; ; attempt++) {
@@ -103,10 +107,43 @@ export async function lockSession(id: string, signal: AbortSignal): Promise<() =
 	};
 }
 
+/** The person leaves without answering what the AI asked: the doubt goes to Questions, so it does not die with the conversation. */
+async function keepQuestion(session: StoredSession): Promise<boolean> {
+	const last = session.messages.at(-1);
+	if (last?.role !== 'assistant' || last.error || last.id === session.left || !endsAsking(last.content)) return false;
+	// What is asked while talking about a question is that same question.
+	if ((await listQuestions()).some((q) => q.talk === session.id)) return false;
+	// The question goes at the end: what comes before is its context.
+	const sentence = last.content.replace(/\s+/g, ' ').split(/(?<=[.!?:？])\s+/).findLast((s) => /[?？]/.test(s)) ?? last.content;
+	const offered = last.options?.length ? `Answers offered:\n${last.options.map((o) => `- ${o}`).join('\n')}` : '';
+	await addQuestion({
+		title: sentence.replace(/\*\*|__|`/g, ''), body: [last.content, offered].filter(Boolean).join('\n\n'), from: 'chat', target: '', session: session.id
+	}).catch((e) => {
+		if (!(e instanceof AppError && e.status === 409)) throw e;
+	});
+	session.left = last.id;
+	return true;
+}
+
+export async function leaveSession(id: string): Promise<void> {
+	// While it answers, there is no question yet.
+	if (active.has(id)) return;
+	const release = await lockSession(id, new AbortController().signal);
+	try {
+		const session = await loadSession(id);
+		const { updatedAt } = session;
+		// Leaving is not using it: it keeps its place in the list.
+		if (await keepQuestion(session)) await saveSession(session, updatedAt);
+	} finally {
+		release();
+	}
+}
+
 export async function resetSession(id: string): Promise<StoredSession> {
 	const release = await lockSession(id, new AbortController().signal);
 	try {
 		const session = await loadSession(id);
+		await keepQuestion(session);
 		session.messages = [];
 		session.title = emptyTitle(session.parentId);
 		await saveSession(session);

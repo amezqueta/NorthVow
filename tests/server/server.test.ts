@@ -4,23 +4,26 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 
-// NORTHVOW_ROOT is read at import time: first the temp folder, then the modules.
-const root = await mkdtemp(path.join(os.tmpdir(), 'northvow-test-'));
-const dir = path.join(root, '.northvow');
-process.env.NORTHVOW_ROOT = root;
+// PROJECTBOOK_ROOT is read at import time: first the temp folder, then the modules.
+const root = await mkdtemp(path.join(os.tmpdir(), 'projectbook-test-'));
+const dir = path.join(root, '_projectbook');
+process.env.PROJECTBOOK_ROOT = root;
 const files = await import('../../src/lib/server/files.ts');
 const { createProject, readBrief, saveBrief } = await import('../../src/lib/server/brief.ts');
+const { readDesign, saveDesign, saveDraft } = await import('../../src/lib/server/design.ts');
 const { readEntries, saveEntries } = await import('../../src/lib/server/entries.ts');
 const { checkProject, getHandoff, writeHandoff } = await import('../../src/lib/server/handoff.ts');
-const { addFindings, draftText, listProposals, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
+const { addFindings, draftText, listProposals, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
 const { hasSecret } = await import('../../src/lib/server/secrets.ts');
-const { addQuestion, answerQuestion, listQuestions, removeQuestion, setBlocking } = await import('../../src/lib/server/questions.ts');
+const { addQuestion, answerQuestion, listQuestions, changeQuestion, prepared, removeQuestion, settledInChat, undoQuestion } = await import('../../src/lib/server/questions.ts');
+const { searchAll } = await import('../../src/lib/server/search.ts');
 const { readVariables, serializeVariables, validateVariables, variableEdit } = await import('../../src/lib/server/variables.ts');
 const { addVariable, editVariable, removeVariable } = await import('../../src/lib/server/variable-edit.ts');
+const { linksIn } = await import('../../src/lib/markdown.ts');
 const snapshot = await import('../../src/lib/server/snapshot.ts');
 const { runValidation } = await import('../../src/lib/server/validation.ts');
 
-const source = path.resolve(import.meta.dirname, '../fixture/.northvow');
+const source = path.resolve(import.meta.dirname, '../fixture/_projectbook');
 const LOCAL = ['.cache', 'chat', 'debug'].map((d) => path.join(source, d));
 const disk = (p: string) => readFile(path.join(dir, p), 'utf8');
 
@@ -39,21 +42,21 @@ async function assertValid() {
 test('a broken variables.json does not stop reading the project', async () => {
 	await writeFile(path.join(dir, 'variables.json'), '{');
 	const p = await files.getProject();
-	assert.equal(p.name, 'NorthVow');
+	assert.equal(p.name, 'Projectbook');
 	await assert.rejects(readVariables(), /not valid JSON/);
 });
 
-test('rejects paths outside .northvow, also through junctions', async () => {
+test('rejects paths outside _projectbook, also through junctions', async () => {
 	const outside = path.join(root, 'outside');
 	await mkdir(outside, { recursive: true });
 	await writeFile(path.join(outside, 'secret.md'), 'secret');
 	await symlink(outside, path.join(dir, 'link'), 'junction');
 	for (const p of ['../outside/secret.md', 'functions/../../outside/secret.md', path.join(outside, 'secret.md'), 'link/secret.md', 'link/new.md']) {
-		await assert.rejects(files.readProjectFile(p), /outside \.northvow/, p);
-		await assert.rejects(files.writeProjectFile(p, 'x'), /outside \.northvow/, p);
+		await assert.rejects(files.readProjectFile(p), /outside _projectbook/, p);
+		await assert.rejects(files.writeProjectFile(p, 'x'), /outside _projectbook/, p);
 	}
-	await assert.rejects(files.createFolder('link', 'x', ''), /outside \.northvow/);
-	await assert.rejects(files.createFolder('..', 'x', ''), /outside \.northvow/);
+	await assert.rejects(files.createFolder('link', 'x', ''), /outside _projectbook/);
+	await assert.rejects(files.createFolder('..', 'x', ''), /outside _projectbook/);
 	assert.deepEqual(await readdir(outside), ['secret.md']);
 	assert.ok(!(await files.getProject()).root.children.some((c) => c.name === 'link'));
 	await assert.rejects(files.readProjectFile('.cache/x.json'), /reserved/);
@@ -78,6 +81,12 @@ test('writing preserves CRLF or LF and leaves no temp files', async () => {
 	assert.equal(out.raw, '# Vision\nThree {{llm.url}} {{nothing}}\n');
 	assert.equal(out.resolved, '# Vision\nThree http://127.0.0.1:8080/v1 {{nothing}}\n');
 	assert.deepEqual(await readdir(path.join(dir, '.cache')), []);
+});
+
+test('a value written by hand that is already a variable only warns', async () => {
+	await files.writeProjectFile('note.md', '---\ndescription: x\n---\n\n# Note\n\nIt calls http://127.0.0.1:8080/v1 first.\n');
+	const found = (await checkProject()).filter((i) => i.check === 'Variables');
+	assert.deepEqual(found.map((i) => [i.blocking, i.text]), [[false, '"http://127.0.0.1:8080/v1" is written by hand in note.md and is already {{llm.url}}.']]);
 });
 
 test('invalid folder names', async () => {
@@ -140,7 +149,7 @@ test('AGENTS.md: keeps what is foreign, does not change on repeat and respects C
 	const agents = path.join(root, 'AGENTS.md');
 	const read = (p = agents) => readFile(p, 'utf8');
 	await writeHandoff(true);
-	assert.deepEqual((await readdir(root)).sort(), ['.northvow', 'AGENTS.md'], 'it does not create a CLAUDE.md that did not exist');
+	assert.deepEqual((await readdir(root)).sort(), ['AGENTS.md', '_projectbook'], 'it does not create a CLAUDE.md that did not exist');
 	await writeFile(agents, '# Mine\r\n\r\nText\r\n');
 	await writeFile(path.join(root, 'CLAUDE.md'), '# Claude\n');
 	assert.deepEqual([(await getHandoff()).state, (await getHandoff()).claude], ['new', 'missing']);
@@ -148,7 +157,7 @@ test('AGENTS.md: keeps what is foreign, does not change on repeat and respects C
 	assert.deepEqual([done.state, done.claude], ['current', 'ok']);
 	assert.equal(await read(path.join(root, 'CLAUDE.md')), '@AGENTS.md\n\n# Claude\n');
 	const first = await read();
-	assert.ok(first.startsWith('# Mine\r\n\r\nText\r\n\r\n<!-- northvow:start'));
+	assert.ok(first.startsWith('# Mine\r\n\r\nText\r\n\r\n<!-- projectbook:start'));
 	assert.equal(first.split('\n').length, first.split('\r\n').length);
 	await writeFile(agents, `${first}\r\nAfter\r\n`);
 	await writeHandoff(true);
@@ -159,9 +168,12 @@ test('AGENTS.md: keeps what is foreign, does not change on repeat and respects C
 	const last = await read();
 	assert.match(last, /When touching `src\/\*\*`:\r\n\r\n- New rule \(verify with `npm test`\)/);
 	assert.ok(last.endsWith('\r\nAfter\r\n'));
-	await writeFile(agents, last.replace('<!-- northvow:end -->', ''));
+	await writeFile(agents, last.replace('projectbook:start', 'northvow:start').replace('projectbook:end', 'northvow:end'));
+	await writeHandoff(false);
+	assert.equal(await read(), last, 'the block with the old name of the app is replaced');
+	await writeFile(agents, last.replace('<!-- projectbook:end -->', ''));
 	await assert.rejects(writeHandoff(false), /markers/);
-	assert.equal(await read(), last.replace('<!-- northvow:end -->', ''));
+	assert.equal(await read(), last.replace('<!-- projectbook:end -->', ''));
 });
 
 test('secrets: they block generation and there are no obvious false alarms', async () => {
@@ -181,11 +193,11 @@ test('tree: titles, descriptions, relations, covers and local folders', async ()
 	await writeFile(path.join(dir, 'mine.local.json'), '{}');
 	await writeFile(path.join(dir, 'data/note.md'), '# Note\n\nFirst paragraph.\n');
 	const p = await files.getProject();
-	assert.deepEqual([p.name, p.type, p.missing], ['NorthVow', 'Tool', false]);
+	assert.deepEqual([p.name, p.type, p.missing], ['Projectbook', 'Tool', false]);
 	assert.equal(p.root.mainDoc, 'project.md');
 	assert.match(p.root.description, /^Local web/);
 	// The order follows the index in project.md, not the alphabetical one.
-	assert.deepEqual(p.root.children.map((c) => c.name), ['vision', 'users', 'functions', 'screens', 'data']);
+	assert.deepEqual(p.root.children.map((c) => c.name), ['vision', 'personas', 'functions', 'screens', 'data']);
 	assert.ok(!p.paths.includes('mine.local.json'));
 	const map = p.root.children[3].children[0];
 	assert.deepEqual([map.title, map.image], ['Project map', 'screens/map/map.svg']);
@@ -250,6 +262,8 @@ test('new project: deduced draft, template and creation from scratch', async () 
 	const p = await files.getProject();
 	assert.deepEqual([p.name, p.type, p.root.description], ['Last Light', 'Game', 'A game: with a lighthouse']);
 	assert.deepEqual(p.root.children.map((c) => c.title), ['Vision', 'Player', 'Mechanics', 'World', 'Economy', 'Mine', 'Technology']);
+	assert.match(await disk('README.md'), /^# What is this folder\?/);
+	assert.ok(!p.paths.includes('README.md'), 'it explains the folder, it is not part of the project');
 	assert.match(await disk('project.md'), /## Commands\n\n- Tests: `npm run test`/);
 	await assert.rejects(createProject('X', 'Y', 'Game'), /already created/);
 	const { brief } = await readBrief();
@@ -262,29 +276,74 @@ test('new project: deduced draft, template and creation from scratch', async () 
 	assert.equal(await disk('project.md'), text);
 });
 
+const doubt = (title: string, body = '', target = '') => ({ title, body, target, from: 'review' as const });
+
 test('questions: outside the documents until they are answered', async () => {
-	const body = 'Context\n## not a question\n\\# literal\n\n- a';
-	const a = await addQuestion('One?', body, true);
-	const b = await addQuestion('Two?', '');
-	const c = await addQuestion('Three?', '');
-	assert.deepEqual(await listQuestions(), [a, b, c]);
-	assert.deepEqual([a.body, a.blocking, b.blocking], [body, true, false]);
+	const body = 'Context\n## not a question\n\n- a';
+	const a = await addQuestion(doubt('One?', body, 'data/data.md'));
+	const b = await addQuestion(doubt('Two?'));
+	assert.deepEqual(await listQuestions(), [a, b]);
+	assert.deepEqual([a.body, a.answers], [body, []]);
 	assert.ok(!(await files.getProject()).paths.some((p) => p.includes('question') && !p.startsWith('functions/')));
-	await setBlocking(a.id, false);
-	assert.deepEqual(await listQuestions(), [{ ...a, blocking: false }, b, c]);
-	await assert.rejects(addQuestion('Two?', ''), /already/);
-	await assert.rejects(addQuestion('a\n## b', ''), /one line/);
-	await assert.rejects(answerQuestion(a.id, 'x', 'rules.md'), /folder document/);
-	await assert.rejects(answerQuestion(a.id, 'x', 'nothing.md'), { code: 'ENOENT' });
-	await assert.rejects(answerQuestion(a.id, '## x', 'data/data.md'), /titles/);
+	await assert.rejects(addQuestion(doubt('Two?')), /already/);
+	await assert.rejects(answerQuestion(b.id, 'x'), /where this answer goes/);
+	await assert.rejects(answerQuestion(a.id, '## x'), /titles/);
+	const blocking = async () => (await checkProject()).filter((i) => i.check === 'Questions resolved').map((i) => i.blocking);
+	assert.deepEqual(await blocking(), [true, true]);
+	assert.equal((await changeQuestion(b.id, { blocks: false }))[1].blocks, false);
+	assert.deepEqual(await blocking(), [true, false], 'one that can wait only warns');
 	const crlf = (await disk('data/data.md')).replace(/\n/g, '\r\n');
 	await writeFile(path.join(dir, 'data/data.md'), crlf);
-	await answerQuestion(a.id, 'It is stored in Git.\nIt travels with the project.', 'data/data.md');
+	await answerQuestion(a.id, 'It is stored in Git.\nIt travels with the project.');
 	assert.equal((await disk('data/data.md')).replace('It is stored in Git.\r\nIt travels with the project.\r\n\r\n', ''), crlf, 'it only adds its paragraph');
-	await assert.rejects(answerQuestion(a.id, 'x', 'data/data.md'), /no longer/);
-	assert.deepEqual(await removeQuestion(b.id), [c]);
-	await removeQuestion(c.id);
+	await assert.rejects(answerQuestion(a.id, 'x'), /no longer/);
+	assert.deepEqual(await removeQuestion(b.id), []);
+	assert.deepEqual(await prepared(b.id, { answers: [] }), [], 'preparing it does not bring it back');
 	await assertValid();
+});
+
+test('questions: a suggested answer takes the place of what was in doubt', async () => {
+	await files.writeProjectFile('data/gas.md', '# Gas\n\nLasts 40 seconds.\n');
+	const answers = [{ label: '60', text: 'Lasts 60 seconds.', replaces: 'Lasts 40 seconds.' }, { label: 'No limit', text: 'It never ends.', replaces: '' }];
+	const q = await addQuestion(doubt('How long?', '', 'data/gas.md'));
+	await prepared(q.id, { title: 'How long does it last?', target: 'data/gas.md', answers });
+	await files.writeProjectFile('data/gas.md', '# Gas\n\nLasts 50 seconds.\n');
+	await assert.rejects(answerQuestion(q.id, answers[0].text), { status: 409 });
+	assert.equal((await listQuestions()).length, 1, 'if writing fails, the question stays');
+	await files.writeProjectFile('data/gas.md', '# Gas\n\nLasts 40 seconds.\n');
+	await answerQuestion(q.id, answers[0].text);
+	assert.equal(await disk('data/gas.md'), '# Gas\n\nLasts 60 seconds.\n');
+	assert.deepEqual(await listQuestions(), []);
+
+	// Taking it back, only while the document stays the same.
+	assert.equal((await undoQuestion(q.id))[0].id, q.id);
+	assert.equal(await disk('data/gas.md'), '# Gas\n\nLasts 40 seconds.\n');
+	await assert.rejects(undoQuestion(q.id), { status: 409 });
+	await answerQuestion(q.id, answers[0].text);
+	await files.writeProjectFile('data/gas.md', '# Gas\n\nSomething else.\n');
+	await assert.rejects(undoQuestion(q.id), /has changed/);
+	assert.equal(await disk('data/gas.md'), '# Gas\n\nSomething else.\n');
+	const [x, y] = [await addQuestion(doubt('X?')), await addQuestion(doubt('Y?'))];
+	await removeQuestion(x.id);
+	assert.deepEqual((await undoQuestion(x.id)).map((q) => q.title), ['X?', 'Y?'], 'it goes back to its place');
+
+	// Accepting what was proposed while talking about it answers it.
+	await changeQuestion(y.id, { talk: 'session' });
+	await proposeEdit('session', 'Change', 'w', { path: 'data/gas.md', before: 'Something else.', after: 'Done.' });
+	await resolveProposal((await listProposals()).find((p) => p.session === 'session')!.id, true);
+	assert.deepEqual((await listQuestions()).map((q) => q.title), ['X?']);
+	await settledInChat('other');
+	assert.equal((await listQuestions()).length, 1);
+});
+
+test('questions written by hand in the old file are not lost', async () => {
+	await mkdir(path.join(dir, '.cache/questions'), { recursive: true });
+	await writeFile(path.join(dir, '.cache/questions/questions.md'), '# Open questions\n\n## One?\n\n- Blocking: yes\n\nWhy\n\\## x\n\n## Two?\n');
+	assert.deepEqual((await listQuestions()).map((q) => [q.title, q.body, q.from]), [['One?', 'Why\n## x', 'person'], ['Two?', '', 'person']]);
+	assert.deepEqual((await removeQuestion('old-0')).map((q) => q.title), ['Two?']);
+	assert.deepEqual((await listQuestions()).map((q) => q.title), ['Two?']);
+	await writeFile(path.join(dir, '.cache/questions/questions.json'), '[');
+	await assert.rejects(addQuestion(doubt('New?')), /damaged/);
 });
 
 test('variables: one cell at a time, and changing the key updates its quotes', async () => {
@@ -302,15 +361,17 @@ test('variables: one cell at a time, and changing the key updates its quotes', a
 	const apply = (e: ReturnType<typeof variableEdit>) => JSON.parse(text.replace(e!.before!, () => e!.after)).variables.at(-1);
 	assert.equal(apply(variableEdit(text, 'lighthouse.battery', { value: 45 })).value, 45);
 	assert.deepEqual([apply(variableEdit(text, 'fresh', { value: 'x' })).key, variableEdit(text, 'lighthouse.battery', { value: 60 })], ['fresh', null]);
-	assert.throws(() => variableEdit(text, 'NORTHVOW_ROOT', { value: 'x' }), /has no value/);
+	assert.throws(() => variableEdit(text, 'PROJECTBOOK_ROOT', { value: 'x' }), /has no value/);
 	assert.equal((await removeVariable(id)).length, count);
 });
 
-test('search ignores accents and case, folders first', async () => {
+test('search: by relevance and then by type, ignoring accents and case', async () => {
 	const hits = await files.searchProject('FUNCTIONS');
 	assert.deepEqual([hits[0].kind, hits[0].path], ['folder', 'functions']);
-	const order = hits.map((h) => ['folder', 'document', 'content'].indexOf(h.kind));
-	assert.deepEqual(order, order.toSorted());
+	assert.ok(!hits.some((h) => h.kind === 'document' && h.path === 'functions/functions.md'), 'its document is the same result');
+	const kinds = ['folder', 'document', 'variable', 'question', 'content'];
+	const order = hits.map((h) => h.rank * 10 + kinds.indexOf(h.kind));
+	assert.deepEqual(order, order.toSorted((a, b) => a - b));
 	const line = (await files.searchProject('the áddress KEEPS')).find((h) => h.kind === 'content')!;
 	assert.equal(line.path, 'screens/map/map.md');
 	assert.match(line.snippet, /address/);
@@ -318,20 +379,32 @@ test('search ignores accents and case, folders first', async () => {
 	assert.ok((await files.searchProject('e')).length <= 100);
 });
 
+test('search: variables by name, their values where they are cited, sections and open questions', async () => {
+	const kinds = async (q: string) => [...new Set((await searchAll(q)).map((h) => h.kind))];
+	assert.deepEqual((await searchAll('llm.url')).filter((h) => h.kind === 'variable').map((h) => h.title), ['llm.url']);
+	assert.deepEqual(await kinds('127.0.0.1:8080'), ['content'], 'the value is only found in the phrases that cite it');
+	await files.writeProjectFile('data/gas.md', '---\ndescription: About zeppelins\n---\n\n# Gas\n\n## Limits\n\n```\n## Not a section\n```\n\nA zeppelin.\n');
+	const found = (await searchAll('zeppelin')).filter((h) => h.path === 'data/gas.md');
+	assert.deepEqual(found.map((h) => [h.kind, h.section, h.line]), [['document', undefined, undefined], ['content', 'Limits', 13]]);
+	await addQuestion(doubt('How many airships?', 'Maybe two'));
+	assert.deepEqual((await searchAll('airships')).map((h) => [h.kind, h.title]), [['question', 'How many airships?']]);
+});
+
 test('AGENTS.md: folder index, values and environment variables, without the doubts', async () => {
-	await addQuestion('What color?', '', false);
+	await addQuestion(doubt('What color?'));
 	const { block, documents } = await getHandoff();
-	assert.match(block, /- Data: What \.northvow stores[^\n]* → `\.northvow\/data\/data\.md`/);
-	assert.doesNotMatch(block, /screens\/map|rules\.md|description:/);
+	assert.match(block, /- Data: What _projectbook stores[^\n]* → `_projectbook\/data\/data\.md`/);
+	assert.doesNotMatch(block, /screens\/map|→ `_projectbook\/rules\.md|description:/);
+	assert.match(block, /takes a decision writes it in `_projectbook` as part of the same change/, 'in every project');
 	assert.match(block, /- `\{\{llm\.url\}\}` = `http:/);
-	assert.match(block, /- `NORTHVOW_ROOT`: /);
+	assert.match(block, /- `PROJECTBOOK_ROOT`: /);
 	assert.doesNotMatch(block, /color/);
-	assert.ok((await checkProject()).some((i) => !i.blocking && i.text === 'Unanswered: What color?'));
+	assert.ok((await checkProject()).some((i) => i.blocking && i.text === 'Unanswered: What color?'));
 	assert.ok(documents.some((d) => d.path === 'functions/chat/chat.md'));
 	const many = Array.from({ length: 20 }, (_, i) => ({ id: `m${i}`, key: `m.${i}`, value: i, type: 'number', description: '' }));
 	await files.writeProjectFile('variables.json', serializeVariables([...(await readVariables()), ...many]));
 	await files.writeProjectFile('data/note.md', `# Note\n\n${many.map((v) => `{{${v.key}}}`).join(' ')}\n`);
-	assert.match((await getHandoff()).block, /live in `\.northvow\/variables\.json`/);
+	assert.match((await getHandoff()).block, /live in `_projectbook\/variables\.json`/);
 });
 
 test('proposals: nothing is written until they are accepted, and all or nothing', async () => {
@@ -368,6 +441,36 @@ test('proposals: nothing is written until they are accepted, and all or nothing'
 	assert.deepEqual(await listProposals(), [], 'it does not insist on what was rejected');
 });
 
+test('proposals: the last acceptance is undone, unless a document has changed since', async () => {
+	const [data, rules] = [await disk('data/data.md'), await disk('rules.md')];
+	await addFindings([{ kind: 'change', title: 'Undo me', why: '', quotes: [], edits: [{ path: 'data/data.md', before: '# Data', after: '# Facts' }] }], []);
+	const [a] = await listProposals();
+	await resolveProposal(a.id, true);
+	assert.notEqual(await disk('data/data.md'), data);
+	assert.deepEqual((await undoProposal(a.id)).map((p) => p.id), [a.id]);
+	assert.equal(await disk('data/data.md'), data);
+	await assert.rejects(undoProposal(a.id), { status: 409 });
+
+	await resolveProposal(a.id, true);
+	await files.writeProjectFile('data/data.md', '# Mine\n');
+	await assert.rejects(undoProposal(a.id), /has changed since/);
+	assert.equal(await disk('data/data.md'), '# Mine\n', 'the text of the person stays');
+	await files.writeProjectFile('data/data.md', data);
+
+	const rule = await proposeRule('Undone rule', {});
+	await resolveProposal(rule.id, true);
+	await undoProposal(rule.id);
+	assert.equal(await disk('rules.md'), rules);
+	await resolveProposal(rule.id, false);
+
+	const folder = await proposeEdit('s2', 'Create', '', { path: 'data/brief/brief.md', before: null, after: '# Brief\n' });
+	await resolveProposal(folder.id, true);
+	await undoProposal(folder.id);
+	assert.ok(!(await files.getProject()).paths.some((p) => p.startsWith('data/brief')));
+	assert.equal(await disk('data/data.md'), data, 'and its index forgets it');
+	await resolveProposal(folder.id, false);
+});
+
 test('proposals: rejection by the quoted phrase, stale warnings and moving to Questions', async () => {
 	await files.writeProjectFile('data/gas.md', '# Gas\n\nLasts **40** seconds.\n\nCosts 5.\n');
 	const quotes = [{ path: 'data/gas.md', text: 'Lasts 40 seconds' }];
@@ -393,7 +496,7 @@ test('proposals: rejection by the quoted phrase, stale warnings and moving to Qu
 	const last = (await listProposals()).at(-1)!;
 	assert.equal((await leaveAsQuestion(last.id)).length, 1);
 	const q = (await listQuestions()).find((x) => x.title === 'The gas clashes')!;
-	assert.deepEqual([q.blocking, q.body], [true, 'Because\n\n- [data/gas.md](/?open=data%2Fgas.md&quote=Lasts%2060%20seconds.): "Lasts 60 seconds."']);
+	assert.deepEqual([q.from, q.target, q.body], ['review', 'data/gas.md', 'Because\n\n- [data/gas.md](/?open=data%2Fgas.md&quote=Lasts%2060%20seconds.): "Lasts 60 seconds."']);
 	await add('The gas clashes');
 	assert.equal((await listProposals()).length, 1, 'it is already in Questions');
 	await assert.rejects(leaveAsQuestion(last.id), { status: 404 });
@@ -431,5 +534,33 @@ test('checks: commands, keys, links and metadata', async () => {
 	assert.match(texts, /No document shows the image data\/unlinked\.png/);
 	assert.match(texts, /no-doc does not have its document/);
 	assert.equal((await runValidation()).ok, false);
-	assert.deepEqual(files.linksIn('a/b.md', '[x](../c.md#d) [w](https://e.com)'), ['c.md']);
+	assert.deepEqual(linksIn('a/b.md', '[x](../c.md#d) [w](https://e.com)'), ['c.md']);
+});
+
+test('design: a proposal stays outside the project; saving links it, moving fixes its style and removing unlinks it', async () => {
+	const at = 'screens/map/map.html';
+	const html = '<!doctype html>\n<html><head><link rel="stylesheet" href="../../design.css"></head><body><p>Lighthouse keeper</p></body></html>\n';
+	const look = { html, css: ':root { --bg: #000; }' };
+	const doc = await disk('screens/map/map.md');
+	await saveDraft(at, { ...look, request: 'The map' });
+	assert.deepEqual(await readDesign(at), { html: null, css: '', draft: { ...look, request: 'The map' } });
+	assert.ok(!(await files.getProject()).paths.includes(at));
+
+	assert.deepEqual(await saveDesign(at, look), { html, css: `${look.css}\n`, draft: null });
+	assert.match(await disk('screens/map/map.md'), /## How it will look\n[\s\S]*\n\[Design of [^\]]+\]\(map\.html\)\n/);
+	const linked = await disk('screens/map/map.md');
+	await saveDesign(at, look);
+	assert.equal(await disk('screens/map/map.md'), linked);
+	await assertValid();
+	assert.match((await getHandoff()).block, /design\.css/);
+	assert.ok((await files.searchProject('lighthouse keeper')).some((h) => h.path === at));
+	assert.ok(!(await files.searchProject('stylesheet')).some((h) => h.path === at));
+
+	const { path: moved } = await files.updateFolder('screens/map', { title: 'Project map', description: 'x', parent: '' });
+	assert.match(await disk(`${moved}/map.html`), /href="\.\.\/design\.css"/);
+	await files.removePath(`${moved}/map.html`);
+	assert.doesNotMatch(await disk(`${moved}/${moved}.md`), /map\.html/);
+	assert.match(doc, /map\.svg/);
+
+	for (const bad of ['map.html', 'nothing/x.html', 'screens/map.md', '../x/y.html', '.cache/x.html']) await assert.rejects(saveDesign(bad, look), undefined, bad);
 });

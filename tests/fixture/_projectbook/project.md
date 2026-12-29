@@ -2,7 +2,7 @@
 description: Local web app where everything about a game, a website or a tool lives in a single place before it is built
 ---
 
-# NorthVow
+# Projectbook
 
 ## Type
 
@@ -31,13 +31,13 @@ SvelteKit with Svelte 5 and TypeScript, on Node 22.17 or later.
 ## Done means
 
 - The three commands above pass.
-- If the behavior changes, so does the document of its folder in `.northvow`.
+- If the behavior changes, so does the document of its folder in `_projectbook`.
 
 ## Index
 
 - [Vision](vision/vision.md): What problem it solves and what sets it apart from a pile of notes
-- [Users](users/users.md): Who uses it and in what situation
+- [Personas](personas/personas.md): Who uses it and in what situation
 - [Functions](functions/functions.md): What the tool does and how it behaves
 - [Screens](screens/screens.md): What is seen and how it is operated
-- [Data](data/data.md): What .northvow stores and in what format
+- [Data](data/data.md): What _projectbook stores and in what format
 - [Rules](rules.md): What holds across the whole project

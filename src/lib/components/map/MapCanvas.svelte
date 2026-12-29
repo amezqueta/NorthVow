@@ -2,6 +2,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { Check, ChevronDown, ChevronRight, Layers, Maximize, Minus, Pencil, Plus, TriangleAlert } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
+	import DesignThumb from '#lib/components/design/DesignThumb.svelte';
 	import { fitAll, frame, layoutMap, reveal, ZOOM, zoomAt, type Box, type Camera } from './layout.ts';
 	import { colorFor, iconFor } from './looks.ts';
 	import { flatten, type MapNode, type NodeState } from './tree.ts';
@@ -216,7 +217,8 @@
 				style:left={`${box.x}px`} style:top={`${box.y}px`} style:width={`${box.w}px`} style:height={`${box.h}px`}
 			>
 				<button class="open" aria-pressed={selected === node.id} onclick={() => onselect(node)}>
-					{#if node.image}<img src={api.rawUrl(node.image)} alt="" loading="lazy" draggable="false" />{/if}
+					{#if node.image}<img src={api.rawUrl(node.image)} alt="" loading="lazy" draggable="false" />
+					{:else if node.design}<span class="cover">{#if !far}<DesignThumb path={node.design.path} version={node.design.mtime} />{/if}</span>{/if}
 					<span class="text">
 						<span class="name">
 							{#if box.branch >= 0}<Icon size={17} aria-hidden="true" />{/if}
@@ -269,6 +271,7 @@
 	.open:hover { background: var(--bg-hover); border-color: var(--c); }
 	.main > .open { border-color: var(--c); box-shadow: inset 0 3px 0 var(--c); }
 	img { flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+	.cover { flex: 1; min-height: 0; overflow: hidden; }
 	.text { flex: none; display: grid; gap: 4px; padding: 12px 14px; }
 	.name { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 26px; font-size: 16px; line-height: 22px; }
 	.name :global(svg) { flex: none; color: var(--c); }

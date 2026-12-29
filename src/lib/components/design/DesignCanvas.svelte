@@ -1,0 +1,294 @@
+<script lang="ts">
+	import { onMount, tick, untrack } from 'svelte';
+	import type { Area, Look, Size } from '#lib/design.ts';
+	import {
+		areaOf, backToFlow, draw, follow, isFree, landing, moveTo, nameOf, pick, placeOf, plain, read, resizeTo, setFree, SHELL, wayTo, type Landing
+	} from './dom.ts';
+
+	export interface Picked {
+		way: number[];
+		name: string;
+		/** Its text, if it has nothing else inside. */
+		text: string | null;
+		free: boolean;
+		/** It is inside something that can also be taken. */
+		nested: boolean;
+	}
+
+	let { look, path, size, editable, picked = $bindable(null), onchange, ontext }: {
+		look: Look;
+		path: string;
+		size: Size;
+		/** false: it is only looked at. */
+		editable: boolean;
+		picked?: Picked | null;
+		onchange: (html: string) => void;
+		/** Double click on a text. */
+		ontext: () => void;
+	} = $props();
+
+	let iframe: HTMLIFrameElement;
+	let glass: HTMLElement;
+	let width = $state(0);
+	let height = $state(0);
+	let ready = $state(false);
+	const scale = $derived(Math.max(0.05, Math.min(1, (width - 32) / size.w, (height - 32) / size.h)));
+
+	const frame = () => iframe.contentDocument!;
+	let el: HTMLElement | null = null;
+	let box = $state<Area | null>(null);
+	let hover = $state<Area | null>(null);
+	let line = $state<Area | null>(null);
+	let dragging = $state(false);
+
+	// --- Drawing ---
+
+	/** What is already in the frame: what is changed by hand does not have to be drawn again. */
+	let drawn: Look | null = null;
+	$effect(() => {
+		const next = look;
+		if (!ready || (next.html === drawn?.html && next.css === drawn.css)) return;
+		untrack(() => {
+			const way = drawn && el ? wayTo(el) : null;
+			draw(frame(), next);
+			drawn = next;
+			hover = line = null;
+			select(way && editable ? (follow(frame(), way) as HTMLElement | null) : null);
+		});
+	});
+	$effect(() => {
+		if (!editable) untrack(() => select(null));
+	});
+	$effect(() => {
+		void size;
+		if (ready) void tick().then(measure);
+	});
+
+	/** The look that is being tried, before keeping it. */
+	export function tryCss(css: string) {
+		const style = frame().querySelector('[data-shared-look]');
+		if (style) style.textContent = css;
+		measure();
+	}
+
+	function select(next: HTMLElement | null) {
+		el = next && next !== frame().body ? next : null;
+		measure();
+	}
+
+	function measure() {
+		box = el ? areaOf(el) : null;
+		picked = el && {
+			way: wayTo(el), name: nameOf(el), text: plain(el) ? el.textContent : null,
+			free: isFree(el), nested: !!el.parentElement && el.parentElement !== frame().body
+		};
+	}
+
+	function done() {
+		measure();
+		const html = read(frame(), path);
+		if (html === look.html) return;
+		drawn = { css: look.css, html };
+		onchange(html);
+	}
+
+	// --- Tools ---
+
+	export const clear = () => select(null);
+	export const outer = () => select(el?.parentElement ?? null);
+	export function remove() {
+		if (!el) return;
+		const gone = el;
+		select(null);
+		gone.remove();
+		done();
+	}
+	export function duplicate() {
+		if (!el) return;
+		const copy = el.cloneNode(true) as HTMLElement;
+		copy.removeAttribute('id');
+		el.after(copy);
+		if (isFree(copy)) moveTo(copy, placeOf(el).left + 16, placeOf(el).top + 16);
+		select(copy);
+		done();
+	}
+	export function toggleFree() {
+		if (!el) return;
+		if (isFree(el)) backToFlow(el);
+		else setFree(el);
+		done();
+	}
+	export function write(text: string, keep: boolean) {
+		if (!el || !plain(el)) return;
+		if (text.trim()) el.textContent = text;
+		if (keep) done();
+		else box = areaOf(el);
+	}
+	/** Arrows: a free element moves; one in the flow changes place with its neighbor. */
+	export function nudge(dx: number, dy: number, far: boolean) {
+		if (!el) return;
+		if (isFree(el)) {
+			const at = placeOf(el);
+			moveTo(el, at.left + dx * (far ? 10 : 1), at.top + dy * (far ? 10 : 1));
+		} else if (dx + dy < 0) el.previousElementSibling?.before(el);
+		else el.nextElementSibling?.after(el);
+		done();
+	}
+
+	// --- Mouse ---
+
+	// The glass on top receives everything: the design is a picture, and nothing in it reacts.
+	const point = (e: MouseEvent) => {
+		const r = iframe.getBoundingClientRect();
+		return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
+	};
+	const within = (a: Area, x: number, y: number) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
+
+	type Side = 'e' | 's' | 'se';
+	let grab: { x: number; y: number; target: HTMLElement | null; box: Area | null; left: number; top: number; side: Side | null; free: boolean } | null = null;
+	let spot: Landing | null = null;
+	let dressed: string | null = null;
+
+	function onpointerdown(e: PointerEvent, side: Side | null = null) {
+		if (!editable || e.button) return;
+		e.stopPropagation();
+		glass.setPointerCapture(e.pointerId);
+		const { x, y } = point(e);
+		// What is already chosen is dragged whole, even if the pointer is on something inside it.
+		const target = side || (el && box && within(box, x, y)) ? el : pick(frame(), x, y);
+		grab = { x, y, target, side, box: target && areaOf(target), free: !!target && isFree(target), ...(target ? placeOf(target) : { left: 0, top: 0 }) };
+	}
+
+	function onpointermove(e: PointerEvent) {
+		if (!editable) return;
+		const { x, y } = point(e);
+		if (!grab) {
+			const over = pick(frame(), x, y);
+			hover = over && over !== el ? areaOf(over) : null;
+			return;
+		}
+		const { target } = grab;
+		const [dx, dy] = [x - grab.x, y - grab.y];
+		if (!target || (!dragging && Math.hypot(dx, dy) * scale < 4)) return;
+		if (!dragging) {
+			dragging = true;
+			hover = null;
+			select(target);
+			if (!grab.side && !grab.free) {
+				dressed = target.getAttribute('style');
+				target.style.opacity = '0.4';
+			}
+		}
+		if (grab.side) resizeTo(target, grab.side !== 's' ? grab.box!.w + dx : null, grab.side !== 'e' ? grab.box!.h + dy : null);
+		else if (grab.free) moveTo(target, Math.round(grab.left + dx), Math.round(grab.top + dy));
+		else {
+			const near = y < 30 ? -12 : y > size.h - 30 ? 12 : 0;
+			if (near) frame().scrollingElement?.scrollBy(0, near);
+			spot = landing(frame(), target, x, y);
+			line = spot.line;
+		}
+		box = areaOf(target);
+	}
+
+	/** Leaves the element as it was before showing it half transparent. */
+	function undress(target: HTMLElement) {
+		if (dressed === null) target.removeAttribute('style');
+		else target.setAttribute('style', dressed);
+	}
+
+	function onpointerup(e: PointerEvent) {
+		if (!grab) return;
+		const { target, side, free } = grab;
+		const moved = dragging;
+		const to = spot;
+		grab = spot = line = null;
+		dragging = false;
+		if (!moved) {
+			// A click inside what is chosen goes to what is under the pointer.
+			if (!side) select(pick(frame(), point(e).x, point(e).y));
+			return;
+		}
+		if (!target) return;
+		if (!side && !free) {
+			undress(target);
+			const same = to?.parent === target.parentElement && to?.before === target.nextElementSibling;
+			if (e.type !== 'pointercancel' && to && !same) to.parent.insertBefore(target, to.before);
+		}
+		done();
+	}
+
+	function ondblclick() {
+		if (editable && picked?.text != null) ontext();
+	}
+
+	onMount(() => {
+		const onwheel = (e: WheelEvent) => {
+			e.preventDefault();
+			const { x, y } = point(e);
+			const by = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+			let at = frame().elementFromPoint(x, y);
+			while (at && at !== frame().body && at !== frame().documentElement) {
+				const { overflowY } = iframe.contentWindow!.getComputedStyle(at);
+				const room = by > 0 ? at.scrollHeight - at.clientHeight - at.scrollTop > 1 : at.scrollTop > 0;
+				if (/auto|scroll/.test(overflowY) && room) break;
+				at = at.parentElement;
+			}
+			const scroller = at && at !== frame().body ? at : frame().scrollingElement;
+			scroller?.scrollBy(e.deltaX, by);
+			hover = null;
+			if (el) box = areaOf(el);
+		};
+		glass.addEventListener('wheel', onwheel, { passive: false });
+		return () => glass.removeEventListener('wheel', onwheel);
+	});
+</script>
+
+{#snippet mark(a: Area, kind: string)}
+	<div class={['mark', kind]} style:left={`${a.x * scale}px`} style:top={`${a.y * scale}px`} style:width={`${a.w * scale}px`} style:height={`${a.h * scale}px`}></div>
+{/snippet}
+
+<div class="stage" bind:clientWidth={width} bind:clientHeight={height}>
+	<div class="screen" style:width={`${size.w * scale}px`} style:height={`${size.h * scale}px`}>
+		<!-- allow-same-origin without allow-scripts: the app can read it and nothing inside can run. -->
+		<iframe
+			bind:this={iframe} srcdoc={SHELL} sandbox="allow-same-origin" title="Design" tabindex="-1" onload={() => (ready = true)}
+			style:width={`${size.w}px`} style:height={`${size.h}px`} style:transform={`scale(${scale})`}
+		></iframe>
+		<!-- svelte-ignore a11y_no_static_element_interactions (with the keyboard, the arrows and the toolbar do the same) -->
+		<div
+			class={['glass', { editable, dragging }]} bind:this={glass} onpointerdown={(e) => onpointerdown(e)} {onpointermove} {onpointerup} onpointercancel={onpointerup}
+			onpointerleave={() => (hover = null)} {ondblclick}
+		>
+			{#if hover}{@render mark(hover, 'hover')}{/if}
+			{#if box}
+				{@render mark(box, 'chosen')}
+				{#if !dragging}
+					{#each ['e', 's', 'se'] as const as side (side)}
+						<div
+							class={['handle', side]} title="Drag to change the size" onpointerdown={(e) => onpointerdown(e, side)}
+							style:left={`${(box.x + (side === 's' ? box.w / 2 : box.w)) * scale}px`} style:top={`${(box.y + (side === 'e' ? box.h / 2 : box.h)) * scale}px`}
+						></div>
+					{/each}
+				{/if}
+			{/if}
+			{#if line}{@render mark(line, line.w ? 'line flat' : 'line')}{/if}
+		</div>
+	</div>
+</div>
+
+<style>
+	.stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg); }
+	.screen { position: relative; box-shadow: 0 0 0 1px var(--border-strong), 0 10px 30px rgb(0 0 0 / 0.4); }
+	iframe { position: absolute; top: 0; left: 0; border: 0; background: #fff; transform-origin: 0 0; }
+	.glass { position: absolute; inset: 0; overflow: clip; overflow-clip-margin: 8px; touch-action: none; user-select: none; }
+	.glass.editable { cursor: default; }
+	.glass.dragging { cursor: grabbing; }
+	.mark { position: absolute; pointer-events: none; }
+	.hover { outline: 1px solid var(--accent); }
+	.chosen { outline: 2px solid var(--accent); }
+	.line { width: 0; outline: 2px solid var(--warn); }
+	.handle { position: absolute; width: 11px; height: 11px; margin: -6px 0 0 -6px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; }
+	.e { cursor: ew-resize; }
+	.s { cursor: ns-resize; }
+	.se { cursor: nwse-resize; }
+</style>

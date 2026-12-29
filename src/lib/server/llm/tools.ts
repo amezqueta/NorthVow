@@ -1,9 +1,12 @@
 import { posix } from 'node:path';
-import { assertWritable, getProject, newDoc, readProjectFile, searchProject, slug } from '#lib/server/files.ts';
+import { assertWritable, getProject, newDoc, readProjectFile, slug } from '#lib/server/files.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
-import { applyEdit, draftText, proposeEdit, proposeRule } from '#lib/server/proposals.ts';
+import { applyEdit } from '#lib/server/edits.ts';
+import { BOOK_NAME } from '#lib/server/paths.ts';
+import { draftText, proposeEdit, proposeRule } from '#lib/server/proposals.ts';
 import { variableEdit, VARIABLES_PATH } from '#lib/server/variables.ts';
 import { parseValue } from '#lib/components/pages/variables.ts';
+import { searchAll } from '#lib/server/search.ts';
 import { runValidation } from '#lib/server/validation.ts';
 import { outline } from './outline.ts';
 
@@ -18,37 +21,37 @@ const tool = (name: string, description: string, properties: Record<string, { ty
 const text = (description: string) => ({ type: 'string', description });
 
 export const TOOLS = [
-	tool('list_project', 'Lists all folders and files of .northvow with their type and description.', {}, []),
-	tool('read_file', 'Reads the text of a .northvow file.', {
-		path: text('Path relative to .northvow, with "/". Example: lighthouse/energy/energy.md'),
+	tool('list_project', `Lists all folders and files of ${BOOK_NAME} with their type and description.`, {}, []),
+	tool('read_file', `Reads the text of a ${BOOK_NAME} file.`, {
+		path: text(`Path relative to ${BOOK_NAME}, with "/". Example: lighthouse/energy/energy.md`),
 		from_line: { type: 'integer', description: 'First line read (starts at 1). Only for long files.' }
 	}, ['path']),
 	tool('write_file', 'Proposes a new file or replacing one entirely. The person accepts or rejects it.', {
-		path: text('Path relative to .northvow, with "/". Example: lighthouse/energy/energy.md'),
+		path: text(`Path relative to ${BOOK_NAME}, with "/". Example: lighthouse/energy/energy.md`),
 		content: text('Full content of the file, with its metadata.'),
-		reason: text('Why it is worth it, in one sentence.')
+		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.')
 	}, ['path', 'content', 'reason']),
 	tool('edit_file', 'Proposes changing a fragment of a file. The current text must match exactly and appear only once. The person accepts or rejects it.', {
-		path: text('Path relative to .northvow, with "/". Example: lighthouse/energy/energy.md'),
+		path: text(`Path relative to ${BOOK_NAME}, with "/". Example: lighthouse/energy/energy.md`),
 		current_text: text('Exact fragment that is in the file now.'),
 		new_text: text('Text that replaces it. Empty to delete the fragment.'),
-		reason: text('Why it is worth it, in one sentence.')
+		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.')
 	}, ['path', 'current_text', 'new_text', 'reason']),
 	tool('change_variable', 'Proposes a value for a variable or creates a new one.', {
 		key: text('Key, like lighthouse.battery.'),
 		value: text('New value. A number is written with digits only.'),
 		unit: text('Unit, like «seconds». Only if it changes or is new.'),
-		purpose: text('What it is for. Only if it changes or is new.'),
-		reason: text('Why it is worth it, in one sentence.')
+		purpose: text('What it is for, in English. Only if it changes or is new.'),
+		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.')
 	}, ['key', 'value', 'reason']),
 	tool('create_folder', 'Proposes a folder with the document that gives it context.', {
-		parent: text('Path of the folder where it is created; empty for the root of .northvow.'),
-		name: text('Folder title, like «The lighthouse».'),
-		description: text('What it contains, in one sentence.')
+		parent: text(`Path of the folder where it is created; empty for the root of ${BOOK_NAME}.`),
+		name: text('Folder title in English, like «The lighthouse».'),
+		description: text('What it contains, in one sentence in English.')
 	}, ['name', 'description']),
 	tool('propose_rule', 'Proposes a rule for rules.md, new or in place of another. Not applied until the person accepts it.', {
-		rule: text('The rule in one short imperative sentence, without explanations.'),
-		reason: text('What happens to the product if it is not followed, in fewer than fifteen words. Empty if evident.'),
+		rule: text('The rule in one short imperative sentence in English, without explanations.'),
+		reason: text('Always in English, because it is written in rules.md: what happens to the product if it is not followed, in fewer than fifteen words. Empty if evident.'),
 		replaces: text('Exact title of the rules.md rule it replaces, if there is already one on the same topic.'),
 		scope: text('Code paths it is limited to, like src/api/**. Empty if it applies always.'),
 		check: text('Command that verifies it, if one exists.')
@@ -160,7 +163,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 			return proposed(`Proposed the rule «${title}».`);
 		}
 		case 'search': {
-			const hits = await searchProject(str(args, 'query'));
+			const hits = await searchAll(str(args, 'query'));
 			if (!hits.length) return read('No results.');
 			const shown = hits.slice(0, MAX_HITS).map((h) => `- ${h.path}${h.line ? `:${h.line}` : ''} (${h.kind}) ${h.snippet || h.title}`);
 			if (hits.length > MAX_HITS) shown.push(`[There are ${hits.length - MAX_HITS} more results: refine the search]`);

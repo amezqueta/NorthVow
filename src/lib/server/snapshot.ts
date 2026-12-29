@@ -39,6 +39,19 @@ export async function applyToReviewed(edits: Edit[]): Promise<void> {
 	await saveReviewed(reviewed);
 }
 
+/** An accepted change was taken back: going back to what was already reviewed is nothing new. */
+export async function revertReviewed(writes: { path: string; before: string; after: string }[]): Promise<void> {
+	const reviewed = await readReviewed();
+	if (!reviewed) return;
+	const seen = (path: string, text: string) => (path === VARIABLES_PATH ? text : comparable(text));
+	for (const { path, before, after } of writes) {
+		if (reviewed[path] !== seen(path, after)) continue;
+		if (before) reviewed[path] = seen(path, before);
+		else delete reviewed[path];
+	}
+	await saveReviewed(reviewed);
+}
+
 export interface Change {
 	path: string;
 	/** Lines that are no longer there and new lines. */

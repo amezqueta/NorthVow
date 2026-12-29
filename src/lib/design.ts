@@ -1,0 +1,183 @@
+/** Designs: a screen drawn in HTML and CSS next to its document. Shared by the server and the interface; everything here is text. */
+
+/** Look shared by all designs: colors, type and common pieces. */
+export const STYLE_PATH = 'design.css';
+
+export const isDesign = (path: string) => /\.html?$/i.test(path);
+
+export interface Size {
+	id: string;
+	label: string;
+	w: number;
+	h: number;
+}
+export const SIZES: Size[] = [
+	{ id: 'desktop', label: 'Computer', w: 1280, h: 800 },
+	{ id: 'tablet', label: 'Tablet', w: 820, h: 1180 },
+	{ id: 'phone', label: 'Phone', w: 390, h: 844 }
+];
+export const sizeOf = (id: string | null | undefined): Size => SIZES.find((s) => s.id === id) ?? SIZES[0];
+
+/** What a design and the shared look say at a given moment. */
+export interface Look {
+	html: string;
+	css: string;
+}
+
+/** What the AI has proposed and the person has not decided yet. */
+export interface DesignDraft extends Look {
+	request: string;
+}
+
+export interface DesignFile {
+	/** null: it has not been created yet. */
+	html: string | null;
+	css: string;
+	draft: DesignDraft | null;
+}
+
+/** What the model returns: a whole design, or only the element that was asked about. */
+export interface DesignAnswer {
+	html: string;
+	/** null: the shared look stays the same. */
+	css: string | null;
+}
+
+/** Attribute that tells the model which element it has to change. */
+export const TARGET = 'data-change-this';
+
+/** From a design to the shared look: "../../design.css". */
+export const styleHref = (path: string) => '../'.repeat(path.split('/').length - 1) + STYLE_PATH;
+
+/** After moving a design, its link to the shared look has to follow. */
+export const relinkStyle = (html: string, path: string) =>
+	html.replace(/(<link\b[^>]*\bhref=["'])(?:\.\.?\/)*design\.css(?=["'])/gi, (_, open) => open + styleHref(path));
+
+/** Free name for a new design in a folder: map.html, map-2.html… */
+export function freeDesign(folder: string, taken: string[]): string {
+	const names = new Set(taken.map((n) => n.toLowerCase()));
+	const stem = folder.split('/').at(-1) || 'design';
+	let name = `${stem}.html`;
+	for (let n = 2; names.has(name.toLowerCase()); n++) name = `${stem}-${n}.html`;
+	return folder ? `${folder}/${name}` : name;
+}
+
+/** Nothing in a style may load something from outside: neither @import nor url() to an address. */
+export const cleanCss = (css: string) => css
+	.replace(/@import\b[^;]*(?:;|$)/gi, '')
+	.replace(/url\(\s*(?!["']?\s*(?:data:|#))(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi, 'none');
+
+// --- What the model writes ---
+
+const fence = (text: string, lang: string) => new RegExp('```' + lang + '[^\\n]*\\n([\\s\\S]*?)(?:```|$)', 'i').exec(text)?.[1].trim() ?? null;
+
+/** Takes the design out of the model's answer, with or without code blocks. null if there is none. */
+export function readAnswer(text: string, part: boolean): DesignAnswer | null {
+	const css = fence(text, 'css');
+	const rest = css === null ? text : text.replace(/```css[^\n]*\n[\s\S]*?(?:```|$)/i, '');
+	let html = fence(rest, 'html') ?? rest;
+	const start = part ? html.search(/<[a-z]/i) : html.search(/<!doctype html|<html\b/i);
+	const from = start >= 0 ? start : html.search(/<[a-z]/i);
+	if (from < 0) return null;
+	html = html.slice(from, html.lastIndexOf('>') + 1);
+	return html ? { html, css: css || null } : null;
+}
+
+// --- Shared look ---
+
+export interface Token {
+	name: string;
+	value: string;
+}
+
+const TOKEN = /(--[\w-]+)(\s*:\s*)([^;{}]+)(?=[;}])/g;
+
+const rootBlock = (css: string) => {
+	const m = /:root\s*\{[^}]*\}/.exec(css);
+	return m ? { start: m.index, text: m[0] } : null;
+};
+
+/** Values of ":root", which is what is changed by hand. */
+export function readTokens(css: string): Token[] {
+	return [...(rootBlock(css)?.text ?? '').matchAll(TOKEN)].map((m) => ({ name: m[1], value: m[3].trim() }));
+}
+
+export function setToken(css: string, name: string, value: string): string {
+	const root = rootBlock(css);
+	const clean = value.replace(/[;{}]/g, '').trim();
+	if (!root || !clean) return css;
+	const next = root.text.replace(TOKEN, (all, key, colon) => (key === name ? `${key}${colon}${clean}` : all));
+	return css.slice(0, root.start) + next + css.slice(root.start + root.text.length);
+}
+
+/** "accent-text" is read as "Accent text". */
+export const tokenLabel = (name: string) => {
+	const words = name.replace(/^--/, '').replace(/-/g, ' ');
+	return words[0].toUpperCase() + words.slice(1);
+};
+
+/** In #rrggbb, which is what the color picker understands. null if it is not that kind of color. */
+export function hexColor(value: string): string | null {
+	if (/^#[\da-f]{6}$/i.test(value)) return value.toLowerCase();
+	const short = /^#([\da-f])([\da-f])([\da-f])$/i.exec(value);
+	return short ? `#${short.slice(1).map((c) => c + c).join('')}`.toLowerCase() : null;
+}
+
+/** Starting look, if the model does not write one. */
+export const STARTER_CSS = `:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1c2230;
+  --text-dim: #5b6475;
+  --border: #d9dde5;
+  --accent: #3b62d8;
+  --accent-text: #ffffff;
+  --radius: 10px;
+  --font: system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font); }
+.card { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.button { padding: 10px 16px; font: inherit; color: var(--accent-text); background: var(--accent); border: 0; border-radius: var(--radius); }
+.input { padding: 10px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+`;
+
+// --- Dropping ---
+
+export interface Area {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+const distance = (a: Area, x: number, y: number) =>
+	Math.hypot(Math.max(a.x - x, 0, x - a.x - a.w), Math.max(a.y - y, 0, y - a.y - a.h));
+/** They share more than half of their height: they are one beside the other. */
+const sameRow = (a: Area, b: Area) => Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > Math.min(a.h, b.h) / 2;
+
+/**
+ * Where something lands among the children of a box: before the one in "index", with the line that shows it.
+ * row: how a box with one or no children places them.
+ */
+export function dropSpot(children: Area[], box: Area, x: number, y: number, row: boolean): { index: number; line: Area } {
+	if (!children.length) return { index: 0, line: row ? { x: box.x + 2, y: box.y, w: 0, h: box.h } : { x: box.x, y: box.y + 2, w: box.w, h: 0 } };
+	let near = 0;
+	children.forEach((c, i) => {
+		if (distance(c, x, y) < distance(children[near], x, y)) near = i;
+	});
+	const c = children[near];
+	const beside = [children[near - 1], children[near + 1]].filter(Boolean);
+	const across = beside.length ? beside.some((b) => sameRow(b, c)) : row;
+	const after = across ? x > c.x + c.w / 2 : y > c.y + c.h / 2;
+	return {
+		index: near + (after ? 1 : 0),
+		line: across ? { x: c.x + (after ? c.w : 0), y: c.y, w: 0, h: c.h } : { x: c.x, y: c.y + (after ? c.h : 0), w: c.w, h: 0 }
+	};
+}
+
+/** Lines of a design with only what is read on screen, to search in it. */
+export const visibleLines = (html: string) => html
+	.replace(/<(style|script|title)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi, (all) => all.replace(/[^\n]/g, ''))
+	.replace(/<[^>]*>/g, (all) => ' ' + all.replace(/[^\n]/g, ''));

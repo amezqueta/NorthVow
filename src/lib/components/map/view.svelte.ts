@@ -19,7 +19,7 @@ export class MapView {
 	private key = '';
 
 	open(project: string) {
-		const key = `northvow:map:${project}`;
+		const key = `projectbook:map:${project}`;
 		if (this.key === key) return;
 		this.key = key;
 		this.closed.clear();

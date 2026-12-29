@@ -1,112 +1,156 @@
-import { createHash } from 'node:crypto';
-import type { Question } from '#lib/types.ts';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { addParagraph } from '#lib/doc.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
+import type { Question } from '#lib/types.ts';
+import { applyEdit } from './edits.ts';
 import { change, readProjectFile, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
 
 /** A doubt is not part of the project: the documents only say what it is. That is why it goes in .cache. */
-const file = async () => path.join(await cacheDir('questions'), 'questions.md');
-const BLOCKING = '- Blocking: yes';
-const EMPTY = '(no open questions)';
-const INTRO = '# Open questions';
+const file = async (name = 'questions.json') => path.join(await cacheDir('questions'), name);
 
-// A "## x" line inside the body would look like another question: it is stored as "\## x".
-const escapeBody = (s: string) => s.replace(/^( {0,3})(\\*#{1,2})(?=\s|$)/gm, '$1\\$2');
-const unescapeBody = (s: string) => s.replace(/^( {0,3})\\(\\*#{1,2})(?=\s|$)/gm, '$1$2');
+const read = async (name?: string) => readFile(await file(name), 'utf8').catch((e) => {
+	if (e.code !== 'ENOENT') throw e;
+	return null;
+});
 
-function parse(text: string): { intro: string; questions: Question[] } {
-	// The leading break separates the intro even if the file starts with a question.
-	const [intro, ...blocks] = `\n${text.replace(/\r\n?/g, '\n')}`.split(/^(?=##[ \t]+\S)/m);
-	const seen = new Map<string, number>();
-	const questions = blocks.map((block) => {
+/** Questions written by hand, from when they were stored in Markdown. */
+function parseOld(text: string): Question[] {
+	const [, ...blocks] = `\n${text.replace(/\r\n?/g, '\n')}`.split(/^(?=##[ \t]+\S)/m);
+	return blocks.map((block, i) => {
 		const [heading, ...rest] = block.split('\n');
-		const title = heading.replace(/^##\s+/, '').trim();
-		const text = rest.join('\n').trim();
-		const blocking = /^- Blocking: yes[ \t]*(?:\n|$)/i.test(text);
-		const body = unescapeBody((blocking ? text.replace(/^.*(?:\n|$)/, '') : text).trim());
-		const hash = createHash('sha256').update(`${title}\n${body}`).digest('hex').slice(0, 12);
-		const n = (seen.get(hash) ?? 0) + 1;
-		seen.set(hash, n);
-		return { id: n > 1 ? `${hash}-${n}` : hash, title, body, blocking };
+		const body = rest.join('\n').trim().replace(/^- Blocking: yes[ \t]*(?:\n|$)/i, '').replace(/^( {0,3})\\(\\*#{1,2})(?=\s|$)/gm, '$1$2').trim();
+		return { id: `old-${i}`, title: heading.replace(/^##\s+/, '').trim(), body, from: 'person', target: '', answers: [], blocks: true, why: '' };
 	});
-	return { intro: intro.replace(EMPTY, '').trim(), questions };
 }
 
-function serialize(intro: string, questions: Question[]): string {
-	const blocks = questions.map((q) => [`## ${q.title}`, q.blocking ? BLOCKING : '', escapeBody(q.body)].filter(Boolean).join('\n\n'));
-	return `${[intro, ...(blocks.length ? blocks : [EMPTY])].join('\n\n')}\n`;
-}
-
-async function load() {
-	const text = await readFile(await file(), 'utf8').catch((e) => {
-		if (e.code !== 'ENOENT') throw e;
-		return '';
-	});
-	return text.trim() ? parse(text) : { intro: INTRO, questions: [] };
+async function load(): Promise<Question[]> {
+	const text = await read();
+	if (text === null) return parseOld((await read('questions.md')) ?? '');
+	try {
+		const list = JSON.parse(text);
+		// Before, all of them blocked.
+		if (Array.isArray(list)) return list.map((q) => ({ blocks: true, why: '', ...q }));
+	} catch {
+		// Reported below: starting from zero would lose the questions.
+	}
+	throw new AppError(`The questions file is damaged: ${await file()}`, 500);
 }
 
 /** Call only inside change(). */
-async function save(text: string): Promise<void> {
-	await writeText(await file(), text);
+async function save(list: Question[]): Promise<Question[]> {
+	await writeText(await file(), `${JSON.stringify(list, null, '\t')}\n`);
+	return list;
 }
 
-export async function listQuestions(): Promise<Question[]> {
-	return (await load()).questions;
-}
+export const listQuestions = (): Promise<Question[]> => load();
 
-export function addQuestion(title: string, body: string, blocking = false): Promise<Question> {
+export function addQuestion(q: Pick<Question, 'title' | 'body' | 'from' | 'target' | 'session'>): Promise<Question> {
 	return change(async () => {
-		const cleanTitle = title.trim();
-		if (!cleanTitle) throw new AppError('Type the question');
-		if (/[\r\n\u2028\u2029]/.test(cleanTitle)) throw new AppError('The question must fit on one line');
-		const { intro, questions } = await load();
-		// What was written is read again so the id is the one the next reads will give.
-		const text = serialize(intro, [...questions, { id: '', title: cleanTitle, body: body.replace(/\r\n?/g, '\n').trim(), blocking }]);
-		const added = parse(text).questions.at(-1)!;
-		if (added.id.includes('-')) throw new AppError('That question is already in the list', 409);
-		await save(text);
+		const title = q.title.replace(/\s+/g, ' ').trim();
+		if (!title) throw new AppError('The question is empty');
+		const list = await load();
+		const added: Question = { ...q, id: randomUUID(), title, body: q.body.replace(/\r\n?/g, '\n').trim(), answers: [], blocks: true, why: '' };
+		if (list.some((x) => x.title === added.title && x.body === added.body)) throw new AppError('That question is already in the list', 409);
+		await save([...list, added]);
 		return added;
 	});
 }
 
-export function setBlocking(id: string, blocking: boolean): Promise<Question[]> {
+/** What the AI writes of a question. */
+export type Prepared = Pick<Question, 'title' | 'target' | 'answers' | 'blocks' | 'why'>;
+
+/** What the AI prepared. null: it was not a doubt about the project. If the person removed it meanwhile, it does not come back. */
+export function prepared(id: string, patch: Partial<Prepared> | null): Promise<Question[]> {
 	return change(async () => {
-		const { intro, questions } = await load();
-		if (!questions.some((q) => q.id === id)) throw new AppError('That question is no longer in the list', 404);
-		const next = questions.map((q) => (q.id === id ? { ...q, blocking } : q));
-		await save(serialize(intro, next));
-		return next;
+		const list = await load();
+		return save(patch ? list.map((q) => (q.id === id ? { ...q, ...patch } : q)) : list.filter((q) => q.id !== id));
 	});
 }
 
+/** What the person changes of a question: whether it blocks, and the conversation where they ask about it. */
+export function changeQuestion(id: string, patch: Partial<Pick<Question, 'blocks' | 'talk'>>): Promise<Question[]> {
+	return change(async () => {
+		const list = await load();
+		if (!list.some((q) => q.id === id)) throw new AppError('That question is no longer in the list', 404);
+		return save(list.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+	});
+}
+
+/** The last question answered or removed, to take it back. write: what its document said before and says now. */
+let last: { question: Question; at: number; write?: { path: string; before: string; after: string } } | null = null;
+const lf = (s: string) => s.replace(/\r\n?/g, '\n');
+
 /** Writes the answer into its document and then removes the question: if something fails, nothing is lost. */
-export function answerQuestion(id: string, answer: string, target: string): Promise<{ ok: true }> {
+export function answerQuestion(id: string, answer: string): Promise<Question[]> {
 	return change(async () => {
 		if (!answer.trim()) throw new AppError('Type the answer');
 		if (/^#{1,2}\s/m.test(answer)) throw new AppError('The answer goes inside a section: it cannot have titles');
-		const { intro, questions } = await load();
-		const rest = questions.filter((q) => q.id !== id);
-		if (rest.length === questions.length) throw new AppError('That question is no longer in the list', 404);
-		const doc = await readProjectFile(target);
-		if (doc.type !== 'markdown' || doc.path === ENTRY_DOCS.rules.path) {
-			throw new AppError('Choose a folder document to save the answer to');
-		}
-		await writeNow(doc.path, addParagraph(doc.raw.replace(/\r\n?/g, '\n'), answer));
-		await save(serialize(intro, rest));
-		return { ok: true };
+		const list = await load();
+		const at = list.findIndex((q) => q.id === id);
+		if (at < 0) throw new AppError('That question is no longer in the list', 404);
+		const question = list[at];
+		if (!question.target) throw new AppError('The AI has not said yet where this answer goes');
+		const doc = await readProjectFile(question.target);
+		if (doc.type !== 'markdown' || doc.path === ENTRY_DOCS.rules.path) throw new AppError(`An answer cannot be written in ${doc.path}`);
+		const text = lf(doc.raw);
+		// A suggested answer can take the place of what was in doubt; any other one is added.
+		const before = question.answers.find((a) => a.text === answer)?.replaces;
+		const after = before ? applyEdit(text, { path: doc.path, before, after: answer }) : addParagraph(text, answer);
+		await writeNow(doc.path, after);
+		const rest = await save(list.filter((q) => q !== question));
+		last = { question, at, write: { path: doc.path, before: text, after } };
+		return rest;
 	});
 }
 
 /** Removes a question that no longer needs an answer. */
 export function removeQuestion(id: string): Promise<Question[]> {
 	return change(async () => {
-		const { intro, questions } = await load();
-		const rest = questions.filter((q) => q.id !== id);
-		await save(serialize(intro, rest));
-		return rest;
+		const list = await load();
+		const at = list.findIndex((q) => q.id === id);
+		if (at < 0) return list;
+		last = { question: list[at], at };
+		return save(list.filter((q) => q.id !== id));
 	});
+}
+
+/** Takes back the last answer or removal. If the document has changed since, it is not touched. */
+export function undoQuestion(id: string): Promise<Question[]> {
+	return change(async () => {
+		if (last?.question.id !== id) throw new AppError('This can no longer be undone', 409);
+		const { question, at, write } = last;
+		if (write) {
+			if (lf((await readProjectFile(write.path)).raw) !== write.after) throw new AppError(`${write.path} has changed since then: fix it by hand`, 409);
+			await writeNow(write.path, write.before);
+		}
+		const list = await save((await load()).toSpliced(at, 0, question));
+		last = null;
+		return list;
+	});
+}
+
+/** The person accepted what the AI proposed in the conversation about a question: it is answered. Returns what it removed. */
+export async function settledInChat(session: string): Promise<Question[]> {
+	const settled = (await load()).filter((q) => q.talk === session);
+	if (settled.length) await change(async () => save((await load()).filter((q) => q.talk !== session)));
+	return settled;
+}
+
+/** What was accepted has been taken back: its questions are open again. */
+export async function reopenQuestions(questions: Question[]): Promise<void> {
+	if (!questions.length) return;
+	await change(async () => {
+		const list = await load();
+		return save([...questions.filter((q) => !list.some((x) => x.id === q.id)), ...list]);
+	});
+}
+
+/** The conversation went on: its question is answered there. */
+export async function answeredInChat(session: string): Promise<void> {
+	if (!(await load()).some((q) => q.session === session)) return;
+	await change(async () => save((await load()).filter((q) => q.session !== session)));
 }

@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import MarkdownIt from 'markdown-it';
-import { INDEX, setIndex, setSection, splitFront, VIEWS, withMeta } from '#lib/doc.ts';
-import type { Doc, FileContent, FileEntry, FileType, FolderNode, ProjectInfo, SearchHit, Variable } from '#lib/types.ts';
+import { INDEX, sectionAt, setIndex, setSection, splitFront, VIEWS, withMeta } from '#lib/doc.ts';
+import type { Doc, FileContent, FileEntry, FileType, FolderNode, HitKind, ProjectInfo, SearchHit, Variable } from '#lib/types.ts';
 import { AppError } from './http.ts';
 import { BRIEF_PATH } from '#lib/brief.ts';
 import { findSection, splitSections } from '#lib/entries.ts';
-import { resolveLink } from '#lib/markdown.ts';
-import { CACHE_DIR, LOCAL_DIRS, NORTHVOW_DIR, PathError, PROJECT_ROOT, resolveInside } from './paths.ts';
+import { isDesign, relinkStyle, visibleLines } from '#lib/design.ts';
+import { linksIn, relativeLink } from '#lib/markdown.ts';
+import { BOOK_DIR, BOOK_NAME, CACHE_DIR, LOCAL_DIRS, PathError, PROJECT_ROOT, resolveInside } from './paths.ts';
 import { parseVariables, readVariables, refsIn, resolveRefs, VARIABLES_PATH } from './variables.ts';
 
 const IMAGE_TYPES: Record<string, string> = {
@@ -29,6 +30,9 @@ const md = new MarkdownIt({ html: false });
 const ext = (p: string) => path.posix.extname(p).toLowerCase();
 const isLocalDir = (name: string) => LOCAL_DIRS.includes(name.toLowerCase());
 const isLocalFile = (name: string) => name.endsWith('.local.json');
+/** It explains the folder to whoever opens it by hand: it is not part of the project. */
+export const GUIDE_PATH = 'README.md';
+const isGuide = (rel: string) => rel.toLowerCase() === GUIDE_PATH.toLowerCase();
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en');
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 
@@ -57,10 +61,10 @@ interface Located {
 /** Resolves a path and checks its real location, following links and Windows junctions. */
 async function locate(rel: string): Promise<Located> {
 	let abs = resolveInside(rel);
-	if (path.relative(NORTHVOW_DIR, abs).includes(':')) throw new PathError(`The path "${rel}" is not valid`);
+	if (path.relative(BOOK_DIR, abs).includes(':')) throw new PathError(`The path "${rel}" is not valid`);
 	const missing: string[] = [];
-	const base = await realpath(NORTHVOW_DIR).catch(() => {
-		throw new AppError(`The .northvow folder does not exist in ${PROJECT_ROOT}`, 404);
+	const base = await realpath(BOOK_DIR).catch(() => {
+		throw new AppError(`The ${BOOK_NAME} folder does not exist in ${PROJECT_ROOT}`, 404);
 	});
 	for (;;) {
 		try {
@@ -74,7 +78,7 @@ async function locate(rel: string): Promise<Located> {
 	}
 	const back = path.relative(base, abs);
 	if (back === '..' || back.startsWith(`..${path.sep}`) || path.isAbsolute(back)) {
-		throw new PathError(`The path "${rel}" points outside .northvow`);
+		throw new PathError(`The path "${rel}" points outside ${BOOK_NAME}`);
 	}
 	const real = back.split(path.sep).join('/');
 	const first = real.split('/')[0];
@@ -96,7 +100,7 @@ function checkNewName(name: string, folder: boolean): void {
 
 // --- Reading ---
 
-/** Text of a .northvow file with "\n" line breaks; empty if the file or the project does not exist. */
+/** Text of a _projectbook file with "\n" line breaks; empty if the file or the project does not exist. */
 export async function readText(rel: string): Promise<string> {
 	try {
 		return (await readFile(resolveInside(rel), 'utf8')).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
@@ -108,20 +112,6 @@ export async function readText(rel: string): Promise<string> {
 
 // A broken variables.json must not prevent reading the rest of the project.
 const variablesOrNone = (): Promise<Variable[]> => readVariables().catch(() => []);
-
-export const withoutCode = (text: string) =>
-	text.replace(/^\s*(`{3,}|~{3,})[\s\S]*?^\s*\1.*$/gm, '').replace(/`[^`\n]*`/g, '');
-
-/** Links from a document to other .northvow files, not counting code. */
-export function linksIn(from: string, text: string): string[] {
-	return [...withoutCode(text).matchAll(/\]\(<?([^)\s>]+)>?[^)]*\)/g)].flatMap((m) => {
-		try {
-			return resolveLink(from, m[1]) || [];
-		} catch {
-			return [];
-		}
-	});
-}
 
 const clip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, s.lastIndexOf(' ', max))}…`);
 
@@ -187,7 +177,7 @@ async function readTree(): Promise<Tree> {
 			const childRel = join(rel, d.name);
 			if (d.isDirectory()) {
 				if (rel || !isLocalDir(d.name)) children.push(await walk(childRel));
-			} else if (d.isFile() && !isLocalFile(d.name)) {
+			} else if (d.isFile() && !isLocalFile(d.name) && !isGuide(childRel)) {
 				const entry = await toEntry(childRel, path.join(dir, d.name));
 				if (entry.type === 'markdown') texts.set(childRel, await readText(childRel));
 				files.push(entry);
@@ -195,7 +185,7 @@ async function readTree(): Promise<Tree> {
 		}
 		files.sort(byName);
 		children.sort(byName);
-		const name = rel ? path.posix.basename(rel) : '.northvow';
+		const name = rel ? path.posix.basename(rel) : BOOK_NAME;
 		const main = (rel ? `${name}.md` : BRIEF_PATH).toLowerCase();
 		const mainDoc = files.find((f) => f.name.toLowerCase() === main)?.path ?? null;
 		return { path: rel, name, title: name, description: '', mainDoc, image: null, files, children };
@@ -242,7 +232,7 @@ export async function readMarkdown(): Promise<{ path: string; text: string }[]> 
 	return Promise.all(paths.filter((p) => ext(p) === '.md').map(async (p) => ({ path: p, text: await readText(p) })));
 }
 
-const exists = () => stat(NORTHVOW_DIR).then((i) => i.isDirectory(), (e) => {
+const exists = () => stat(BOOK_DIR).then((i) => i.isDirectory(), (e) => {
 	if (errorCode(e) === 'ENOENT') return false;
 	throw e;
 });
@@ -250,7 +240,7 @@ const exists = () => stat(NORTHVOW_DIR).then((i) => i.isDirectory(), (e) => {
 export async function getProject(): Promise<ProjectInfo> {
 	const fallback = path.basename(PROJECT_ROOT);
 	if (!(await exists())) {
-		const root: FolderNode = { path: '', name: '.northvow', title: fallback, description: '', mainDoc: null, image: null, files: [], children: [] };
+		const root: FolderNode = { path: '', name: BOOK_NAME, title: fallback, description: '', mainDoc: null, image: null, files: [], children: [] };
 		return { name: fallback, type: '', missing: true, root, paths: [], docs: [] };
 	}
 	const { root, folders, docs, texts } = await readTree();
@@ -295,7 +285,7 @@ export function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 	return result;
 }
 
-/** A change in .northvow. When done, brings the indexes up to date, which depend on titles, descriptions and folders. */
+/** A change in _projectbook. When done, brings the indexes up to date, which depend on titles, descriptions and folders. */
 export function change<T>(fn: () => Promise<T>): Promise<T> {
 	return exclusive(async () => {
 		const result = await fn();
@@ -309,7 +299,7 @@ export function change<T>(fn: () => Promise<T>): Promise<T> {
 async function syncIndexes(): Promise<void> {
 	if (!(await exists())) return;
 	const { root, folders, docs, texts } = await readTree();
-	// Without project.md it is not a NorthVow project yet: nothing of what is there is touched.
+	// Without project.md it is not a Projectbook project yet: nothing of what is there is touched.
 	if (!root.mainDoc) return;
 	const byPath = new Map(docs.map((d) => [d.path, d]));
 	for (const folder of folders) {
@@ -328,16 +318,18 @@ async function syncIndexes(): Promise<void> {
 
 export const refreshIndexes = () => exclusive(syncIndexes);
 
-/** Writes to a temp file and renames; keeps the line endings the file already had. */
-export async function writeText(abs: string, content: string): Promise<void> {
+/**
+ * Writes to a temp file and renames; keeps the line endings the file already had.
+ * tmpDir: a folder on the same disk. By default .cache, so the temp file never shows up in the map or in validation.
+ */
+export async function writeText(abs: string, content: string, tmpDir = CACHE_DIR): Promise<void> {
 	const previous = await readFile(abs, 'utf8').catch((e) => {
 		if (errorCode(e) === 'ENOENT') return '';
 		throw e;
 	});
 	const lf = content.replace(/\r\n?/g, '\n');
-	// In .cache (same disk): so the temp file never shows up in the map or in validation.
-	const tmp = path.join(CACHE_DIR, `${randomUUID()}.tmp`);
-	await mkdir(CACHE_DIR, { recursive: true });
+	const tmp = path.join(tmpDir, `${randomUUID()}.tmp`);
+	await mkdir(tmpDir, { recursive: true });
 	try {
 		await writeFile(tmp, previous.includes('\r\n') ? lf.replace(/\n/g, '\r\n') : lf);
 		for (let attempt = 1; ; attempt++) {
@@ -357,7 +349,7 @@ export async function writeText(abs: string, content: string): Promise<void> {
 
 export function titleFromName(name: string): string {
 	const words = name.replace(/[-_]+/g, ' ').trim() || name;
-	return (words[0].toUpperCase() + words.slice(1)).replace(/northvow/gi, 'NorthVow');
+	return (words[0].toUpperCase() + words.slice(1)).replace(/projectbook/gi, 'Projectbook');
 }
 
 /** Write without queue: call only inside exclusive(). */
@@ -384,7 +376,7 @@ export async function writeNow(rel: string, content: string): Promise<void> {
 	await writeText(loc.abs, content);
 }
 
-/** Fails if the path leaves .northvow, is reserved, or is not valid on Windows. */
+/** Fails if the path leaves _projectbook, is reserved, or is not valid on Windows. */
 export async function assertWritable(rel: string): Promise<void> {
 	const { missing } = await locate(rel);
 	missing.forEach((name, i) => checkNewName(name, i < missing.length - 1));
@@ -422,8 +414,6 @@ export function createFolder(parent: string, title: string, description: string)
 	});
 }
 
-const relativeTo = (from: string, to: string) => encodeURI(path.posix.relative(path.posix.dirname(from), to));
-
 /** Changes a folder name, description or location and fixes the links that pointed to it. */
 export function updateFolder(rel: string, input: { title: string; description: string; parent: string }): Promise<{ path: string }> {
 	return change(async () => {
@@ -452,13 +442,19 @@ export function updateFolder(rel: string, input: { title: string; description: s
 				await rename(target, from.abs);
 				throw e;
 			}
+			for (const f of flatten(folder).flatMap((x) => x.files).filter((x) => isDesign(x.path))) {
+				const abs = resolveInside(moved(f.path));
+				const html = await readFile(abs, 'utf8');
+				const next = relinkStyle(html, moved(f.path));
+				if (next !== html) await writeText(abs, next);
+			}
 			for (const d of docs) {
 				const text = texts.get(d.path)!;
 				const here = moved(d.path);
 				const next = text.replace(/(\]\(<?)([^)\s>]+)/g, (all, open, href) => {
 					const target = linksIn(d.path, `[x](${href})`)[0];
-					if (!target || relativeTo(d.path, target) === relativeTo(here, moved(target))) return all;
-					return open + relativeTo(here, moved(target)) + (/#.*/.exec(href)?.[0] ?? '');
+					if (!target || relativeLink(d.path, target) === relativeLink(here, moved(target))) return all;
+					return open + relativeLink(here, moved(target)) + (/#.*/.exec(href)?.[0] ?? '');
 				});
 				if (next !== text) await writeText(resolveInside(here), next);
 			}
@@ -483,7 +479,8 @@ export async function removeNow(rel: string): Promise<{ trash: string }> {
 	await mkdir(bin, { recursive: true });
 	await rename(loc.abs, path.join(bin, name));
 	if (IMAGE_TYPES[ext(loc.rel)]) await forgetImage(loc.rel);
-	return { trash: `.northvow/.cache/trash/${name}` };
+	else if (isDesign(loc.rel)) await forgetDesign(loc.rel);
+	return { trash: `${BOOK_NAME}/.cache/trash/${name}` };
 }
 
 /** Removes an image from the documents that showed it, to avoid gaps. */
@@ -493,6 +490,16 @@ async function forgetImage(image: string): Promise<void> {
 		const text = texts.get(d.path)!;
 		let next = text.replace(/^[ \t]*!\[[^\]]*\]\(<?([^)\s>]+)[^)]*\)[ \t]*\n?/gm, (all, href) => (linksIn(d.path, `[x](${href})`)[0] === image ? '' : all));
 		if (d.cover === image) next = withMeta(next, { cover: '' });
+		if (next !== text) await writeText(resolveInside(d.path), next.replace(/\n{3,}/g, '\n\n'));
+	}
+}
+
+/** Removes the lines that only link to a design. A link inside a sentence stays: it is the person's text. */
+async function forgetDesign(design: string): Promise<void> {
+	const { docs, texts } = await readTree();
+	for (const d of docs) {
+		const text = texts.get(d.path)!;
+		const next = text.replace(/^[ \t]*\[[^\]]*\]\(<?([^)\s>]+)>?\)[ \t]*(?:\n|$)/gm, (all, href) => (linksIn(d.path, `[x](${href})`)[0] === design ? '' : all));
 		if (next !== text) await writeText(resolveInside(d.path), next.replace(/\n{3,}/g, '\n\n'));
 	}
 }
@@ -530,62 +537,102 @@ function snippet(line: string, term: string): string {
 	return `${start ? '…' : ''}${text.slice(start, start + 180).trim()}${start + 180 < text.length ? '…' : ''}`;
 }
 
-export async function searchProject(query: string): Promise<SearchHit[]> {
-	const phrase = fold(query.slice(0, 200)).trim().replace(/\s+/g, ' ');
-	if (!phrase) return [];
-	const terms = phrase.split(' ');
-	const matches = (s: string) => {
-		const folded = fold(s);
-		return terms.every((t) => folded.includes(t));
-	};
-	/** Lower is better: exact name, starts the same, appears in the name, only in the description. */
-	const rank = (names: string[]) => {
-		const folded = names.map(fold);
-		if (folded.includes(phrase)) return 0;
-		if (folded.some((n) => n.startsWith(phrase))) return 1;
-		return folded.some((n) => n.includes(phrase)) ? 2 : 3;
-	};
+export interface Query {
+	/** Every word is somewhere in the text. */
+	matches: (text: string) => boolean;
+	/** Lower is better: exact name, starts the same, in the name, the whole phrase in the text, only its words. */
+	rank: (names: string[], text?: string) => number;
+	first: string;
+}
 
+/** null: there is nothing to search for. */
+export function readQuery(query: string): Query | null {
+	const phrase = fold(query.slice(0, 200)).trim().replace(/\s+/g, ' ');
+	if (!phrase) return null;
+	const terms = phrase.split(' ');
+	return {
+		first: terms[0],
+		matches: (text) => {
+			const folded = fold(text);
+			return terms.every((t) => folded.includes(t));
+		},
+		rank: (names, text = '') => {
+			const folded = names.map(fold);
+			if (folded.includes(phrase)) return 0;
+			if (folded.some((n) => n.startsWith(phrase))) return 1;
+			if (folded.some((n) => n.includes(phrase))) return 2;
+			return fold(text).includes(phrase) ? 3 : 4;
+		}
+	};
+}
+
+const KINDS: HitKind[] = ['folder', 'document', 'variable', 'question', 'content'];
+
+/** By relevance and, when equal, by type. */
+export const byRelevance = (hits: SearchHit[]): SearchHit[] =>
+	hits.sort((a, b) => a.rank - b.rank || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)).slice(0, MAX_HITS);
+
+/** Lines of a document that are read: neither its metadata, already seen in its result, nor the index, which repeats others. */
+function* readLines(raw: string): Generator<{ line: string; number: number; section: string }> {
+	const lines = raw.split(/\r?\n/);
+	const text = lines.join('\n');
+	const skipped = text.slice(0, text.length - splitFront(text).body.length).split('\n').length - 1;
+	const index = sectionAt(lines, INDEX);
+	let section = '';
+	let fenced = false;
+	for (const [i, line] of lines.entries()) {
+		if (i < skipped || (index && i >= index.start && i < index.end)) continue;
+		if (/^\s*(`{3,}|~{3,})/.test(line)) fenced = !fenced;
+		const heading = fenced ? null : /^(#{1,2})\s+(.+?)\s*$/.exec(line);
+		if (heading) section = heading[1] === '##' ? heading[2] : '';
+		yield { line, number: i + 1, section };
+	}
+}
+
+/** The files of the project. searchAll adds the questions, which are not part of it. */
+export async function searchProject(query: string): Promise<SearchHit[]> {
+	const q = readQuery(query);
+	if (!q) return [];
 	await locate('');
 	const variables = await variablesOrNone();
 	const { folders } = await readTree();
-	const folderHits: { rank: number; hit: SearchHit }[] = [];
-	const docHits: typeof folderHits = [];
-	const contentHits: SearchHit[] = [];
+	const hits: SearchHit[] = [];
 
+	/** The document of a folder already found: it would be the same result twice. */
+	const seen = new Set<string | null>();
 	for (const f of folders) {
-		if (matches(`${f.name} ${f.title}`)) {
-			folderHits.push({
-				rank: rank([f.name, f.title]),
-				hit: { path: f.path, kind: 'folder', title: f.title, snippet: f.description }
-			});
+		if (q.matches(`${f.name} ${f.title}`)) {
+			seen.add(f.mainDoc);
+			hits.push({ path: f.path, kind: 'folder', title: f.title, snippet: f.description, rank: q.rank([f.name, f.title]) });
 		}
 	}
-	const files = folders.flatMap((f) => f.files);
-	for (const f of files) {
+	// By name and not by value: a value is found in the phrases that cite it.
+	for (const v of variables) {
+		if (q.matches(v.key)) hits.push({ path: 'variables.json', kind: 'variable', title: v.key, snippet: v.description, rank: q.rank([v.key]) });
+	}
+	for (const f of folders.flatMap((f) => f.files)) {
 		let raw = '';
-		if (f.type !== 'image' && f.size <= MAX_SEARCH_FILE) {
+		if (f.type !== 'image' && f.type !== 'variables' && f.size <= MAX_SEARCH_FILE) {
 			const data = await readFile(resolveInside(f.path));
 			if (!data.includes(0)) raw = data.toString('utf8');
 		}
 		const isMd = f.type === 'markdown';
+		// Of a design, what is read on screen: its tags would match almost anything.
+		if (isDesign(f.path)) raw = visibleLines(raw);
 		const title = (isMd && parseDoc(f.path, raw, variables).title) || f.name;
-		if (matches(`${f.name} ${title} ${f.description}`)) {
-			docHits.push({
-				rank: rank([f.name, path.posix.parse(f.name).name, title]),
-				hit: { path: f.path, kind: 'document', title, snippet: f.description }
-			});
+		if (!seen.has(f.path) && q.matches(`${f.name} ${title} ${f.description}`)) {
+			hits.push({ path: f.path, kind: 'document', title, snippet: f.description, rank: q.rank([f.name, path.posix.parse(f.name).name, title], f.description) });
 		}
 		let count = 0;
-		for (const [i, line] of raw.split(/\r?\n/).entries()) {
+		const lines = isMd ? readLines(raw) : raw.split(/\r?\n/).map((line, i) => ({ line, number: i + 1, section: '' }));
+		for (const { line, number, section } of lines) {
 			if (count === MAX_HITS_PER_FILE) break;
 			const shown = isMd ? resolveRefs(line, variables) : line;
-			const text = matches(shown) ? shown : matches(line) ? line : null;
+			const text = q.matches(shown) ? shown : q.matches(line) ? line : null;
 			if (text === null) continue;
 			count++;
-			contentHits.push({ path: f.path, kind: 'content', title, line: i + 1, snippet: snippet(text, terms[0]) });
+			hits.push({ path: f.path, kind: 'content', title, line: number, snippet: snippet(text, q.first), rank: q.rank([], text), ...(section ? { section } : {}) });
 		}
 	}
-	const sorted = (hits: typeof folderHits) => hits.sort((a, b) => a.rank - b.rank).map((h) => h.hit);
-	return [...sorted(folderHits), ...sorted(docHits), ...contentHits].slice(0, MAX_HITS);
+	return byRelevance(hits);
 }

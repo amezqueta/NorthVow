@@ -8,11 +8,12 @@ node_modules/
 .env.*
 !.env.example
 
-# NorthVow: private data of this machine (conversations, AI log, trash, backups).
-# The rest of .northvow is the project documentation and is committed.
+# Projectbook: private data of this machine (conversations, AI log, trash, backups).
+# The rest of _projectbook is the project documentation and is committed.
+**/_projectbook/.cache/
 **/.northvow/.cache/
-/.northvow/chat/
-/.northvow/debug/
+/_projectbook/chat/
+/_projectbook/debug/
 *.local.json
 
 # Logs, editors and system files

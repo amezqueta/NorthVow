@@ -25,7 +25,7 @@
 
 	// --- The layout is remembered in this browser ---
 
-	const key = $derived(project.info && !project.info.missing ? `northvow:panes:${project.info.name}` : null);
+	const key = $derived(project.info && !project.info.missing ? `projectbook:panes:${project.info.name}` : null);
 	const fresh = page.url.pathname === '/' && !page.url.search;
 	let restored = false;
 	$effect(() => {

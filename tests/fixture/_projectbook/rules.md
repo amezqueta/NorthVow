@@ -4,7 +4,7 @@ description: What holds across the whole project
 
 # Rules
 
-## Everything in `.northvow`, except `.cache`, is the reality of the project: no history, discarded ideas, doubts, states or comments about the text itself
+## Everything in `_projectbook`, except `.cache`, is the reality of the project: no history, discarded ideas, doubts, states or comments about the text itself
 
 - Reason: it is the only source of truth. Marking one part as decided would cast doubt on the rest.
 

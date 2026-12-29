@@ -4,17 +4,22 @@
 	import { api } from '#lib/api.ts';
 	import Highlight from '#lib/components/pages/Highlight.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
+	import { AlignLeft, CircleQuestionMark, FileText, Folder, Search, Table } from '@lucide/svelte';
 	import { mapPage, pageOf, pointTo } from '#lib/doc.ts';
-	import { getHere } from '#lib/state/panes.svelte.ts';
+	import { leaves } from '#lib/panes.ts';
+	import { getHere, panes } from '#lib/state/panes.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import type { SearchHit } from '#lib/types.ts';
 
-	const GROUPS = [
-		{ kind: 'folder', label: 'Folders' },
-		{ kind: 'document', label: 'Documents' },
-		{ kind: 'content', label: 'Content' }
-	] as const;
+	const GROUPS = {
+		folder: { label: 'Folders', icon: Folder },
+		document: { label: 'Documents', icon: FileText },
+		variable: { label: 'Variables', icon: Table },
+		question: { label: 'Questions', icon: CircleQuestionMark },
+		content: { label: 'Content', icon: AlignLeft }
+	} as const;
 
+	const id = $props.id();
 	const here = getHere();
 	// The URL rules: the field updates it with a delay and the search comes from it.
 	const urlQuery = $derived(here.url.searchParams.get('q') ?? '');
@@ -47,12 +52,25 @@
 
 	onDestroy(() => clearTimeout(timer));
 
+	/** The type with the best result goes first: they already come by relevance. */
+	const groups = $derived([...Map.groupBy(hits, (h) => h.kind)]);
+	const opened = $derived(new Set(leaves(panes.tree).map((l) => l.at)));
+
 	function hrefOf(hit: SearchHit): string {
 		if (hit.kind === 'folder') return mapPage(hit.path);
 		if (hit.kind === 'document') return pageOf(hit.path);
-		const key = hit.path === 'variables.json' ? project.variables.find((v) => hit.snippet.includes(`"${v.key}"`))?.key : undefined;
-		return pointTo(hit.path, key ?? (hit.path === 'variables.json' ? '' : hit.snippet));
+		if (hit.kind === 'question') return `/questions?quote=${encodeURIComponent(hit.title)}`;
+		return pointTo(hit.path, hit.kind === 'variable' ? hit.title : hit.snippet);
 	}
+
+	/** A line without its list or title mark. */
+	const lineOf = (hit: SearchHit) => project.show(hit.snippet.replace(/^(?:[-*]|#{1,6})\s+/, ''));
+
+	/** Where it is: the file and, inside it, the section or the line. */
+	const placeOf = (hit: SearchHit) => [
+		hit.path || (hit.kind === 'question' ? '' : project.info?.root.name),
+		(hit.section && !hit.snippet.endsWith(hit.section) ? hit.section : '') || (hit.line ? `line ${hit.line}` : hit.kind === 'document' && hit.path === 'project.md' ? project.info?.type : '')
+	].filter(Boolean).join(' · ');
 
 	let request = 0;
 	$effect(() => {
@@ -87,21 +105,16 @@
 </script>
 
 <div class="page">
-<div class="page-head">
-	<h1>Search</h1>
-	<p>Find folders, documents and text inside the files.</p>
-</div>
-
-<section class="pg-section" aria-label="Search">
-	<form role="search" onsubmit={(e) => { e.preventDefault(); apply(); }}>
+	<h1 class="sr">Search</h1>
+	<form class="panel bar" role="search" onsubmit={(e) => { e.preventDefault(); apply(); }}>
+		<Search size={18} aria-hidden="true" />
 		<!-- svelte-ignore a11y_autofocus (it is the main action of the page) -->
-		<input class="input" type="search" aria-label="Search in the project" placeholder="Search in the project"
-			autocomplete="off" autofocus bind:value={query} {oninput} />
+		<input type="search" aria-label="Search in the project" placeholder="Search in the project"
+			autocomplete="off" spellcheck="false" autofocus bind:value={query} {oninput} />
 	</form>
-	<p class="muted summary" role="status">
-		{#if searching && !shown}Searching…{:else if shown}{hits.length === 0
-			? `Nothing matches "${shown}".`
-			: hits.length === 1 ? '1 result' : `${hits.length} results`}{/if}
+	<p class="hint">Search ignores accents and case. A result opens beside, at the phrase found.</p>
+	<p class="hint" role="status">
+		{#if searching && !shown}Searching…{:else if shown && !hits.length}Nothing matches "{shown}".{:else if shown}<span class="sr">{hits.length === 1 ? '1 result' : `${hits.length} results`}</span>{/if}
 	</p>
 	{#if error}
 		<div class="pg-notice danger" role="alert">
@@ -110,34 +123,50 @@
 		</div>
 	{/if}
 
-	{#each GROUPS as group (group.kind)}
-		{const items = $derived(hits.filter((h) => h.kind === group.kind))}
-		{#if items.length}
-			<h2 class="group">{group.label} <span class="muted">{items.length}</span></h2>
-			<ul class="results panel">
+	{#each groups as [kind, items] (kind)}
+		{const Icon = $derived(GROUPS[kind].icon)}
+		<section aria-labelledby={`${id}-${kind}`}>
+			<div class="group"><h2 id={`${id}-${kind}`}>{GROUPS[kind].label}</h2><span>{items.length}</span></div>
+			<ul>
 				{#each items as hit, i (i)}
+					{const href = $derived(hrefOf(hit))}
 					<li>
-						<a href={hrefOf(hit)}>
-							<strong><Highlight text={hit.title} query={shown} /></strong>
-							<span class="path"><Highlight text={hit.path || '.northvow'} query={shown} />{hit.line ? `, line ${hit.line}` : ''}</span>
-							{#if hit.snippet}<span class="snippet"><Highlight text={hit.snippet} query={shown} /></span>{/if}
+						<a class={['panel', { open: opened.has(href) }]} {href} aria-current={opened.has(href) ? 'true' : undefined}>
+							<Icon size={16} aria-hidden="true" />
+							<span class="body">
+								{#if kind !== 'content'}<strong><Highlight text={hit.title} query={shown} /></strong>{/if}
+								{#if hit.snippet}<span><Highlight text={kind === 'content' ? lineOf(hit) : hit.snippet} query={shown} /></span>{/if}
+								{#if placeOf(hit)}<span class="place">{placeOf(hit)}</span>{/if}
+							</span>
 						</a>
 					</li>
 				{/each}
 			</ul>
-		{/if}
+		</section>
 	{/each}
-</section>
 </div>
 
 <style>
-	.summary { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; }
-	.group { margin: 18px 0 8px; font-size: 16px; }
-	.group span { font-weight: 400; }
-	.results { margin: 0; padding: 0; list-style: none; overflow: hidden; }
-	.results li + li { border-top: 1px solid var(--border); }
-	.results a { display: grid; gap: 2px; padding: 11px 16px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-	.results a:hover { background: var(--bg-hover); }
-	.results a:focus-visible { outline-offset: -2px; }
-	.snippet { color: var(--text-dim); font-size: 14px; }
+	.page { display: flex; flex-direction: column; align-items: center; gap: 20px; padding-top: clamp(20px, 9cqh, 88px); }
+	.page > * { flex: none; width: 100%; max-width: 760px; }
+	.bar { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+	.bar > :global(svg) { flex: none; color: var(--text-dim); }
+	.bar:focus-within { border-color: var(--accent); }
+	.bar:focus-within > :global(svg) { color: var(--accent); }
+	input { flex: 1; min-width: 0; padding: 0; font-size: 17px; background: none; border: 0; outline: none; }
+	input::placeholder { color: var(--text-faint); }
+	.hint { margin: 0; font-size: 13px; color: var(--text-dim); }
+	.hint:empty { display: none; }
+	section { display: flex; flex-direction: column; gap: 6px; }
+	.group { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; font-size: 12px; color: var(--text-dim); }
+	h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+	ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+	a { display: flex; align-items: flex-start; gap: 12px; padding: 12px; font-size: 14px; color: inherit; text-decoration: none; }
+	a:hover { background: var(--bg-hover); }
+	a > :global(svg) { flex: none; margin-top: 2px; color: var(--text-dim); }
+	.open { border-color: var(--accent); }
+	.open > :global(svg) { color: var(--accent); }
+	.body { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+	.place { font-size: 13px; color: var(--text-dim); }
+	.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

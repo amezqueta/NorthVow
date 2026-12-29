@@ -4,7 +4,7 @@ description: What holds across the whole project
 
 # Rules
 
-## Everything in `.northvow`, except `.cache`, is the reality of the project: no history, discarded ideas, doubts, states or comments about the text itself
+## Everything in `_projectbook`, except `.cache` and `README.md`, is the reality of the project: no history, discarded ideas, doubts, states or comments about the text itself
 
 - Reason: it is the only source of truth. Marking one part as decided would cast doubt on the rest.
 
@@ -24,11 +24,11 @@ description: What holds across the whole project
 
 - Reason: two copies end up saying different things.
 
-## Each resource lives in the folder of the document that uses it, and that document links it
+## Each resource lives in the folder of the document that uses it, and that document links it; what all of them share lives at the root
 
 - Reason: away from its context, nobody knows what it is for.
 
-## The AI proposes the changes; the person accepts or rejects them
+## In Projectbook's own chat and review, the AI proposes the changes; the person accepts or rejects them
 
 - Reason: the person decides what is true in the project.
 

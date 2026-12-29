@@ -12,7 +12,7 @@ md.renderer.rules.image = (tokens, i, ...rest) => {
 	return page ? `<a href="${md.utils.escapeHtml(page)}" data-beside title="See it beside">${html}</a>` : html;
 };
 
-/** Resolves a relative link from the folder of a document. null if it is external or leaves .northvow. */
+/** Resolves a relative link from the folder of a document. null if it is external or leaves _projectbook. */
 export function resolveLink(fromDoc: string, href: string): string | null {
 	if (/^[a-z][a-z0-9+.-]*:|^\/|^#/i.test(href)) return null;
 	const parts = fromDoc.split('/').slice(0, -1);
@@ -24,6 +24,28 @@ export function resolveLink(fromDoc: string, href: string): string | null {
 		} else parts.push(seg);
 	}
 	return parts.join('/');
+}
+
+/** A link from one document to another file, relative to the folder of the first. */
+export function relativeLink(from: string, to: string): string {
+	const [a, b] = [from.split('/').slice(0, -1), to.split('/')];
+	let same = 0;
+	while (same < a.length && same < b.length && a[same] === b[same]) same++;
+	return encodeURI([...a.slice(same).map(() => '..'), ...b.slice(same)].join('/'));
+}
+
+export const withoutCode = (text: string) =>
+	text.replace(/^\s*(`{3,}|~{3,})[\s\S]*?^\s*\1.*$/gm, '').replace(/`[^`\n]*`/g, '');
+
+/** Links from a document to other _projectbook files, not counting code. */
+export function linksIn(from: string, text: string): string[] {
+	return [...withoutCode(text).matchAll(/\]\(<?([^)\s>]+)>?[^)]*\)/g)].flatMap((m) => {
+		try {
+			return resolveLink(from, m[1]) || [];
+		} catch {
+			return [];
+		}
+	});
 }
 
 /** What the model writes, without external images: one of its URLs could take data out of the project. */

@@ -1,123 +1,109 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
-	import { untrack } from 'svelte';
 	import { api } from '#lib/api.ts';
+	import { chat, interview } from '#lib/components/chat/chat.svelte.ts';
 	import QuestionCard from '#lib/components/pages/QuestionCard.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
 	import { pointTo } from '#lib/doc.ts';
+	import { getHere } from '#lib/state/panes.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import type { Question } from '#lib/types.ts';
 
-	let questions = $state.raw<Question[] | null>(null);
-	let error = $state<string | null>(null);
-	let title = $state('');
-	let body = $state('');
-	let blocking = $state(true);
-	let adding = $state(false);
-	let addError = $state<string | null>(null);
-	let answered = $state<{ title: string; target: string; answer: string } | null>(null);
+	const here = getHere();
+	const groups = $derived([
+		{ id: 'before', title: 'Before starting', help: 'Without these answers, the AI that builds would have to guess.', list: project.questions.filter((q) => q.blocks) },
+		{ id: 'later', title: 'Can wait', help: 'The project can start without them.', list: project.questions.filter((q) => !q.blocks) }
+	].filter((g) => g.list.length));
 
-	let request = 0;
+	/** The open question. undefined: the first one, so there is always something to answer; null: all closed. */
+	let opened = $state<string | null | undefined>();
+	const current = $derived.by(() => {
+		if (opened === null) return null;
+		const all = groups.flatMap((g) => g.list);
+		return (all.find((q) => q.id === opened) ?? all[0])?.id;
+	});
+	// A link points to one question.
 	$effect(() => {
-		void project.revision;
-		untrack(load);
+		const quote = here.url.searchParams.get('quote');
+		const pointed = quote && project.questions.find((q) => q.title === quote);
+		if (pointed) opened = pointed.id;
 	});
 
-	async function load() {
-		const id = ++request;
-		try {
-			const list = await api.questions();
-			if (id !== request) return;
-			questions = list;
-			error = null;
-		} catch (e) {
-			if (id === request) error = errorMessage(e);
-		}
+	let settled = $state<{ question: Question; answer?: string; error?: string } | null>(null);
+	function onsettled(question: Question, answer?: string) {
+		settled = { question, answer };
+		opened = undefined;
+		void project.refresh();
 	}
-
-	async function add(event: SubmitEvent) {
-		event.preventDefault();
-		if (adding || !title.trim()) return;
-		adding = true;
-		addError = null;
+	async function undo() {
+		if (!settled) return;
 		try {
-			await api.addQuestion(title.trim(), body.trim(), blocking);
-			title = body = '';
+			await api.undoQuestion(settled.question.id);
+			opened = settled.question.id;
+			settled = null;
 			await project.refresh();
 		} catch (e) {
-			addError = errorMessage(e);
-		} finally {
-			adding = false;
+			if (settled) settled.error = errorMessage(e);
 		}
-	}
-
-	function onanswered(question: Question, target: string, answer: string) {
-		answered = { title: question.title, target, answer };
-		project.refresh();
 	}
 </script>
 
 <div class="page">
-	<div class="page-head">
-		<h1>Questions</h1>
-		<p>What is still not clear. It is not part of the project until you answer it: then it is written in its folder and disappears from here.</p>
-	</div>
+	<header class="pg-head">
+		<div class="page-head">
+			<h1>Questions</h1>
+			<p>What the AI still doubts about your project. Your answer is written in its document.</p>
+		</div>
+		<button class="btn" disabled={!!chat.running} title="The AI asks you in the chat about what is missing" onclick={interview}>Interview me</button>
+	</header>
 
 	<div role="status">
-		{#if answered}
+		{#if settled}
 			<div class="pg-notice ok">
-				<p>"{answered.title}" is resolved. The answer has been written in <a href={pointTo(answered.target, answered.answer)}>{project.titleOf(answered.target)}</a>.</p>
-				<button class="btn ghost" onclick={() => (answered = null)}>Close</button>
+				<p>
+					{#if settled.error}{settled.error}
+					{:else if settled.answer}Written in <a href={pointTo(settled.question.target, settled.answer)}>{project.titleOf(settled.question.target)}</a>: "{settled.question.title}"
+					{:else}Removed: "{settled.question.title}"{/if}
+				</p>
+				<div class="pg-actions">
+					{#if !settled.error}<button class="btn" onclick={undo}>Undo</button>{/if}
+					<button class="btn ghost" onclick={() => (settled = null)}>Close</button>
+				</div>
 			</div>
 		{/if}
 	</div>
+	{#if project.questionsError}
+		<div class="pg-notice danger" role="alert">
+			<p>The questions could not be read: {project.questionsError}</p>
+			<button class="btn" onclick={() => project.loadQuestions()}>Retry</button>
+		</div>
+	{/if}
 
-	<section class="pg-section" aria-labelledby="open-title">
-		<h2 id="open-title">Open{questions?.length ? ` (${questions.length})` : ''}</h2>
-		{#if error}
-			<div class="pg-notice danger" role="alert">
-				<p>The questions could not be read: {error}</p>
-				<button class="btn" onclick={load}>Retry</button>
-			</div>
-		{/if}
-		{#if questions?.length}
+	{#each groups as group (group.id)}
+		<section class="pg-section" aria-labelledby={`questions-${group.id}`}>
+			<h2 id={`questions-${group.id}`}>{group.title} <span>{group.list.length}</span></h2>
+			<p class="muted">{group.help}</p>
 			<ul class="pg-list">
-				{#each questions as question (`${question.id} ${question.title}`)}
-					<QuestionCard {question} {onanswered} />
+				{#each group.list as question (question.id)}
+					<QuestionCard {question} open={current === question.id} toggle={() => (opened = current === question.id ? null : question.id)} {onsettled} />
 				{/each}
 			</ul>
-		{:else if questions}
+		</section>
+	{:else}
+		{#if !project.questionsError}
 			<div class="panel pg-empty">
-				<h2>There are no open questions</h2>
-				<p>If you are unsure about something, note it here so it is not lost without mixing it with what is already the project.</p>
+				<h2>There is nothing to answer</h2>
+				<p>What the AI asks in the chat and you leave unanswered comes here, and also the review notes you do not know how to resolve yet.</p>
 			</div>
-		{:else if !error}
-			<p class="muted" role="status">Loading…</p>
 		{/if}
-	</section>
-
-	<section class="pg-section" aria-labelledby="add-title">
-		<h2 id="add-title">Add question</h2>
-		<form class="panel pg-form" onsubmit={add}>
-			<label class="pg-field">
-				<span>Question</span>
-				<input class="input" bind:value={title} required autocomplete="off" />
-			</label>
-			<label class="pg-field">
-				<span>Context (optional)</span>
-				<textarea class="input" rows="3" bind:value={body}></textarea>
-			</label>
-			<label class="check"><input type="checkbox" bind:checked={blocking} /> <span>Must be resolved before the AI starts</span></label>
-			{#if addError}<p class="error-text" role="alert">{addError}</p>{/if}
-			<div class="pg-actions">
-				<button class="btn primary" disabled={adding || !title.trim()}>{adding ? 'Adding…' : 'Add question'}</button>
-			</div>
-		</form>
-	</section>
+	{/each}
 </div>
 
 <style>
-	form { padding: 18px; }
-	.check { display: flex; align-items: baseline; gap: 10px; }
-	.check input { accent-color: var(--accent); }
+	.page > * { max-width: 780px; margin-inline: auto; }
+	.pg-head { margin-bottom: 20px; }
+	.page-head { margin: 0; }
+	.pg-section > h2 { margin-bottom: 2px; }
+	h2 span { font-size: 15px; font-weight: 400; color: var(--text-dim); }
+	section > p { margin: 0 0 12px; font-size: 14px; }
 </style>

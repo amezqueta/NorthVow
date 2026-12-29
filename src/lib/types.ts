@@ -1,4 +1,4 @@
-/** Shared contract between server and interface. All paths are relative to .northvow and use "/". */
+/** Shared contract between server and interface. All paths are relative to _projectbook and use "/". */
 
 export type FileType = 'markdown' | 'image' | 'variables' | 'script' | 'other';
 
@@ -59,11 +59,18 @@ export interface FileContent extends FileEntry {
 	resolved: string;
 }
 
+/** In the order that breaks a tie. */
+export type HitKind = 'folder' | 'document' | 'variable' | 'question' | 'content';
+
 export interface SearchHit {
 	path: string;
-	kind: 'folder' | 'document' | 'content';
+	kind: HitKind;
 	title: string;
 	line?: number;
+	/** Title of the section the line is in. */
+	section?: string;
+	/** How well it matches: 0 is the best. */
+	rank: number;
 	snippet: string;
 }
 
@@ -76,12 +83,35 @@ export interface Variable {
 	description: string;
 }
 
+/** One of the answers the AI suggests to a question. */
+export interface Suggestion {
+	/** What the person reads, in the language the AI talks in. */
+	label: string;
+	/** What is written in the document. */
+	text: string;
+	/** Fragment of the document it takes the place of. Empty: it is added. */
+	replaces: string;
+}
+
+/** A doubt of the AI. */
 export interface Question {
 	id: string;
 	title: string;
 	body: string;
-	/** Has to be answered before the other AI starts. */
-	blocking: boolean;
+	/** person: written by hand, from before the AI wrote them all. */
+	from: 'review' | 'chat' | 'person';
+	/** Document the answer is written in: the AI chooses it. Empty until it does. */
+	target: string;
+	/** Recommended first. Empty until the AI prepares them. */
+	answers: Suggestion[];
+	/** Without an answer, the AI that builds should not start. The AI says it and the person can change it. */
+	blocks: boolean;
+	/** What depends on it, in one sentence. */
+	why: string;
+	/** Conversation it was left unanswered in. */
+	session?: string;
+	/** Conversation where the person asks the AI about it. */
+	talk?: string;
 }
 
 export interface ValidationCheck {
@@ -120,6 +150,8 @@ export interface Proposal {
 	replaces?: string;
 	/** The person's change that caused it, or empty if it comes from a full review or the chat. */
 	cause: string;
+	/** The change asks for something the product may not do yet: accepting it does not build it. Unknown if the AI did not say. */
+	builds?: boolean;
 	/** Chat conversation where it was proposed. */
 	session: string | null;
 	/** What the person asked to decide. Goes with the proposal. */
@@ -134,10 +166,14 @@ export interface ProposalAnswer {
 	answer: string;
 	/** Another solution that can be accepted instead of the initial one. */
 	edits: Edit[];
+	/** The proposed rule, worded another way. */
+	rule?: { title: string; fields: Record<string, string> };
 	/** It proposed a change that does not fit the documents. */
 	failed?: boolean;
 	/** It fit, but the text has changed since then. */
 	stale?: boolean;
+	/** Answers to choose from, if it ends by asking something. */
+	options?: string[];
 }
 
 /** SSE events of POST /api/proposals/ask. */
@@ -159,7 +195,7 @@ export interface ReviewState {
 	/** What it is doing right now. */
 	doing: string;
 	steps: ReviewStep[];
-	/** End of what the model is reasoning. */
+	/** Everything the model has reasoned in this review. It stays until the next one starts. */
 	thinking: string;
 	startedAt: number | null;
 	finishedAt: number | null;
@@ -183,6 +219,8 @@ export interface ChatMessage {
 	/** ISO 8601 */
 	at: string;
 	tools?: ToolRun[];
+	/** Answers to choose from, if it ends by asking something. */
+	options?: string[];
 	error?: string;
 }
 
@@ -205,6 +243,8 @@ export type ChatEvent =
 	| { type: 'tool-start'; id: string; name: string; args: Record<string, unknown> }
 	| { type: 'tool-end'; run: ToolRun }
 	| { type: 'proposed' }
+	/** The answer is complete; only the answers to choose from are missing. */
+	| { type: 'options' }
 	| { type: 'done'; message: ChatMessage }
 	| { type: 'error'; message: string };
 
@@ -212,7 +252,7 @@ export interface DebugRecord {
 	id: string;
 	at: string;
 	sessionId: string | null;
-	purpose: 'chat' | 'review' | 'proposal' | 'sketch';
+	purpose: 'chat' | 'review' | 'proposal' | 'question' | 'sketch' | 'design';
 	model: string;
 	latencyMs: number;
 	firstTokenMs: number | null;
@@ -241,12 +281,12 @@ export interface Issue {
 }
 
 export interface Handoff {
-	/** Block NorthVow writes in AGENTS.md. */
+	/** Block Projectbook writes in AGENTS.md. */
 	block: string;
 	lines: number;
 	/** Estimate: each model counts tokens its own way. */
 	tokens: number;
-	/** AGENTS.md text that is not NorthVow's. */
+	/** AGENTS.md text that is not Projectbook's. */
 	otherTokens: number;
 	state: 'new' | 'changed' | 'current';
 	/** A CLAUDE.md that does not import AGENTS.md makes Claude Code not read it. */

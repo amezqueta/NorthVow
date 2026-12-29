@@ -1,4 +1,7 @@
 import type { Brief } from './brief.ts';
+import type { DesignAnswer, DesignDraft, DesignFile, Look } from './design.ts';
+import type { FolderList, Projects } from './projects.ts';
+import type { Settings } from './settings.ts';
 import type { Entry, EntryKind } from './entries.ts';
 import type {
 	ChatSession, ChatSessionMeta, DebugRecord, FileContent, Handoff, ProjectInfo, Proposal, Question,
@@ -26,8 +29,10 @@ export const api = {
 	entries: (kind: EntryKind) => request<Entry[]>('GET', `/api/entries/${kind}`),
 	saveEntries: (kind: EntryKind, entries: Entry[]) => request<Entry[]>('PUT', `/api/entries/${kind}`, { entries }),
 	proposals: () => request<Proposal[]>('GET', '/api/proposals'),
-	/** answer: the answer whose change is accepted, instead of the initial one. */
 	leaveAsQuestion: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, question: true }),
+	/** Takes back the last acceptance: its documents say what they said and the proposal is pending again. */
+	undoProposal: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, undo: true }),
+	/** answer: the answer whose change is accepted, instead of the initial one. */
 	resolveProposal: (id: string, accept: boolean, answer?: string) => request<Proposal[]>('POST', '/api/proposals', { id, accept, answer }),
 	handoff: () => request<Handoff>('GET', '/api/handoff'),
 	/** Writes AGENTS.md and, if asked, imports it from CLAUDE.md. */
@@ -43,7 +48,7 @@ export const api = {
 	/** Changes name, description or place; links to the folder are corrected. */
 	updateFolder: (path: string, folder: { title: string; description: string; parent: string }) =>
 		request<{ path: string }>('PATCH', '/api/folder', { path, ...folder }),
-	/** Moves a folder or a file aside into .northvow/.cache/trash. */
+	/** Moves a folder or a file aside into _projectbook/.cache/trash. */
 	removePath: (path: string) => request<{ trash: string }>('DELETE', '/api/folder', { path }),
 	createProject: (name: string, description: string, type: string) => request<{ ok: true }>('POST', '/api/create', { name, description, type }),
 	/** Saves the image in the folder and links it in its document. */
@@ -54,6 +59,12 @@ export const api = {
 		return out as { path: string };
 	},
 	sketch: (path: string, text: string, signal: AbortSignal) => request<{ svg: string }>('POST', '/api/sketch', { path, request: text }, signal),
+	design: (path: string) => request<DesignFile>('GET', `/api/design?path=${q(path)}`),
+	/** part: the design carries a marked element and only that one is returned. */
+	askDesign: (path: string, body: Look & { request: string; size: string; part: boolean }, signal: AbortSignal) =>
+		request<DesignAnswer>('POST', '/api/design', { path, ...body }, signal),
+	saveDesign: (path: string, look: Look) => request<DesignFile>('PUT', '/api/design', { path, ...look }),
+	saveDesignDraft: (path: string, draft: DesignDraft | null) => request<{ ok: true }>('PATCH', '/api/design', { path, draft }),
 	/** The state arrives through events from GET /api/review. */
 	review: (action: 'check' | 'retry' | 'all' | 'stop') => request<{ ok: true }>('POST', '/api/review', { action }),
 	rawUrl: (path: string) => `/api/raw?path=${q(path)}`,
@@ -63,13 +74,16 @@ export const api = {
 	editVariable: (id: string, v: Partial<Variable>) => request<Variable[]>('PATCH', '/api/variables', { ...v, id }),
 	removeVariable: (id: string) => request<Variable[]>('DELETE', '/api/variables', { id }),
 	questions: () => request<Question[]>('GET', '/api/questions'),
-	addQuestion: (title: string, body: string, blocking: boolean) =>
-		request<Question>('POST', '/api/questions', { title, body, blocking }),
-	setBlocking: (id: string, blocking: boolean) => request<Question[]>('PATCH', '/api/questions', { id, blocking }),
+	/** The AI writes its suggested answers. If it was not a doubt about the project, the question goes away. */
+	prepareQuestion: (id: string) => request<Question[]>('POST', '/api/questions', { id }),
+	/** Adds the person's own answer to the suggested ones, worded for the document. */
+	wordAnswer: (id: string, answer: string) => request<Question[]>('PUT', '/api/questions', { id, answer }),
 	removeQuestion: (id: string) => request<Question[]>('DELETE', '/api/questions', { id }),
-	/** Adds the answer to the target document and removes the question from the list. */
-	answerQuestion: (id: string, answer: string, target: string) =>
-		request<{ ok: true }>('POST', '/api/questions/answer', { id, answer, target }),
+	changeQuestion: (id: string, patch: { blocks?: boolean; talk?: string }) => request<Question[]>('PATCH', '/api/questions', { id, ...patch }),
+	/** Writes the answer in the document of the question and removes it from the list. */
+	answerQuestion: (id: string, answer: string) => request<Question[]>('POST', '/api/questions/answer', { id, answer }),
+	/** Takes back the last answer or removal. */
+	undoQuestion: (id: string) => request<Question[]>('POST', '/api/questions/undo', { id }),
 	validate: () => request<ValidationResult>('POST', '/api/validate', {}),
 	chatStatus: () => request<{ ok: boolean; model: string | null; error?: string }>('GET', '/api/chat/status'),
 	chatSessions: () => request<ChatSessionMeta[]>('GET', '/api/chat/sessions'),
@@ -78,5 +92,16 @@ export const api = {
 	chatSession: (id: string) => request<ChatSession>('GET', `/api/chat/sessions/${q(id)}`),
 	/** Resets: empties the messages of the conversation. */
 	resetChatSession: (id: string) => request<ChatSession>('POST', `/api/chat/sessions/${q(id)}/reset`, {}),
+	/** What the AI asked and was left unanswered goes to Questions. */
+	leaveChatSession: (id: string) => request<Question[]>('POST', `/api/chat/sessions/${q(id)}/leave`, {}),
+	settings: () => request<Settings>('GET', '/api/settings'),
+	saveSettings: (language: string | null) => request<Settings>('PUT', '/api/settings', { language }),
+	projects: () => request<Projects>('GET', '/api/projects'),
+	/** Starts the server of that project, unless it is already running, and returns its address. */
+	openProject: (path: string) => request<{ url: string }>('POST', '/api/projects', { path }),
+	/** Only removes it from the list: the project stays as it is. */
+	forgetProject: (path: string) => request<Projects>('DELETE', '/api/projects', { path }),
+	/** Folders of this computer. Without a path, those beside the open project. */
+	folders: (path?: string) => request<FolderList>('GET', `/api/projects/folders${path === undefined ? '' : `?path=${q(path)}`}`),
 	debug: () => request<DebugRecord[]>('GET', '/api/debug')
 };

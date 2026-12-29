@@ -2,8 +2,8 @@
   "variables": [
     {"id": "v1", "key": "llm.url", "value": "http://127.0.0.1:8080/v1", "type": "string", "description": "Default AI server"},
     {"id": "v2", "key": "llm.model", "value": "example-model", "type": "string", "description": "Default model"},
-    {"id": "v3", "key": "NORTHVOW_ROOT", "value": null, "type": "env", "description": "project folder that is opened"},
-    {"id": "v4", "key": "NORTHVOW_LLM_URL", "value": null, "type": "env", "description": "another AI server"},
-    {"id": "v5", "key": "NORTHVOW_LLM_MODEL", "value": null, "type": "env", "description": "another model"}
+    {"id": "v3", "key": "PROJECTBOOK_ROOT", "value": null, "type": "env", "description": "project folder that is opened"},
+    {"id": "v4", "key": "PROJECTBOOK_LLM_URL", "value": null, "type": "env", "description": "another AI server"},
+    {"id": "v5", "key": "PROJECTBOOK_LLM_MODEL", "value": null, "type": "env", "description": "another model"}
   ]
 }

@@ -3,9 +3,9 @@ import {
 } from '@lucide/svelte';
 
 const ICONS: [RegExp, typeof Folder][] = [
-	[/vision|goal/i, Rocket], [/users?\b|audience|customer/i, Users], [/player|character/i, CircleUser], [/mechanic|function|feature/i, Puzzle],
+	[/vision|goal/i, Rocket], [/\bpersonas?\b|audience|customer/i, Users], [/player|character/i, CircleUser], [/mechanic|function|feature/i, Puzzle],
 	[/world|\bsea\b|level|place/i, Mountain], [/econom|price|shop|store|payment/i, Coins], [/\blook|\bart\b|design|style/i, Image],
-	[/technolog|\bcode/i, Code], [/\bpages?\b|web/i, Globe], [/screen|interface/i, LayoutTemplate], [/\bdata\b|format/i, Database],
+	[/technolog|\bcode\b/i, Code], [/\bpages?\b|web/i, Globe], [/screen|interface/i, LayoutTemplate], [/\bdata\b|format/i, Database],
 	[/content|text|story/i, BookOpen], [/\bmap\b/i, Network], [/module|piece/i, Blocks], [/brand|logo/i, PenTool], [/\brules?\b/i, Scale], [/variable/i, Braces]
 ];
 /** One color per main folder, to recognize it without reading. */

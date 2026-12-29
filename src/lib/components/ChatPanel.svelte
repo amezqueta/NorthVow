@@ -4,7 +4,9 @@
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import { chat } from './chat/chat.svelte.ts';
+	import Options from './chat/Options.svelte';
 	import Message from './chat/Message.svelte';
+	import AcceptedNotice from './pages/AcceptedNotice.svelte';
 	import ProposalCard from './pages/ProposalCard.svelte';
 
 	const starters = [
@@ -22,6 +24,8 @@
 	const messages = $derived(chat.current?.messages ?? []);
 	const parent = $derived(chat.sessions.find((s) => s.id === chat.current?.parentId));
 	const proposals = $derived(chat.current ? review.proposals.filter((p) => p.session === chat.current!.id) : []);
+	/** Only the last question is still waiting for an answer. */
+	const options = $derived(chat.loading || chat.runningHere ? [] : (messages.at(-1)?.options ?? []));
 	const empty = $derived(!chat.loading && !messages.length && !chat.runningHere);
 
 	const measure = () => (atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40);
@@ -128,6 +132,7 @@
 		{#if chat.running && chat.runningHere}
 			<Message message={chat.running.message} doing={chat.running.doing} {seconds} />
 		{/if}
+		{#if review.accepted?.inChat && review.accepted.proposal.session === chat.current?.id}<AcceptedNotice />{/if}
 		{#if proposals.length && !chat.runningHere}
 			<section class="proposals" aria-label="Proposed changes">
 				{#each proposals as p (p.id)}<ProposalCard proposal={p} compact talk={false} />{/each}
@@ -145,8 +150,11 @@
 		<p class="busy" role="status">The AI is answering in another conversation. <button onclick={() => show(() => chat.open(chat.running!.sessionId))}>Go to it</button></p>
 	{/if}
 
+	{#if options.length}
+		<div class="answers"><Options {options} disabled={!!chat.running} choose={send} /></div>
+	{/if}
 	<form onsubmit={(e) => { e.preventDefault(); send(chat.draft); }}>
-		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
+		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} rows="1" placeholder={options.length ? 'Or write your own answer…' : 'Write a message…'} aria-label="Message"></textarea>
 		{#if chat.running}
 			<button type="button" class="btn icon" aria-label="Stop answer" title="Stop answer" onclick={() => chat.stop()}><Square size={15} fill="currentColor" /></button>
 		{:else}
@@ -181,6 +189,7 @@
 	.failure p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 	.proposals { display: grid; gap: 10px; }
 	.busy { margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); }
+	.answers { flex: none; max-height: 40%; overflow-y: auto; padding: 10px 12px; border-top: 1px solid var(--border); }
 	form {
 		display: flex; align-items: flex-end; gap: 8px; margin: 0 12px 12px; padding: 7px;
 		background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);

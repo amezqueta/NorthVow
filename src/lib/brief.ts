@@ -56,7 +56,7 @@ export const commandLine = ({ label, command }: Command) => `- ${label ? `${labe
 
 export function parseBrief(text: string): Brief {
 	const { meta, body } = splitFront(text.replace(/\r\n?/g, '\n'));
-	// NorthVow writes the index: it is not text to edit.
+	// Projectbook writes the index: it is not text to edit.
 	const { title, intro, sections } = splitSections(setSection(body, INDEX, ''));
 	const known = new Set(['type', ...BRIEF_SECTIONS.map((s) => s.title.toLowerCase())]);
 	const out: Brief = { ...EMPTY_BRIEF, name: title, description: meta.description, type: findSection(sections, 'Type') };

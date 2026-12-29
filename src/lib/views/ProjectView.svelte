@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Suggest from '#lib/components/pages/Suggest.svelte';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import { BRIEF_SECTIONS, type Brief } from '#lib/brief.ts';
@@ -109,11 +110,13 @@
 					<datalist id="types">{#each TEMPLATES as t (t.type)}<option value={t.type}></option>{/each}</datalist>
 				</label>
 				{#each BRIEF_SECTIONS as section (section.key)}
-					<label class="pg-field">
-						<span class="question">{section.question}</span>
-						{#if section.hint}<small class="muted">{section.hint}</small>{/if}
-						<textarea class={['input', { mono: section.key === 'commands' }]} rows={section.rows} bind:value={draft[section.key]}></textarea>
-					</label>
+					<Suggest>
+						<label class="pg-field">
+							<span class="question">{section.question}</span>
+							{#if section.hint}<small class="muted">{section.hint}</small>{/if}
+							<textarea class={['input', { mono: section.key === 'commands' }]} rows={section.rows} bind:value={draft[section.key]}></textarea>
+						</label>
+					</Suggest>
 				{/each}
 				{#if saveError}<p class="error-text" role="alert">{saveError}</p>{/if}
 				<div class="pg-actions">

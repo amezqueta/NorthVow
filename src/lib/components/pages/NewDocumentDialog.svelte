@@ -44,7 +44,7 @@
 				throw new Error(`Already exists: ${target}. Choose another name.`);
 			}
 			const words = fileName.replace(/\.md$/i, '').replace(/[-_]+/g, ' ');
-			const title = (words.charAt(0).toUpperCase() + words.slice(1)).replace(/northvow/gi, 'NorthVow');
+			const title = (words.charAt(0).toUpperCase() + words.slice(1)).replace(/projectbook/gi, 'Projectbook');
 			await api.saveFile(target, `# ${title}\n\n`);
 			await project.refresh();
 			dialog.close();
@@ -64,7 +64,7 @@
 			<span>Folder</span>
 			<select class="input" bind:value={folder}>
 				{#each project.folders() as f (f.path)}
-					<option value={f.path}>{f.path || '.northvow (root)'}</option>
+					<option value={f.path}>{f.path || `${f.name} (root)`}</option>
 				{/each}
 			</select>
 		</label>

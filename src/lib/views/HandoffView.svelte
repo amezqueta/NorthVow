@@ -85,7 +85,7 @@
 				</label>
 			{/if}
 			{#if handoff.otherTokens}
-				<p class="muted">AGENTS.md already has your own text, about {number.format(handoff.otherTokens)} tokens. NorthVow does not touch it: it only changes its block.</p>
+				<p class="muted">AGENTS.md already has your own text, about {number.format(handoff.otherTokens)} tokens. Projectbook does not touch it: it only changes its block.</p>
 			{/if}
 		</section>
 

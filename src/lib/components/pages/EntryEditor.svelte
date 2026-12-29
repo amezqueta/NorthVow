@@ -5,6 +5,7 @@
 	import { api } from '#lib/api.ts';
 	import { ENTRY_DOCS, type Entry, type EntryKind } from '#lib/entries.ts';
 	import { project } from '#lib/state/project.svelte.ts';
+	import Suggest from './Suggest.svelte';
 	import { guardUnsaved } from './unsaved.ts';
 	import { errorMessage } from './util.ts';
 
@@ -131,10 +132,12 @@
 							</label>
 						{/each}
 						{#if row.notes}
-							<label class="pg-field wide">
-								<span>Notes</span>
-								<textarea class="input" rows="3" bind:value={row.notes}></textarea>
-							</label>
+							<Suggest>
+								<label class="pg-field wide">
+									<span>Notes</span>
+									<textarea class="input" rows="3" bind:value={row.notes}></textarea>
+								</label>
+							</Suggest>
 						{/if}
 						<div class="foot wide">
 							<button type="button" class="btn icon ghost" disabled={i === 0} aria-label={`Move ${name} up`} title="Move up" onclick={() => move(i, -1)}><ArrowUp size={16} /></button>

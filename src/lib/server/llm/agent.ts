@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { splitOptions, withoutOptions } from '#lib/options.ts';
 import type { ChatEvent, ChatMessage, ToolRun } from '#lib/types.ts';
+import { answeredInChat } from '#lib/server/questions.ts';
 import { assertFits, callModel, resolveModel, type LlmMessage, type Model, type ToolCall } from './client.ts';
 import { messageOf } from './errors.ts';
+import { askOptions } from './options.ts';
 import { history, systemPrompt } from './prompt.ts';
 import { loadSession, lockSession, saveSession, titleFrom, type StoredSession } from './sessions.ts';
 import { runTool, TOOLS } from './tools.ts';
@@ -24,6 +27,7 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 		const messages = [await systemPrompt(), ...history(session)];
 		assertFits(messages, model, TOOLS);
 		await saveSession(session);
+		await answeredInChat(id);
 		return async (emit) => {
 			try {
 				const message = await answer(session, model, messages, signal, emit);
@@ -64,7 +68,17 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 				}
 			});
 			if (!reply.toolCalls.length) {
+				// What it asked before using a tool no longer waits for an answer: only the last options count.
+				let { options } = splitOptions(reply.content);
+				message.content = splitOptions(message.content).text;
 				if (!message.content.trim()) throw new Error('The model finished without writing an answer. Try asking it another way.');
+				if (!options.length) {
+					options = await askOptions({
+						model, messages, answer: splitOptions(reply.content).text, tools: TOOLS, signal, purpose: 'chat', sessionId: session.id,
+						onStart: () => emit({ type: 'options' })
+					});
+				}
+				if (options.length) message.options = options;
 				break;
 			}
 			const parsed = reply.toolCalls.map((call) => ({ call, args: parseArgs(call) }));
@@ -83,6 +97,7 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 			signal.throwIfAborted();
 		}
 	} catch (e) {
+		message.content = withoutOptions(message.content);
 		message.error = signal.aborted ? 'Answer stopped.' : messageOf(e);
 		if (!signal.aborted) emit({ type: 'error', message: message.error });
 	}

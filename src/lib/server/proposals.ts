@@ -3,13 +3,14 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pointTo } from '#lib/doc.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
-import type { Edit, Proposal, ProposalAnswer, ProposalKind } from '#lib/types.ts';
+import type { Edit, Proposal, ProposalAnswer, ProposalKind, Question } from '#lib/types.ts';
 import { addRule, readEntries } from './entries.ts';
-import { change, readText, writeNow } from './files.ts';
+import { change, getProject, readText, removeNow, writeNow } from './files.ts';
+import { applyEdit } from './edits.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
-import { addQuestion } from './questions.ts';
-import { applyToReviewed } from './snapshot.ts';
+import { addQuestion, reopenQuestions, settledInChat } from './questions.ts';
+import { applyToReviewed, revertReviewed } from './snapshot.ts';
 
 interface Store {
 	list: Proposal[];
@@ -96,20 +97,7 @@ export const viewProposals = async (): Promise<Proposal[]> => view(await listPro
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Applies a change to a text. The fragment must still be there and be unique: if not, nothing is touched. */
-export function applyEdit(text: string | null, edit: Edit): string {
-	const lf = (s: string) => s.replace(/\r\n?/g, '\n');
-	if (edit.before === null) {
-		if (text) throw new AppError(`${edit.path} already exists`, 409);
-		return lf(edit.after);
-	}
-	const parts = (text ?? '').split(lf(edit.before));
-	if (parts.length === 1) throw new AppError(`${edit.path} has changed since it was proposed and the change no longer fits`, 409);
-	if (parts.length > 2) throw new AppError(`The fragment being changed appears ${parts.length - 1} times in ${edit.path}`, 409);
-	return parts.join(lf(edit.after));
-}
-
-export type NewProposal = Pick<Proposal, 'kind' | 'title' | 'why'> & Partial<Pick<Proposal, 'quotes' | 'edits' | 'rule' | 'replaces' | 'cause' | 'session'>>;
+export type NewProposal = Pick<Proposal, 'kind' | 'title' | 'why'> & Partial<Pick<Proposal, 'quotes' | 'edits' | 'rule' | 'replaces' | 'cause' | 'session' | 'builds'>>;
 
 const create = (p: NewProposal): Proposal => ({
 	id: randomUUID(), at: new Date().toISOString(), quotes: [], edits: [], cause: '', session: null, ...p, title: p.title.replace(/\s+/g, ' ').trim()
@@ -193,19 +181,59 @@ export function addAnswer(id: string, answer: ProposalAnswer): Promise<Proposal[
 	});
 }
 
+/** The last proposal accepted, to take it back. writes: what each document said before and says now. */
+let last: { proposal: Proposal; at: number; writes: { path: string; before: string; after: string }[]; questions: Question[] } | null = null;
+
 export function resolveProposal(id: string, accept: boolean, answer?: string): Promise<Proposal[]> {
 	return serial(async () => {
 		const store = await load();
 		const proposal = store.list.find((p) => p.id === id);
 		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
 		const other = proposal.talk?.find((t) => t.id === answer);
-		if (answer && !other?.edits.length) throw new AppError('That change is no longer in the list', 404);
+		if (answer && !other?.edits.length && !other?.rule) throw new AppError('That change is no longer in the list', 404);
 		// The documents are saved first: if it fails, the proposal stays here.
-		if (accept) await apply(other ? { ...proposal, rule: undefined, edits: other.edits } : proposal);
+		const chosen = !other ? proposal : other.rule ? { ...proposal, title: other.rule.title, rule: other.rule.fields } : { ...proposal, rule: undefined, edits: other.edits };
+		const paths = chosen.rule ? [ENTRY_DOCS.rules.path] : [...new Set(chosen.edits.map((e) => e.path))];
+		const texts = () => Promise.all(paths.map(readText));
+		const before = accept ? await texts() : [];
+		if (accept) await apply(chosen);
+		const after = accept ? await texts() : [];
 		const list = store.list.filter((p) => p !== proposal);
 		await save({ list, rejected: accept ? store.rejected : withRejected(store, proposal) });
+		const questions = accept && proposal.session ? await settledInChat(proposal.session) : [];
+		if (accept) last = { proposal, at: store.list.indexOf(proposal), writes: paths.map((path, i) => ({ path, before: before[i], after: after[i] })), questions };
 		return view(list);
 	});
+}
+
+/** Takes back the last acceptance. All or nothing: if a document has changed since, none is touched. */
+export function undoProposal(id: string): Promise<Proposal[]> {
+	return serial(async () => {
+		if (last?.proposal.id !== id) throw new AppError('This can no longer be undone', 409);
+		const { proposal, at, writes, questions } = last;
+		await change(async () => {
+			for (const w of writes) if ((await readText(w.path)) !== w.after) throw new AppError(`${w.path} has changed since then: fix it by hand`, 409);
+			// Backwards: a folder is removed after what was created inside it.
+			for (const w of writes.toReversed()) {
+				if (w.before) await writeNow(w.path, w.before);
+				else await removeCreated(w.path);
+			}
+			await revertReviewed(writes);
+		});
+		last = null;
+		const store = await load();
+		const list = store.list.toSpliced(at, 0, proposal);
+		await save({ ...store, list });
+		await reopenQuestions(questions);
+		return view(list);
+	});
+}
+
+/** A document that did not exist goes to the trash, with its folder if it was created for it. */
+async function removeCreated(target: string): Promise<void> {
+	const folder = path.posix.dirname(target);
+	const alone = folder !== '.' && !(await getProject()).paths.some((p) => p !== target && p.startsWith(`${folder}/`));
+	await removeNow(alone ? folder : target);
 }
 
 const withRejected = ({ rejected }: Store, { session, kind, title, quotes }: Proposal): Rejected[] =>
@@ -217,9 +245,11 @@ export function leaveAsQuestion(id: string): Promise<Proposal[]> {
 		const store = await load();
 		const proposal = store.list.find((p) => p.id === id);
 		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
+		// The document it talks about: the one it would change or, if it changes none, the first one it quotes.
+		const target = [...proposal.edits, ...proposal.quotes].map((x) => x.path).find((p) => /\.md$/i.test(p) && p !== ENTRY_DOCS.rules.path) ?? '';
 		const says = quoted(proposal).map((q) => `- [${q.path}](${pointTo(q.path, q.text).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}): "${q.text.replace(/\s+/g, ' ')}"`).join('\n');
 		// The question first: if it fails, the proposal stays here.
-		await addQuestion(proposal.title, [proposal.why, says].filter(Boolean).join('\n\n'), proposal.kind === 'conflict').catch((e) => {
+		await addQuestion({ title: proposal.title, body: [proposal.why, says].filter(Boolean).join('\n\n'), from: 'review', target }).catch((e) => {
 			if (!(e instanceof AppError && e.status === 409)) throw e;
 		});
 		const list = store.list.filter((p) => p !== proposal);

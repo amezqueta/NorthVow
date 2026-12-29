@@ -1,21 +1,25 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
 	import { onDestroy, tick, untrack } from 'svelte';
-	import { ChevronRight, FileText, FolderPen, Image, Maximize2, Minimize2, Pencil, Plus, Save, Sparkles, Trash2, X } from '@lucide/svelte';
+	import { ChevronRight, FileText, FolderPen, Image, Maximize2, Minimize2, PenTool, Pencil, Plus, Save, Sparkles, Trash2, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import { critique } from '#lib/components/chat/chat.svelte.ts';
+	import DesignThumb from '#lib/components/design/DesignThumb.svelte';
 	import FolderDialog from '#lib/components/pages/FolderDialog.svelte';
 	import ProposalNotice from '#lib/components/pages/ProposalNotice.svelte';
 	import SketchDialog from '#lib/components/pages/SketchDialog.svelte';
+	import Suggest from '#lib/components/pages/Suggest.svelte';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { errorMessage } from '#lib/components/pages/util.ts';
 	import { valueText } from '#lib/components/pages/variables.ts';
+	import { freeDesign, isDesign } from '#lib/design.ts';
 	import { comparable, editable, getSection, INDEX, mapPage, pageOf, splitFront, VIEWS, withEditable, withMeta, withoutSections } from '#lib/doc.ts';
 	import { renderMarkdown } from '#lib/markdown.ts';
 	import { getHere } from '#lib/state/panes.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { FileContent } from '#lib/types.ts';
+	import NodeMentions from './NodeMentions.svelte';
 	import { colorFor, iconFor } from './looks.ts';
 	import { above, VARIABLES, type MapNode } from './tree.ts';
 	import { getMapView } from './view.svelte.ts';
@@ -66,15 +70,16 @@
 
 	const text = $derived(file ? splitFront(file.resolved.replace(/\r\n?/g, '\n')).body : '');
 	const content = $derived(withoutSections(text, folder ? [VIEWS, INDEX] : []).replace(/^\s*#\s.*(\n|$)/, '').trim());
-	/** The text written beside the images: they are shown apart. */
-	const viewNotes = $derived(folder ? getSection(text, VIEWS).replace(/^\s*!\[[^\]]*\]\([^)]*\)\s*$/gm, '').trim() : '');
+	/** The text written beside the images and designs: they are shown apart. */
+	const viewNotes = $derived(folder ? getSection(text, VIEWS).replace(/^\s*(?:!\[[^\]]*\]\([^)]*\)|\[[^\]]*\]\([^)]*\.html?\))\s*$/gim, '').trim() : '');
 	const images = $derived.by(() => {
 		if (!folder || !file) return [];
 		const shown = getSection(text, VIEWS);
 		// An image already shown inside the text is not repeated here.
 		return folder.files.filter((f) => f.type === 'image' && (shown.includes(`](${encodeURI(f.name)})`) || !content.includes(f.name)));
 	});
-	const others = $derived(folder?.files.filter((f) => f.type !== 'image' && f.type !== 'markdown' && f.type !== 'variables') ?? []);
+	const designs = $derived(folder?.path ? folder.files.filter((f) => isDesign(f.path)) : []);
+	const others = $derived(folder?.files.filter((f) => !designs.includes(f) && f.type !== 'image' && f.type !== 'markdown' && f.type !== 'variables') ?? []);
 
 	// --- Editing ---
 
@@ -157,7 +162,7 @@
 	}
 
 	async function remove(path: string, title: string) {
-		if (!confirm(`Remove "${title}"${folder && path === folder.path ? ' and everything it contains' : ''}?\n\nA copy is saved in .northvow/.cache/trash.`)) return;
+		if (!confirm(`Remove "${title}"${folder && path === folder.path ? ' and everything it contains' : ''}?\n\nA copy is saved in ${project.info?.root.name}/.cache/trash.`)) return;
 		const parent = node.parent;
 		const whole = path === node.id;
 		editing = editing && !whole;
@@ -203,10 +208,12 @@
 					<span>In one sentence. This is what is seen on the map</span>
 					<input class="input" bind:value={description} autocomplete="off" />
 				</label>
-				<label class="pg-field grow">
-					<span>Text, in Markdown</span>
-					<textarea class="input" bind:this={textarea} bind:value={draft}></textarea>
-				</label>
+				<Suggest from={main}>
+					<label class="pg-field grow">
+						<span>Text, in Markdown. <code>[[</code> links a document and <code>{'{{'}</code> cites a variable</span>
+						<textarea class="input" bind:this={textarea} bind:value={draft}></textarea>
+					</label>
+				</Suggest>
 			</form>
 		{:else}
 			<div class="inner">
@@ -223,6 +230,19 @@
 					</div>
 				{/if}
 
+				{#if designs.length}
+					<ul class="views">
+						{#each designs as design (design.path)}
+							<li>
+								<a class="design" href={pageOf(design.path)} data-beside title="Open the design beside"><DesignThumb path={design.path} version={project.revision} /></a>
+								<div class="caption">
+									<a href={pageOf(design.path)} data-beside>Open the design</a><span>{designs.length > 1 ? design.name : ''}</span>
+									<button class="btn icon ghost" aria-label={`Remove the design ${design.name}`} title="Remove" onclick={() => remove(design.path, design.name)}><Trash2 size={15} /></button>
+								</div>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 				{#if images.length}
 					<ul class="views">
 						{#each images as image (image.path)}
@@ -241,7 +261,7 @@
 				{#if viewNotes && main}<div class="prose" data-text>{@html renderMarkdown(viewNotes, main)}</div>{/if}
 
 				{#if content && main}<div class="prose text" data-text>{@html renderMarkdown(content, main)}</div>
-				{:else if file && node.id && !images.length}
+				{:else if file && node.id && !images.length && !designs.length}
 					<div class="empty"><p>Nothing is written here yet.</p><button class="btn" onclick={edit}><Pencil size={16} /> Write</button></div>
 				{/if}
 
@@ -267,12 +287,15 @@
 					</ul>
 				{/if}
 
+				{#if main}<NodeMentions path={main} title={node.title} {act} />{/if}
+
 				{#if folder}
 					<div class="more">
 						<button class="btn ghost" onclick={() => folderDialog?.create(node.id)}><Plus size={16} /> Folder inside</button>
 						{#if node.id && main}
 							<input type="file" accept="image/*" multiple hidden bind:this={picker} onchange={() => upload(picker?.files ?? null)} />
 							<button class="btn ghost" title="You can also paste it with Ctrl+V" disabled={uploading} onclick={() => picker?.click()}><Image size={16} /> {uploading ? 'Uploading…' : 'Add image'}</button>
+							<a class="btn ghost" href={pageOf(freeDesign(folder.path, folder.files.map((f) => f.name)))} data-beside><PenTool size={16} /> {designs.length ? 'Another design' : 'Design it'}</a>
 							<button class="btn ghost" onclick={() => sketchDialog?.open()}><Sparkles size={16} /> Draw a sketch</button>
 							<button class="btn ghost" onclick={() => folderDialog?.edit(folder)}><FolderPen size={16} /> Rename or move</button>
 						{/if}
@@ -314,6 +337,7 @@
 	.inner > :global(.pg-notice), .proposal { margin: 14px 0 0; }
 	.views { display: grid; gap: 14px; margin: 16px 0 0; padding: 0; list-style: none; }
 	.views img { display: block; width: 100%; max-height: 440px; object-fit: contain; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+	.design { display: block; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
 	.caption { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 13px; color: var(--text-dim); }
 	.caption > span { flex: 1; min-width: 0; }
 	.link { padding: 0; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; }

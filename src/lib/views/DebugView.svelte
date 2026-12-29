@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { ChevronRight, RefreshCw } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
+	import { project } from '#lib/state/project.svelte.ts';
 	import type { DebugRecord } from '#lib/types.ts';
 
 	let calls = $state.raw<DebugRecord[] | null>(null);
@@ -9,7 +10,7 @@
 	let loading = $state(false);
 	let open = $state<string | null>(null);
 
-	const purposes = { chat: 'Chat', review: 'Revision', proposal: 'Question about a proposal', sketch: 'Sketch' };
+	const purposes = { chat: 'Chat', review: 'Revision', proposal: 'Question about a proposal', question: 'Answers to a question', sketch: 'Sketch', design: 'Design' };
 	const roles: Record<string, string> = { system: 'Instructions', user: 'Person', assistant: 'AI', tool: 'Tool result' };
 	const number = new Intl.NumberFormat('en');
 	const count = (n: number | null) => (n === null ? '—' : number.format(n));
@@ -35,7 +36,7 @@
 	<div class="page-head">
 		<div>
 			<h1>Debug</h1>
-			<p>Last 200 calls to the AI. They are saved only on this computer, in .northvow/.cache, outside Git.</p>
+			<p>Last 200 calls to the AI. They are saved only on this computer, in {project.info?.root.name ?? '_projectbook'}/.cache, outside Git.</p>
 		</div>
 		<button class="btn" onclick={load} disabled={loading}><RefreshCw size={16} /> Refresh</button>
 	</div>
