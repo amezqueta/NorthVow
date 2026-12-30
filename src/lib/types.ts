@@ -258,7 +258,8 @@ export type ChatEvent =
 	| { type: 'delta'; text: string }
 	| { type: 'tool-start'; id: string; name: string; args: Record<string, unknown> }
 	| { type: 'tool-end'; run: ToolRun }
-	| { type: 'proposed' }
+	/** design: path of the design it drew or changed. */
+	| { type: 'proposed'; design?: string }
 	/** It said it proposed something without doing it: it is asked to do it. */
 	| { type: 'checking' }
 	/** The answer is complete; only the answers to choose from are missing. */

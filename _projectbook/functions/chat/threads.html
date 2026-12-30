@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="projectbook-size" content="desktop">
+<title>AI chat: threads — Projectbook</title>
+<link rel="stylesheet" href="../../design.css">
+<style>
+  html, body { height: 800px; }
+  body { overflow: hidden; }
+  .chat { display: grid; grid-template-rows: auto 1fr; height: 800px; }
+  .chat-head { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+  .chat-head h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
+  .chat-head h1 svg { color: var(--accent); flex: none; }
+  .server { font-size: 12px; color: var(--text-dim); }
+  .spacer { flex: 1; }
+  .new { padding: 5px 12px; }
+
+  .threads { display: grid; align-content: start; gap: 10px; padding: 16px 20px; }
+  .thread { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .thread.waits { border-color: var(--accent); }
+  .what { display: grid; flex: 1; gap: 2px; }
+  .what b { font-weight: 500; }
+  .what small { font-size: 13px; color: var(--text-dim); }
+  .state { padding: 2px 9px; font-size: 12px; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
+  .delete { padding: 8px; background: none; border-color: transparent; color: var(--text-dim); }
+  .delete:hover { color: #d33; }
+</style>
+</head>
+<body>
+<main class="chat">
+  <header class="chat-head">
+    <h1><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sparkles lucide-stars lucide-icon" aria-hidden="true"><!----><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><!----><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle><!----><!----></svg> AI chat</h1>
+    <span class="spacer"></span>
+    <span class="server">http://127.0.0.1:8080/v1 · first model offered</span>
+    <button class="button new" type="button">
+      <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"></path></svg>
+      New thread
+    </button>
+  </header>
+  <div class="threads">
+    <div class="thread waits">
+      <div class="what"><b>What a proposal contains</b><small>Critic · 12:19</small></div>
+      <span class="state">3 waiting</span>
+      <button class="button delete" type="button" title="Delete this thread"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
+    </div>
+    <div class="thread waits">
+      <div class="what"><b>Map: sections at a glance</b><small>Standard · 11:40</small></div>
+      <span class="state">1 waiting</span>
+      <button class="button delete" type="button" title="Delete this thread"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
+    </div>
+    <div class="thread">
+      <div class="what"><b>Retry with the server down</b><small>Standard · 10:05</small></div>
+      <button class="button delete" type="button" title="Delete this thread"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
+    </div>
+    <div class="thread">
+      <div class="what"><b>Project name and tone</b><small>Critic · 29 Dec</small></div>
+      <button class="button delete" type="button" title="Delete this thread"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
+    </div>
+    <div class="thread">
+      <div class="what"><b>Which persona comes first</b><small>Standard · 28 Dec</small></div>
+      <button class="button delete" type="button" title="Delete this thread"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
+    </div>
+  </div>
+</main>
+</body></html>

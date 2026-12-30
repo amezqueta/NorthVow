@@ -3,6 +3,7 @@ import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import type { ChatEvent, ChatMessage, ToolRun } from '#lib/types.ts';
 import { personalityOf } from '#lib/personalities.ts';
+import { listDrafts } from '#lib/server/design.ts';
 import { proposedIn } from '#lib/server/proposals.ts';
 import { answeredInChat } from '#lib/server/questions.ts';
 import { assertFits, callModel, resolveModel, type LlmMessage, type Model, type ToolCall } from './client.ts';
@@ -104,7 +105,7 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 					});
 				}
 				if (options.length) message.options = options;
-				if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length) message.unproposed = true;
+				if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length && !(await listDrafts()).some((d) => d.session === session.id)) message.unproposed = true;
 				break;
 			}
 			const parsed = reply.toolCalls.map((call) => ({ call, args: parseArgs(call) }));
@@ -148,10 +149,10 @@ async function execute(call: ToolCall, args: Record<string, unknown> | null, ses
 	emit({ type: 'tool-start', id: run.id, name: run.name, args: run.args });
 	try {
 		if (!args) throw new Error('The arguments are not a valid JSON object.');
-		const { result, proposed } = await runTool(run.name, args, session);
+		const { result, proposed, design } = await runTool(run.name, args, session);
 		run.ok = true;
 		run.result = result;
-		if (proposed) emit({ type: 'proposed' });
+		if (proposed) emit({ type: 'proposed', ...(design ? { design } : {}) });
 	} catch (e) {
 		// The model receives the error as a result and can fix itself.
 		const missing = (e as NodeJS.ErrnoException)?.code === 'ENOENT';

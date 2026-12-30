@@ -1,4 +1,6 @@
 import { api } from '#lib/api.ts';
+import { pageOf } from '#lib/doc.ts';
+import { panes } from '#lib/state/panes.svelte.ts';
 import { project } from '#lib/state/project.svelte.ts';
 import { review } from '#lib/state/review.svelte.ts';
 import type { ChatEvent, ChatMessage, ChatSession, ChatSessionMeta, Question } from '#lib/types.ts';
@@ -33,6 +35,8 @@ export class Chat {
 	draft = $state('');
 	/** Personality the next new conversation is created with. */
 	personality = $state<string | null>(null);
+	/** What the panel shows: the list of threads or the conversation. */
+	listing = $state(true);
 	/** The panel is visible. */
 	visible = $state(false);
 	/** Message that did not get sent. */
@@ -48,7 +52,6 @@ export class Chat {
 		void this.checkServer();
 		try {
 			this.sessions = await api.chatSessions();
-			if (!this.current && this.sessions.length) this.current = await api.chatSession(this.sessions[0].id);
 		} catch (e) {
 			this.error = textOf(e);
 		}
@@ -89,9 +92,12 @@ export class Chat {
 	}
 
 	open = (id: string) => this.guard(async () => {
-		const next = await api.chatSession(id);
-		this.leave();
-		this.current = next;
+		if (id !== this.current?.id) {
+			const next = await api.chatSession(id);
+			this.leave();
+			this.current = next;
+		}
+		this.listing = false;
 	});
 
 	/** What the AI asked in this conversation and is left unanswered goes to Questions. */
@@ -125,6 +131,7 @@ export class Chat {
 	});
 
 	startNew() {
+		this.listing = false;
 		this.leave();
 		this.personality = null;
 		this.current = null;
@@ -132,10 +139,10 @@ export class Chat {
 		this.failed = null;
 	}
 
-	reset = () =>
+	reset = (id: string) =>
 		this.guard(async () => {
-			if (!this.current) return;
-			this.current = await api.resetChatSession(this.current.id);
+			const session = await api.resetChatSession(id);
+			if (this.current?.id === id) this.current = session;
 			void project.loadQuestions();
 			this.sessions = await api.chatSessions();
 		});
@@ -147,6 +154,7 @@ export class Chat {
 	async send(text: string) {
 		text = text.trim();
 		if (!text || this.running) return;
+		this.listing = false;
 		this.error = null;
 		this.failed = null;
 		const controller = new AbortController();
@@ -235,6 +243,8 @@ export class Chat {
 				break;
 			case 'proposed':
 				void review.load();
+				// Unsaved work is never asked to give way: the design is still reached from its message.
+				if (event.design && !panes.loses(null)) void panes.open(panes.main.id, pageOf(event.design), true);
 				break;
 			case 'error':
 				message.error = event.message;

@@ -27,6 +27,17 @@ export interface Look {
 /** What the AI has proposed and the person has not decided yet. */
 export interface DesignDraft extends Look {
 	request: string;
+	/** Chat conversation where it was proposed. */
+	session?: string;
+	/** When, to tell a new proposal from one already seen. */
+	at?: string;
+}
+
+/** A proposal that waits, without its text. */
+export interface DesignWaiting {
+	path: string;
+	session?: string;
+	at?: string;
 }
 
 export interface DesignFile {

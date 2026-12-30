@@ -2,54 +2,14 @@
 <html lang="en"><head>
 <meta name="projectbook-size" content="desktop">
 <meta charset="utf-8">
-<title>AI chat — Projectbook</title>
+<title>AI chat: conversation — Projectbook</title>
 <link rel="stylesheet" href="../../design.css">
 <style>
   html, body { height: 800px; }
   body { overflow: hidden; }
 
-  .app {
-    display: grid;
-    grid-template-columns: 56px 1fr;
-    height: 800px;
-  }
-
-  /* ---- threads, collapsed ---- */
-  .rail {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 12px 10px;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-  }
-  .rail-tools {
-    display: grid;
-    gap: 8px;
-    justify-items: center;
-  }
-  .icon-only { padding: 8px; }
-  .rail-list {
-    display: grid;
-    gap: 6px;
-    justify-items: center;
-  }
-  .rail-list .dot {
-    width: 100%;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--border);
-  }
-  .rail-list .dot.active {
-    height: 22px;
-    border-radius: var(--radius);
-    background: var(--bg);
-    border: 1px solid var(--accent);
-  }
-  .rail-list .dot.wait { background: var(--accent); }
-
   /* ---- chat ---- */
-  .chat { display: grid; grid-template-rows: auto 1fr auto; }
+  .chat { display: grid; grid-template-rows: auto 1fr auto; height: 800px; }
   .chat-head {
     display: flex;
     align-items: center;
@@ -66,6 +26,8 @@
     gap: 8px;
   }
   .chat-head h1 svg { color: var(--accent); flex: none; }
+  .icon-only { padding: 8px; }
+  .personality { padding: 1px 8px; font-size: 12px; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
   .chat-head .server { font-size: 12px; color: var(--text-dim); }
   .chat-head .spacer { flex: 1; }
   .note { font-size: 12px; color: var(--text-dim); }
@@ -156,36 +118,13 @@
 </style>
 </head>
 <body>
-<div class="app">
-
-  <aside class="rail" style="box-sizing: border-box; height: 1180px;">
-    <div class="rail-tools">
-      <button class="button icon-only" type="button" title="Expand threads">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M14 6l-6 6 6 6"></path>
-        </svg>
-      </button>
-      <button class="button icon-only" type="button" title="New thread">
-        <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path d="M6 1.5v9M1.5 6h9"></path>
-        </svg>
-      </button>
-    </div>
-    <div class="rail-list">
-      <div class="dot active" title="What a proposal contains — 3 waiting"></div>
-      <div class="dot wait" title="Map: sections at a glance — 1 waiting"></div>
-      <div class="dot" title="Retry with the server down — answered"></div>
-      <div class="dot" title="Project name and tone — accepted"></div>
-    </div>
-  </aside>
-
   <main class="chat">
     <header class="chat-head">
-      <h1>
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sparkles lucide-stars lucide-icon" aria-hidden="true"><!----><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><!----><path d="M20 2v4"></path><!----><path d="M22 4h-4"></path><!----><circle cx="4" cy="20" r="2"></circle><!----><!----></svg>
-        AI chat
-      </h1>
-      
+      <button class="button icon-only" type="button" title="Back to the threads">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
+      </button>
+      <h1>What a proposal contains</h1>
+      <span class="personality">Critic</span>
       <span class="spacer"></span>
       
       
@@ -264,6 +203,4 @@
       </div>
     </div>
   </main>
-
-</div>
 </body></html>

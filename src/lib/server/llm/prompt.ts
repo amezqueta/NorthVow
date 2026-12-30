@@ -1,6 +1,8 @@
 import { BRIEF_PATH } from '#lib/brief.ts';
 import { mayClaim } from '#lib/claims.ts';
 import { describeTool } from '#lib/components/chat/activity.ts';
+import { isDesign } from '#lib/design.ts';
+import { listDrafts } from '#lib/server/design.ts';
 import { getProject, readText } from '#lib/server/files.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
 import { proposedIn } from '#lib/server/proposals.ts';
@@ -60,6 +62,8 @@ How ${BOOK_NAME} is organized:
 - personas/, if there is one: who the product is for, one folder per persona. Each one says who they are, what they want, what holds them back and what must never happen to them. Check every decision against them and name the persona it fails. Propose a new one only if the product would do something different for them.
 - rules.md: what holds in the whole project and is not visible in the code. Only with propose_rule. Read it first: if there is already a rule on the same topic, replace it instead of adding another.
 - What the product uses word for word, such as a prompt, goes between \`<!--prompt-->\` and \`<!--/prompt-->\`, each on its own line; a value that is only the default, between \`<!--default-->\` and \`<!--/default-->\`. Always write both: the one that opens and the one that closes.
+- A folder can have designs, one per view or state: .html files next to its document (chat/chat.html, chat/threads.html). You draw them with write_file and change them with edit_file; the person sees them drawn in the design editor, which opens by itself, and accepts them there.
+- A design is a still picture of a screen: a whole page from <!doctype html> to </html>, with no scripts, images, external fonts or addresses to other sites, icons as inline <svg> and real content from the documents. It links the shared look, <link rel="stylesheet" href="../../design.css">, and uses its variables and classes instead of repeating values. Read design.css and a design that already exists before drawing. <meta name="projectbook-size" content="desktop"> says the screen: desktop, tablet or phone.
 - What is undecided is not written in the documents: ask it in the chat, so the person decides it. If they leave without answering, Projectbook moves it to Questions.
 - variables.json: each repeated datum, once, with its unit in "unit" and what it is for in "description". Changed with change_variable. In the .md files it is cited as {{key}}. Those of type "env" are environment variables: only the name, with null value. Never store passwords or keys.
 
@@ -112,12 +116,16 @@ export function history(session: StoredSession, log = ''): LlmMessage[] {
 export async function proposalLog(session: StoredSession): Promise<string> {
 	const { waiting, decided } = await proposedIn(session.id);
 	const spoke = session.messages.some((m) => m.role === 'assistant' && (m.tools?.length ? m.tools.some((t) => PROPOSING.has(t.name)) : mayClaim(m.content)));
+	// A design is decided in its editor: here it is only known whether it still waits.
+	const drawn = [...new Set(session.messages.flatMap((m) => (m.tools ?? []).filter((t) => t.ok && PROPOSING.has(t.name) && isDesign(String(t.args.path))).map((t) => String(t.args.path))))];
+	const open = new Set(drawn.length ? (await listDrafts()).filter((d) => d.session === session.id).map((d) => d.path) : []);
 	if (!waiting.length && !decided.length && !spoke) return '';
 	return [
 		'[Projectbook log about your proposals in this conversation]',
 		...decided.map((d) => `- ${d.title}: ${d.how}`),
 		...waiting.map((p) => `- ${p.title}: waits for the person`),
-		...(waiting.length ? [] : ['- Nothing waits for the person now. What you want them to accept has to be proposed with a tool.'])
+		...drawn.map((path) => `- Design ${path}: ${open.has(path) ? 'waits for the person in the editor' : 'the person already decided it; read it to see how it is'}`),
+		...(waiting.length || open.size ? [] : ['- Nothing waits for the person now. What you want them to accept has to be proposed with a tool.'])
 	].join('\n');
 }
 

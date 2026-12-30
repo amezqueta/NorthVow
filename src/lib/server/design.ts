@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { getSection, INDEX, setSection, splitFront, VIEWS } from '#lib/doc.ts';
-import { cleanCss, isDesign, STYLE_PATH, type DesignDraft, type DesignFile, type Look } from '#lib/design.ts';
+import { cleanCss, isDesign, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignWaiting, type Look } from '#lib/design.ts';
 import { linksIn } from '#lib/markdown.ts';
 import { assertWritable, change, exclusive, readText, titleFromName, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
@@ -46,6 +46,23 @@ export async function readDesign(rel: string): Promise<DesignFile> {
 	return { html: html || null, css, draft: drafts[rel] ?? null };
 }
 
+/** The proposals that wait. The ones whose folder is gone can no longer be decided. */
+export async function listDrafts(): Promise<DesignWaiting[]> {
+	const drafts = Object.entries(await readDrafts());
+	const there = await Promise.all(drafts.map(([rel]) => check(rel).then(() => true, () => false)));
+	return drafts.filter((_, i) => there[i]).map(([path, { session, at }]) => ({ path, session, at }));
+}
+
+/** A design written by the chat. change receives what it says now: what waits for the person or, if nothing does, the file. */
+export async function proposeDesign(rel: string, request: string, session: string | null, change: (now: string) => string): Promise<void> {
+	const { html, css, draft } = await readDesign(rel);
+	const now = draft?.html ?? html ?? '';
+	const next = change(now).trim();
+	if (next === now.trim()) throw new AppError('The design already says that.');
+	if (!/<body[\s>][\s\S]*<\/html>\s*$/i.test(next)) throw new AppError('A design is the whole page, from <!doctype html> to </html>.');
+	await saveDraft(rel, { html: `${next}\n`, css: draft?.css || css || STARTER_CSS, request, ...(session ? { session } : {}), at: new Date().toISOString() });
+}
+
 /** Call only inside exclusive(). */
 async function putDraft(rel: string, draft: DesignDraft | null): Promise<void> {
 	const drafts = await readDrafts();
@@ -84,6 +101,8 @@ async function linkDesign(rel: string): Promise<void> {
 	const text = (await readText(doc)) || `# ${titleFromName(path.posix.basename(path.posix.dirname(rel)))}\n`;
 	if (linksIn(doc, text).includes(rel)) return;
 	const title = /^#\s+(.+)$/m.exec(splitFront(text).body)?.[1].replace(/[[\]]/g, '').trim() ?? '';
-	const link = `[Design${title ? ` of ${title}` : ''}](${encodeURI(path.posix.basename(rel))})`;
+	const name = path.posix.basename(rel).replace(/\.html?$/i, '');
+	const view = name === path.posix.basename(path.posix.dirname(rel)) ? '' : `: ${name.replace(/-/g, ' ')}`;
+	const link = `[Design${title ? ` of ${title}` : ''}${view}](${encodeURI(path.posix.basename(rel))})`;
 	await writeNow(doc, setSection(text, VIEWS, `${getSection(text, VIEWS)}\n\n${link}`, [INDEX]));
 }

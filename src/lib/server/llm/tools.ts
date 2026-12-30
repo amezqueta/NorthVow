@@ -3,6 +3,8 @@ import { assertWritable, getProject, newDoc, readProjectFile, slug } from '#lib/
 import { inProject } from '#lib/code.ts';
 import { codeText, listCode, searchCode } from '#lib/server/code.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
+import { isDesign } from '#lib/design.ts';
+import { proposeDesign, readDesign } from '#lib/server/design.ts';
 import { applyEdit } from '#lib/server/edits.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
 import { draftText, proposeEdit, proposeRule } from '#lib/server/proposals.ts';
@@ -28,7 +30,7 @@ export const TOOLS = [
 		path: text(`Path relative to ${BOOK_NAME}, with "/". Example: lighthouse/energy/energy.md`),
 		from_line: { type: 'integer', description: 'First line read (starts at 1). Only for long files.' }
 	}, ['path']),
-	tool('write_file', 'Proposes a new file or replacing one entirely. The person accepts or rejects it.', {
+	tool('write_file', 'Proposes a new file or replacing one entirely: a document or a design (.html). The person accepts or rejects it.', {
 		path: text(`Path relative to ${BOOK_NAME}, with "/". Example: lighthouse/energy/energy.md`),
 		content: text('Full content of the file, with its metadata.'),
 		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.')
@@ -85,6 +87,8 @@ export interface ToolOutput {
 	result: string;
 	/** Has left something to accept in Review. */
 	proposed: boolean;
+	/** Path of the design it proposed, which is accepted in its editor. */
+	design?: string;
 }
 
 type Args = Record<string, unknown>;
@@ -102,19 +106,24 @@ const clean = (path: string) => posix.normalize(path.replace(/\\/g, '/')).replac
 async function currentDraft(path: string, session: string | null): Promise<string> {
 	// A wrong rule repeats in all work sessions: it goes through its own tool.
 	if (path.replace(/[. ]+$/, '').toLowerCase() === ENTRY_DOCS.rules.path) throw new Error('You cannot write to rules.md. Use propose_rule.');
-	if (!/\.(md|json)$/i.test(path)) throw new Error('You can only propose changes in .md files and variables.json.');
+	if (!/\.(md|json)$/i.test(path)) throw new Error('You can only propose changes in .md files, .html designs and variables.json.');
 	await assertWritable(path);
 	return draftText(path, session);
 }
 
 export async function runTool(name: string, args: Args, session: string | null = null): Promise<ToolOutput> {
 	const read = (result: string): ToolOutput => ({ result, proposed: false });
+	const drawn = (path: string): ToolOutput => ({ result: `Proposed the design ${path}. It opens in the editor, where the person sees it drawn and accepts it.`, proposed: true, design: path });
 	const proposed = (result: string): ToolOutput => ({ result: `${result} The person still has to accept it.`, proposed: true });
 	switch (name) {
 		case 'list_project':
 			return read(outline((await getProject()).root).join('\n'));
 		case 'read_file': {
 			const path = clean(str(args, 'path'));
+			if (isDesign(path)) {
+				const { html, draft } = await readDesign(path);
+				if (draft || html) return read(page((draft?.html ?? html)!, Math.max(1, Number(args.from_line) || 1)));
+			}
 			const draft = /\.md$/i.test(path) ? await draftText(path, session) : '';
 			const file = await readProjectFile(path).catch((e) => {
 				// It may be a file it just proposed itself.
@@ -129,6 +138,10 @@ export async function runTool(name: string, args: Args, session: string | null =
 		case 'write_file': {
 			const path = clean(str(args, 'path'));
 			const after = str(args, 'content');
+			if (isDesign(path)) {
+				await proposeDesign(path, str(args, 'reason', true) || `Draw ${posix.basename(path)}`, session, () => after);
+				return drawn(path);
+			}
 			const current = await currentDraft(path, session);
 			if (current === after) throw new Error('The file already says that.');
 			await proposeEdit(session, current ? `Rewrite ${path}` : `Create ${path}`, str(args, 'reason', true), { path, before: current || null, after });
@@ -136,16 +149,22 @@ export async function runTool(name: string, args: Args, session: string | null =
 		}
 		case 'edit_file': {
 			const path = clean(str(args, 'path'));
-			const current = await currentDraft(path, session);
-			if (!current) throw new Error('That file does not exist. Use list_project to see the paths.');
 			const lf = (s: string) => s.replace(/\r\n/g, '\n');
 			const before = lf(str(args, 'current_text'));
 			const after = lf(str(args, 'new_text'));
-			if (!before) throw new Error('The argument "current_text" is empty.');
-			const count = current.split(before).length - 1;
-			if (!count) throw new Error('That text was not found. Read the file and copy the exact fragment.');
-			if (count > 1) throw new Error(`That text appears ${count} times. Include more context so it is unique.`);
-			applyEdit(current, { path, before, after });
+			const change = (own: string) => {
+				if (!own) throw new Error('That file does not exist. Use list_project to see the paths.');
+				if (!before) throw new Error('The argument "current_text" is empty.');
+				const count = own.split(before).length - 1;
+				if (!count) throw new Error('That text was not found. Read the file and copy the exact fragment.');
+				if (count > 1) throw new Error(`That text appears ${count} times. Include more context so it is unique.`);
+				return applyEdit(own, { path, before, after });
+			};
+			if (isDesign(path)) {
+				await proposeDesign(path, str(args, 'reason', true) || `Change ${posix.basename(path)}`, session, (now) => change(lf(now)));
+				return drawn(path);
+			}
+			change(await currentDraft(path, session));
 			await proposeEdit(session, `Change ${path}`, str(args, 'reason', true), { path, before, after });
 			return proposed(`Proposed the change in ${path}.`);
 		}

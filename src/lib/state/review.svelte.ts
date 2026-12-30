@@ -2,6 +2,7 @@ import { api } from '#lib/api.ts';
 import { pathsOf } from '#lib/components/map/tree.ts';
 import { targets, type Version } from '#lib/components/pages/proposals.ts';
 import { readSSE } from '#lib/components/chat/sse.ts';
+import type { DesignWaiting } from '#lib/design.ts';
 import type { AskEvent, Proposal, ReviewState } from '#lib/types.ts';
 import { project } from './project.svelte.ts';
 
@@ -17,6 +18,8 @@ interface Asking {
 class Review {
 	state = $state.raw<ReviewState | null>(null);
 	proposals = $state.raw<Proposal[]>([]);
+	/** Designs drawn and not decided yet: they are accepted in their editor. */
+	designs = $state.raw<DesignWaiting[]>([]);
 	error = $state<string | null>(null);
 	/** Questions in progress or that have failed, per proposal. They survive changing page. */
 	asking = $state<Record<string, Asking>>({});
@@ -44,7 +47,7 @@ class Review {
 
 	async load() {
 		try {
-			this.proposals = await api.proposals();
+			[this.proposals, this.designs] = await Promise.all([api.proposals(), api.designsWaiting()]);
 			this.error = null;
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e);

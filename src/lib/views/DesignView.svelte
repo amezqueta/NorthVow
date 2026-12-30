@@ -10,6 +10,7 @@
 	import { cleanCss, hexColor, readTokens, setToken, sizeOf, SIZES, STARTER_CSS, tokenLabel, type DesignDraft, type Look } from '#lib/design.ts';
 	import { mapPage } from '#lib/doc.ts';
 	import { getHere } from '#lib/state/panes.svelte.ts';
+	import { review } from '#lib/state/review.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { sketching } from '#lib/state/sketch.svelte.ts';
 
@@ -36,6 +37,8 @@
 	guardUnsaved(() => dirty);
 
 	let proposal = $state.raw<DesignDraft | null>(null);
+	/** The last proposal shown here: decided or not, it is not brought back. */
+	let seen: string | undefined;
 	let before = $state(false);
 	const shown = $derived<Look | null>(proposal && !(before && now) ? proposal : now);
 
@@ -57,6 +60,8 @@
 	$effect(() => {
 		void project.revision;
 		const target = path;
+		// The chat may draw it while it is open.
+		void review.designs.find((d) => d.path === target)?.at;
 		untrack(() => load(target));
 	});
 
@@ -71,6 +76,7 @@
 			disk = { html: null, css: '' };
 			error = problem = null;
 			request = '';
+			seen = undefined;
 		}
 		if (!target) return;
 		try {
@@ -89,8 +95,10 @@
 					at = 0;
 				}
 			}
-			if (!loaded && file.draft) {
+			if (file.draft && !asking && !saving && (!loaded || file.draft.at !== seen)) {
 				proposal = file.draft;
+				seen = file.draft.at;
+				before = false;
 				sizeId = sizeOf(tidy(file.draft.html, target).size).id;
 			}
 			loaded = true;
@@ -173,8 +181,9 @@
 			}, signal);
 			const whole = way && base ? replacePart(base.html, way, answer.html, target) : withSize(answer.html, sizeId, target);
 			if (!whole || isBlank(whole)) throw new Error('The model did not return a design. Try describing it another way.');
-			const draft = { html: whole, css: cleanCss(answer.css ?? (css || STARTER_CSS)), request: text };
-			void api.saveDesignDraft(target, draft).catch(() => {});
+			const draft: DesignDraft = { html: whole, css: cleanCss(answer.css ?? (css || STARTER_CSS)), request: text, session: proposal?.session, at: new Date().toISOString() };
+			seen = draft.at;
+			void api.saveDesignDraft(target, draft).then(() => review.load(), () => {});
 			if (path !== target) return;
 			proposal = draft;
 			before = false;
@@ -191,13 +200,13 @@
 		if (!proposal) return;
 		step({ html: tidy(proposal.html, path).html, css: proposal.css });
 		proposal = null;
-		await save();
+		if (await save()) void review.load();
 	}
 
 	function reject() {
 		proposal = null;
 		before = false;
-		void api.saveDesignDraft(path, null).catch((e) => (problem = errorMessage(e)));
+		void api.saveDesignDraft(path, null).then(() => review.load(), (e) => (problem = errorMessage(e)));
 	}
 
 	// --- Keyboard ---

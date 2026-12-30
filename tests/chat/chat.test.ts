@@ -211,6 +211,34 @@ test('tool loop: it proposes, fixes what it proposed, and errors go back to the 
 	assert.match(last.content, /audience\.md[\s\S]*Sure\?$/);
 });
 
+test('designs: the chat draws them, reads its own proposal and knows that it waits', async () => {
+	const s = await sessions.createSession(null);
+	const path = 'functions/list.html';
+	const reason = 'The list';
+	replies = [
+		use('write_file', { path, content: '<p>x</p>', reason }),
+		use('write_file', { path, content: '<!doctype html>\n<html><body><p>Threads</p></body></html>', reason }),
+		use('edit_file', { path, current_text: 'Threads', new_text: 'All threads', reason }),
+		use('read_file', { path }),
+		say('It is in the editor.')
+	];
+	const events = await turn(s.id, 'Draw the list');
+	const tools = (await sessions.loadSession(s.id)).messages[1].tools!;
+	assert.deepEqual(tools.map((t) => t.ok), [false, true, true, true]);
+	assert.match(tools[3].result, /All threads/);
+	assert.deepEqual(events.filter((e) => e.type === 'proposed'), [{ type: 'proposed', design: path }, { type: 'proposed', design: path }]);
+	assert.ok(!(await proposals.listProposals()).some((p) => p.session === s.id));
+	await assert.rejects(read(path), { code: 'ENOENT' });
+	replies = [say('Yes.')];
+	await turn(s.id, 'Sure?');
+	assert.match(requests.at(-1)!.messages.at(-1).content, /Design functions\/list\.html: waits for the person in the editor/);
+	const { saveDraft } = await import('#lib/server/design.ts');
+	await saveDraft(path, null);
+	replies = [say('Yes.')];
+	await turn(s.id, 'And now?');
+	assert.match(requests.at(-1)!.messages.at(-1).content, /list\.html: the person already decided it/);
+});
+
 test('an answer that says it proposed without doing it is made to do it', async () => {
 	const s = await sessions.createSession(null);
 	const last = async () => (await sessions.loadSession(s.id)).messages.at(-1)!;

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { Check, TriangleAlert, Wrench } from '@lucide/svelte';
 	import { renderAnswer } from '#lib/markdown.ts';
+	import { isDesign } from '#lib/design.ts';
 	import { withoutOptions } from '#lib/options.ts';
 	import type { ChatMessage, Proposal } from '#lib/types.ts';
 	import { describeTool } from './activity.ts';
+	import Drawn from './Drawn.svelte';
 	import Options from './Options.svelte';
 	import Proposed from './Proposed.svelte';
 
@@ -17,6 +19,7 @@
 	const html = $derived(renderAnswer(content));
 	const time = $derived(message.at ? new Date(message.at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }) : '');
 	const tools = $derived(message.tools ?? []);
+	const designs = $derived([...new Set(tools.filter((t) => t.ok && /^(write|edit)_file$/.test(t.name) && isDesign(String(t.args.path))).map((t) => String(t.args.path).replace(/\\/g, '/').replace(/^\/+/, '')))]);
 	const label = (t: (typeof tools)[number]) => describeTool(t.name, t.args, t.ok ? 'did' : 'failed');
 </script>
 
@@ -57,6 +60,7 @@
 			{#if message.unproposed}<p class="problem">This answer left no change to accept. If you expected one, ask for it again.</p>{/if}
 			{#if message.error}<p class="problem">{message.error}</p>{/if}
 			{#if message.options?.length && !doing}<Options options={message.options} disabled={busy} {choose} />{/if}
+			{#if !doing}{#each designs as path (path)}<Drawn {path} />{/each}{/if}
 			{#each proposals as p (p.id)}<Proposed proposal={p} disabled={busy} />{/each}
 		</div>
 	</article>

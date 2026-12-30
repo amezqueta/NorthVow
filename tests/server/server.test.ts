@@ -10,7 +10,7 @@ const dir = path.join(root, '_projectbook');
 process.env.PROJECTBOOK_ROOT = root;
 const files = await import('../../src/lib/server/files.ts');
 const { createProject, readBrief, saveBrief } = await import('../../src/lib/server/brief.ts');
-const { readDesign, saveDesign, saveDraft } = await import('../../src/lib/server/design.ts');
+const { listDrafts, proposeDesign, readDesign, saveDesign, saveDraft } = await import('../../src/lib/server/design.ts');
 const { readEntries, saveEntries } = await import('../../src/lib/server/entries.ts');
 const { checkProject, getHandoff, writeHandoff } = await import('../../src/lib/server/handoff.ts');
 const { addFindings, draftText, listProposals, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
@@ -561,6 +561,20 @@ test('design: a proposal stays outside the project; saving links it, moving fixe
 	await files.removePath(`${moved}/map.html`);
 	assert.doesNotMatch(await disk(`${moved}/${moved}.md`), /map\.html/);
 	assert.match(doc, /map\.svg/);
+
+	// A second view of the same folder, drawn by the chat.
+	const view = `${moved}/empty-state.html`;
+	const page = '<!doctype html><html><body><p>Nothing yet</p></body></html>';
+	await assert.rejects(proposeDesign(view, 'x', 's1', () => '<p>Only a piece</p>'), /whole page/);
+	await proposeDesign(view, 'Empty state', 's1', () => page);
+	await proposeDesign(view, 'Shorter', 's1', (now) => now.replace('Nothing yet', 'Nothing'));
+	await assert.rejects(proposeDesign(view, 'x', 's1', (now) => now), /already says/);
+	assert.deepEqual((await listDrafts()).map((d) => [d.path, d.session]), [[view, 's1']]);
+	const { draft } = await readDesign(view);
+	assert.deepEqual([draft!.request, /Nothing</.test(draft!.html)], ['Shorter', true]);
+	await saveDesign(view, draft!);
+	assert.deepEqual(await listDrafts(), []);
+	assert.match(await disk(`${moved}/${moved}.md`), /\[Design of [^\]]+: empty state\]\(empty-state\.html\)/);
 
 	for (const bad of ['map.html', 'nothing/x.html', 'screens/map.md', '../x/y.html', '.cache/x.html']) await assert.rejects(saveDesign(bad, look), undefined, bad);
 });
