@@ -48,7 +48,7 @@ async function save(list: Question[]): Promise<Question[]> {
 
 export const listQuestions = (): Promise<Question[]> => load();
 
-export function addQuestion(q: Pick<Question, 'title' | 'body' | 'from' | 'target' | 'session' | 'design'>): Promise<Question> {
+export function addQuestion(q: Pick<Question, 'title' | 'body' | 'from' | 'target' | 'session' | 'design' | 'finding'>): Promise<Question> {
 	return change(async () => {
 		const title = q.title.replace(/\s+/g, ' ').trim();
 		if (!title) throw new AppError('The question is empty');
@@ -137,6 +137,13 @@ export function undoQuestion(id: string): Promise<Question[]> {
 export async function settledInChat(session: string): Promise<Question[]> {
 	const settled = (await load()).filter((q) => q.talk === session);
 	if (settled.length) await change(async () => save((await load()).filter((q) => q.talk !== session)));
+	return settled;
+}
+
+/** A finding left for later has been decided in its thread, and its question with it. Returns what it removed. */
+export async function settledFinding(id: string): Promise<Question[]> {
+	const settled = (await load()).filter((q) => q.finding === id);
+	if (settled.length) await change(async () => save((await load()).filter((q) => q.finding !== id)));
 	return settled;
 }
 

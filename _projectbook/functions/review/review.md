@@ -7,9 +7,12 @@ description: The AI reviews each change in the background and opens a thread wit
 Four seconds after the last change, the AI compares what is new with the rest of the project. It starts with the documents that cite the changed variable and the linked ones, and goes on with the others. What it finds is a conflict, something that would also have to change, or a point of friction.
 
 - Each review runs in the background and arrives as its own thread in the [chat](../chat/chat.md), marked in violet until its findings are decided; one that finds nothing opens no thread. It never takes over the thread the person is writing in.
+- Each finding is in its message with the change it proposes. It is accepted, rejected or left for later, which takes it to [Questions](../questions/questions.md).
+- "Talk it over" makes the thread go on about that finding: the person asks before deciding or says what to change, and the change that waits is replaced by the new one.
+- When a document changes, the findings that are still true stay in the thread that told them, and the ones that are no longer true leave it.
 - Changes made outside the web app also count: they are looked at when coming back to it.
 - The thread explains what it finds in the language chosen in [Settings](../../screens/settings/settings.md). The text it proposes for the documents is in English.
-- "Review the whole project" looks at all documents. If they do not fit in the model together, they are compared in parts.
+- "Review the whole project", in the thread list, looks at all documents. If they do not fit in the model together, they are compared in parts.
 - If the project has personas, each review checks friction against every persona and names the one it affects.
 - Before reviewing the whole project, the person chooses one reviewer: all at once would be too many findings and, with a local model, too long a wait. Each review runs as a thread with that reviewer:
   - **General:** contradictions, what was left behind and friction.

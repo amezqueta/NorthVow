@@ -4,14 +4,14 @@ import path from 'node:path';
 import { aboutCode, inProject, isCode } from '#lib/code.ts';
 import { pointTo } from '#lib/doc.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
-import type { Edit, Proposal, ProposalAnswer, ProposalKind, Question } from '#lib/types.ts';
+import type { Edit, Proposal, ProposalKind, Question } from '#lib/types.ts';
 import { codeInScope, codeText } from './code.ts';
 import { addRule, readEntries } from './entries.ts';
 import { change, getProject, readText, removeNow, writeNow } from './files.ts';
 import { applyEdit } from './edits.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
-import { addQuestion, reopenQuestions, settledInChat } from './questions.ts';
+import { addQuestion, listQuestions, reopenQuestions, settledFinding, settledInChat } from './questions.ts';
 import { applyToReviewed, revertReviewed } from './snapshot.ts';
 
 interface Store {
@@ -26,7 +26,10 @@ export interface Decided {
 	id: string;
 	session: string;
 	title: string;
-	how: 'accepted' | 'rejected' | 'moved to Questions';
+	/** Before, what was left for later stopped being a proposal. */
+	how: 'accepted' | 'rejected' | 'moved to Questions' | 'no longer true, says a later review';
+	/** Raised by a review. */
+	finding?: boolean;
 }
 
 /** With its quotes it is recognized even if the AI counts it in other words. */
@@ -63,15 +66,39 @@ async function load(): Promise<Store> {
 const save = async (store: Store) => writeFile(await file(), JSON.stringify(store, null, '\t'));
 
 const withDecided = ({ decided = [] }: Store, p: Proposal, how: Decided['how']): Decided[] =>
-	p.session ? [...decided, { id: p.id, session: p.session, title: p.title, how }].slice(-KEEP_DECIDED) : decided;
+	p.session ? [...decided, { id: p.id, session: p.session, title: p.title, how, ...(p.by ? { finding: true } : {}) }].slice(-KEEP_DECIDED) : decided;
+
+/** What was left for later goes with its question: once that is answered or removed, there is nothing left to decide. */
+async function split(list: Proposal[]): Promise<{ open: Proposal[]; settled: Proposal[] }> {
+	if (!list.some((p) => p.later)) return { open: list, settled: [] };
+	const asked = new Set((await listQuestions()).map((q) => q.finding));
+	const settled = list.filter((p) => p.later && !asked.has(p.id));
+	return { open: list.filter((p) => !settled.includes(p)), settled };
+}
+const asRejected = ({ kind, title, quotes }: Proposal): Rejected => ({ kind, title, quotes });
 
 /** What a conversation has proposed: what still waits for the person and what they already decided. */
 export const proposedIn = (session: string): Promise<{ waiting: Proposal[]; decided: Decided[] }> => serial(async () => {
 	const { list, decided = [] } = await load();
-	return { waiting: list.filter((p) => p.session === session), decided: decided.filter((d) => d.session === session) };
+	return { waiting: (await split(list)).open.filter((p) => p.session === session), decided: decided.filter((d) => d.session === session) };
 });
 
-export const listProposals = (): Promise<Proposal[]> => serial(async () => (await load()).list);
+export const listProposals = (): Promise<Proposal[]> => serial(async () => (await split((await load()).list)).open);
+
+/** What the person accepted from reviews, so another one does not raise it again. */
+export const listAccepted = (): Promise<string[]> => serial(async () => ((await load()).decided ?? []).filter((d) => d.finding && d.how === 'accepted').map((d) => d.title));
+
+/** What waits with nowhere to be decided, because its thread is gone, moves to another one. */
+export const rehome = (threads: () => Promise<string[]>, to: string, open: (lost: Proposal[]) => Promise<void>): Promise<void> => serial(async () => {
+	const store = await load();
+	if (!store.list.length) return;
+	const there = await threads();
+	const lost = store.list.filter((p) => !p.session || !there.includes(p.session));
+	if (!lost.length) return;
+	for (const p of lost) p.session = to;
+	await open(lost);
+	await save(store);
+});
 
 /** Text comparable with a quote: no format marks and no line breaks. */
 export const flat = (s: string) => s.replace(/[*`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -96,7 +123,10 @@ async function valid(rejected: Rejected[]): Promise<Rejected[]> {
 	const keep = await Promise.all(rejected.map((r) => stillSays(quoted(r))));
 	return rejected.filter((_, i) => keep[i]);
 }
-export const listRejected = (): Promise<Rejected[]> => serial(async () => valid((await load()).rejected));
+export const listRejected = (): Promise<Rejected[]> => serial(async () => {
+	const store = await load();
+	return valid([...store.rejected, ...(await split(store.list)).settled.map(asRejected)]);
+});
 
 function sameIssue(r: Rejected, p: NewProposal): boolean {
 	if (same(r.title, p.title)) return true;
@@ -120,8 +150,7 @@ async function fits(edits: Edit[]): Promise<boolean> {
 const view = (list: Proposal[]): Promise<Proposal[]> => Promise.all(list.map(async (p) => {
 	const lost = !!p.replaces && !(await readEntries('rules')).some((e) => same(e.title, p.replaces!));
 	const stale = lost || !(await fits(p.edits)) ? 'change' as const : (await unread(p.quotes)) ? 'unread' as const : !(await stillSays(quoted(p))) ? 'quote' as const : null;
-	const talk = p.talk && await Promise.all(p.talk.map(async (t) => ((await fits(t.edits)) ? t : { ...t, stale: true })));
-	return { ...p, ...(talk ? { talk } : {}), ...(stale ? { stale } : {}) };
+	return { ...p, ...(stale ? { stale } : {}) };
 }));
 export const viewProposals = async (): Promise<Proposal[]> => view(await listProposals());
 
@@ -133,11 +162,11 @@ const create = (p: NewProposal): Proposal => ({
 	id: randomUUID(), at: new Date().toISOString(), quotes: [], edits: [], cause: '', session: null, ...p, title: p.title.replace(/\s+/g, ' ').trim()
 });
 
-/** What the AI sees in the chat: the file with its own pending proposals already applied. */
-export async function draftText(target: string, session: string | null): Promise<string> {
+/** What the AI sees in the chat: the file with its own pending proposals already applied. Each finding is decided on its own: only the one talked about counts. */
+export async function draftText(target: string, session: string | null, about: string | null = null): Promise<string> {
 	let text = await readText(target);
 	for (const p of await listProposals()) {
-		if (p.session !== session) continue;
+		if (p.session !== session || (p.by && p.id !== about)) continue;
 		for (const edit of p.edits.filter((e) => e.path === target)) {
 			try {
 				text = applyEdit(text, edit);
@@ -149,13 +178,31 @@ export async function draftText(target: string, session: string | null): Promise
 	return text;
 }
 
-/** The changes of one conversation in the same file are decided together: some depend on others. */
-export function proposeEdit(session: string | null, title: string, why: string, edit: Edit): Promise<Proposal> {
+/** A change on top of another one of the same words is a single change: that is how it is read. */
+function addEdit(edits: Edit[], edit: Edit): Edit[] {
+	const at = edits.findLastIndex((e) => e.path === edit.path);
+	const under = edits[at];
+	if (!under || !edit.before || !under.after.includes(edit.before)) return [...edits, edit];
+	const joined = { ...under, after: under.after.replace(edit.before, () => edit.after) };
+	return joined.after === joined.before ? edits.toSpliced(at, 1) : edits.toSpliced(at, 1, joined);
+}
+
+/**
+ * The changes of one conversation in the same file are decided together: some depend on others.
+ * about: the finding the person talks about, which is the one that changes.
+ */
+export function proposeEdit(session: string | null, title: string, why: string, edit: Edit, about: string | null = null): Promise<Proposal> {
 	return serial(async () => {
 		const store = await load();
-		const open = store.list.find((p) => p.session === session && p.kind === 'change' && p.edits.some((e) => e.path === edit.path));
+		const finding = about ? store.list.find((p) => p.id === about && p.session === session && p.by) : undefined;
+		if (finding) {
+			Object.assign(finding, { edits: addEdit(finding.edits, edit), talked: true, at: new Date().toISOString() });
+			await save(store);
+			return finding;
+		}
+		const open = store.list.find((p) => p.session === session && !p.by && p.kind === 'change' && p.edits.some((e) => e.path === edit.path));
 		if (open) {
-			open.edits.push(edit);
+			open.edits = addEdit(open.edits, edit);
 			if (why && !open.why.includes(why)) open.why = [open.why, why].filter(Boolean).join(' ');
 			await save(store);
 			return open;
@@ -183,68 +230,65 @@ export function proposeRule(title: string, fields: Record<string, string>, sessi
 }
 
 /**
- * Stores what a review found. replaced are the earlier notes that this review looked at again.
+ * Stores what a review found, to be decided in that thread, and says whether something is new. open creates the thread, before anything is left in it. replaced are the earlier findings that this review
+ * looked at again: the ones still true stay in the thread that told them.
  * ask: what brings no change for a document goes to Questions, because there would be nothing to accept.
  */
-export function addFindings(found: NewProposal[], replaced: string[], ask = false): Promise<void> {
+export function addFindings(found: NewProposal[], replaced: string[], thread: string, open: (fresh: Proposal[]) => Promise<void>, ask = false): Promise<boolean> {
 	return serial(async () => {
 		const store = await load();
-		const list = store.list.filter((p) => !replaced.includes(p.id));
-		const rejected = await valid(store.rejected);
+		const { open: now, settled } = await split(store.list);
+		const list = now.filter((p) => !replaced.includes(p.id));
+		const again = now.filter((p) => replaced.includes(p.id));
+		const rejected = await valid([...store.rejected, ...settled.map(asRejected)]);
+		const known = (p: NewProposal) => list.some((x) => same(x.title, p.title) || (x.later && sameIssue(x, p))) || rejected.some((r) => sameIssue(r, p));
+		const fresh: Proposal[] = [];
 		for (const p of found) {
-			// About the code it stays a note: it is the code that has to change, not an answer that is missing.
+			// About the code it stays a finding: it is the code that has to change, not an answer that is missing.
 			if (ask && !p.edits?.length && !aboutCode({ quotes: p.quotes ?? [] })) {
-				if (rejected.some((r) => sameIssue(r, p))) continue;
+				if (known(p)) continue;
 				await toQuestions(create(p));
 				rejected.push({ kind: p.kind, title: p.title, quotes: p.quotes ?? [] });
 				continue;
 			}
-			// If that note was already being talked about, it is still the same one.
-			const before = store.list.find((o) => replaced.includes(o.id) && o.talk?.length && !list.some((x) => x.id === o.id) && (same(o.title, p.title) || o.quotes.some((q) => q.text && p.quotes?.some((r) => same(q.text, r.text)))));
+			const before = again.find((o) => same(o.title, p.title) || o.quotes.some((q) => q.text && p.quotes?.some((r) => same(q.text, r.text))));
 			if (before) {
-				list.push({ ...create(p), id: before.id, talk: before.talk });
+				again.splice(again.indexOf(before), 1);
+				// What the person asked for in its thread is not lost while it still fits.
+				list.push(before.edits.length && (before.talked || same(before.title, p.title)) && (await fits(before.edits)) ? before : { ...before, edits: p.edits ?? [] });
 				continue;
 			}
-			if (!list.some((x) => same(x.title, p.title)) && !rejected.some((r) => sameIssue(r, p))) list.push(create(p));
+			if (known(p)) continue;
+			fresh.push(create({ ...p, session: thread }));
+			list.push(fresh.at(-1)!);
 		}
-		await save({ ...store, list, rejected });
-	});
-}
-
-/** Stores an answer next to its proposal. */
-export function addAnswer(id: string, answer: ProposalAnswer): Promise<Proposal[]> {
-	return serial(async () => {
-		const store = await load();
-		const proposal = store.list.find((p) => p.id === id);
-		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
-		(proposal.talk ??= []).push(answer);
-		await save(store);
-		return view(store.list);
+		const decided = again.reduce((decided, p) => withDecided({ ...store, decided }, p, 'no longer true, says a later review'), store.decided ?? []);
+		if (fresh.length) await open(fresh);
+		await save({ list, rejected, decided });
+		return fresh.length > 0;
 	});
 }
 
 /** The last proposal accepted, to take it back. writes: what each document said before and says now. */
 let last: { proposal: Proposal; at: number; writes: { path: string; before: string; after: string }[]; questions: Question[] } | null = null;
 
-export function resolveProposal(id: string, accept: boolean, answer?: string): Promise<Proposal[]> {
+export function resolveProposal(id: string, accept: boolean): Promise<Proposal[]> {
 	return serial(async () => {
 		const store = await load();
 		const proposal = store.list.find((p) => p.id === id);
 		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
-		const other = proposal.talk?.find((t) => t.id === answer);
-		if (answer && !other?.edits.length && !other?.rule) throw new AppError('That change is no longer in the list', 404);
 		// The documents are saved first: if it fails, the proposal stays here.
-		const chosen = !other ? proposal : other.rule ? { ...proposal, title: other.rule.title, rule: other.rule.fields } : { ...proposal, rule: undefined, edits: other.edits };
-		const paths = chosen.rule ? [ENTRY_DOCS.rules.path] : [...new Set(chosen.edits.map((e) => e.path))];
+		const paths = proposal.rule ? [ENTRY_DOCS.rules.path] : [...new Set(proposal.edits.map((e) => e.path))];
+		if (accept && !paths.length) throw new AppError('There is no change to accept');
 		const texts = () => Promise.all(paths.map(readText));
 		const before = accept ? await texts() : [];
-		if (accept) await apply(chosen);
+		if (accept) await apply(proposal);
 		const after = accept ? await texts() : [];
 		const list = store.list.filter((p) => p !== proposal);
 		await save({ list, rejected: accept ? store.rejected : withRejected(store, proposal), decided: withDecided(store, proposal, accept ? 'accepted' : 'rejected') });
-		const questions = accept && proposal.session ? await settledInChat(proposal.session) : [];
+		const questions = [...(proposal.later ? await settledFinding(id) : []), ...(accept && proposal.session ? await settledInChat(proposal.session) : [])];
 		if (accept) last = { proposal, at: store.list.indexOf(proposal), writes: paths.map((path, i) => ({ path, before: before[i], after: after[i] })), questions };
-		return view(list);
+		return view((await split(list)).open);
 	});
 }
 
@@ -267,7 +311,7 @@ export function undoProposal(id: string): Promise<Proposal[]> {
 		const list = store.list.toSpliced(at, 0, proposal);
 		await save({ ...store, list, decided: store.decided?.filter((d) => d.id !== id) });
 		await reopenQuestions(questions);
-		return view(list);
+		return view((await split(list)).open);
 	});
 }
 
@@ -278,29 +322,33 @@ async function removeCreated(target: string): Promise<void> {
 	await removeNow(alone ? folder : target);
 }
 
-const withRejected = ({ rejected }: Store, { session, kind, title, quotes }: Proposal): Rejected[] =>
-	session ? rejected : [...rejected, { kind, title, quotes }].slice(-KEEP_REJECTED);
+const withRejected = ({ rejected }: Store, p: Proposal): Rejected[] =>
+	p.by ? [...rejected, asRejected(p)].slice(-KEEP_REJECTED) : rejected;
 
-async function toQuestions(proposal: Proposal): Promise<void> {
+/** The phrases it leans on, each one leading to its place. */
+export const quotesOf = (proposal: Pick<Proposal, 'quotes'>) => quoted(proposal).map((q) => (isCode(q.path)
+	? `- \`${inProject(q.path)}\`` : `- [${q.path}](${pointTo(q.path, q.text).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)})`) + `: "${q.text.replace(/\s+/g, ' ')}"`).join('\n');
+
+async function toQuestions(proposal: Proposal, finding?: string): Promise<void> {
 	// The document it talks about: the one it would change or, if it changes none, the first one it quotes.
 	const target = [...proposal.edits, ...proposal.quotes].map((x) => x.path).find((p) => /\.md$/i.test(p) && !isCode(p) && p !== ENTRY_DOCS.rules.path) ?? '';
-	const says = quoted(proposal).map((q) => isCode(q.path) ? `- \`${inProject(q.path)}\`` : `- [${q.path}](${pointTo(q.path, q.text).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}): "${q.text.replace(/\s+/g, ' ')}"`).join('\n');
-	await addQuestion({ title: proposal.title, body: [proposal.why, says].filter(Boolean).join('\n\n'), from: 'review', target }).catch((e) => {
+	await addQuestion({ title: proposal.title, body: [proposal.why, quotesOf({ quotes: proposal.quotes.filter((q) => !isCode(q.path)) }), proposal.quotes.filter((q) => isCode(q.path)).map((q) => `- \`${inProject(q.path)}\``).join('\n')].filter(Boolean).join('\n\n'), from: 'review', target, ...(finding ? { finding } : {}) }).catch((e) => {
 		if (!(e instanceof AppError && e.status === 409)) throw e;
 	});
 }
 
-/** It is true, but the person does not yet know what to do: it goes to Questions and the AI stops reporting it. */
+/** It is true, but the person does not yet know what to do: it also waits in Questions. Deciding one of them decides the other. */
 export function leaveAsQuestion(id: string): Promise<Proposal[]> {
 	return serial(async () => {
 		const store = await load();
 		const proposal = store.list.find((p) => p.id === id);
 		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
-		// The question first: if it fails, the proposal stays here.
-		await toQuestions(proposal);
-		const list = store.list.filter((p) => p !== proposal);
-		await save({ list, rejected: withRejected(store, proposal), decided: withDecided(store, proposal, 'moved to Questions') });
-		return view(list);
+		if (proposal.later || proposal.rule) return view(store.list);
+		// The question first: if it fails, the proposal stays as it was.
+		await toQuestions(proposal, id);
+		proposal.later = true;
+		await save(store);
+		return view((await split(store.list)).open);
 	});
 }
 

@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
-	import { ArrowLeft, Paperclip, Plus, SendHorizontal, Sparkles, Square, Upload, X } from '@lucide/svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { ArrowLeft, Paperclip, Plus, RefreshCw, SendHorizontal, Sparkles, Square, Upload, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
-	import { belongs } from '#lib/design.ts';
 	import { panes } from '#lib/state/panes.svelte.ts';
+	import { pointAt } from '#lib/point.ts';
 	import { PERSONALITIES, personalityOf, STANDARD } from '#lib/personalities.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -11,8 +11,10 @@
 	import Message from './chat/Message.svelte';
 	import Proposed from './chat/Proposed.svelte';
 	import Threads from './chat/Threads.svelte';
-	import { parentOf } from './pages/util.ts';
+	import { errorMessage, parentOf } from './pages/util.ts';
 	import AcceptedNotice from './pages/AcceptedNotice.svelte';
+	import ReviewerDialog from './pages/ReviewerDialog.svelte';
+	import { readyFor } from './pages/proposals.ts';
 
 	const starters = [
 		'Interview me to complete what is missing from the project.',
@@ -30,19 +32,22 @@
 
 	const messages = $derived(chat.current?.messages ?? []);
 	const proposals = $derived(chat.current ? review.proposals.filter((p) => p.session === chat.current!.id) : []);
-	/** Each proposal goes with the answer that made it: the first one finished after it. */
-	const placed = $derived(Map.groupBy(proposals, (p) => messages.find((m) => m.role === 'assistant' && m.at >= p.at)?.id ?? ''));
+	/** Each proposal goes with the answer that made it: the first one finished after it. A finding, with the message that tells it until talking changes it. */
+	const placed = $derived(Map.groupBy(proposals, (p) => ((!p.talked && messages.find((m) => m.finding === p.id)) || messages.find((m) => m.role === 'assistant' && !m.finding && m.at >= p.at))?.id ?? ''));
 	/** The ones of the answer in progress wait for it to finish. */
 	const loose = $derived(chat.runningHere || chat.loading ? [] : (placed.get('') ?? []));
 	/** Only the last question is still waiting for an answer. */
 	const asking = $derived(!chat.loading && !chat.runningHere && !!messages.at(-1)?.options?.length);
-	const personality = $derived(personalityOf(chat.current ? chat.current.personality : chat.personality) ?? STANDARD);
+	const personality = $derived(chat.current?.by ?? personalityOf(chat.current ? chat.current.personality : chat.tab.personality) ?? STANDARD);
 	const empty = $derived(!chat.loading && !messages.length && !chat.runningHere);
 
 	/** The server names a thread with its first message: the list knows it before. */
 	const title = $derived(chat.current ? (chat.sessions.find((s) => s.id === chat.current!.id) ?? chat.current).title : 'New thread');
-	const drawn = $derived(chat.current ? review.designs.filter((d) => belongs(d, chat.current!.id)) : []);
-	const waiting = $derived(proposals.length + drawn.length);
+	const waiting = $derived(chat.current ? chat.waitsIn(chat.current.id) : 0);
+	const inEditor = $derived(waiting - proposals.filter((p) => !p.later).length);
+	const nameOf = (tab: typeof chat.tab) => (tab.session ? (chat.sessions.find((s) => s.id === tab.id) ?? tab.session).title : 'New thread');
+
+	const about = $derived(chat.aboutOf());
 
 	const measure = () => !chat.listing && (atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40);
 	const pin = () => { list.scrollTop = list.scrollHeight; atBottom = true; };
@@ -114,8 +119,34 @@
 		void chat.attach(pasted.map((f) => ({ name: f.name, blob: f })));
 	}
 
-	/** The panel starts at the end of the conversation it opens. */
-	$effect(() => { void chat.current?.id; if (!chat.listing) pin(); });
+	/** The panel starts at the end of the conversation it opens; a review nobody has answered, at its beginning. */
+	$effect(() => {
+		void chat.tab;
+		if (chat.listing) return;
+		pin();
+		if (untrack(() => messages.length && messages.every((m) => m.finding))) {
+			list.scrollTop = 0;
+			atBottom = false;
+		}
+	});
+	$effect(() => {
+		const id = chat.pointing?.id;
+		if (id && !chat.listing) return pointAt(list, () => list.querySelector(`[data-point="${CSS.escape(id)}"]`));
+	});
+
+	function talk(id: string) {
+		chat.tab.about = id;
+		input.focus();
+	}
+	let dialog = $state<ReviewerDialog>();
+	async function reviewAll(by: string) {
+		chat.error = null;
+		try {
+			await api.reviewAll(by);
+		} catch (e) {
+			chat.error = errorMessage(e);
+		}
+	}
 
 	async function startNew() {
 		chat.startNew();
@@ -146,16 +177,30 @@
 			<Sparkles size={20} color="var(--accent)" aria-hidden="true" />
 			<h2>AI chat</h2>
 			{@render server()}
+			<button class="btn new" disabled={review.state?.status === 'thinking'} title={review.state?.status === 'thinking' ? 'The AI is already reviewing something' : 'The AI looks at all the documents. What it finds arrives as a thread'} aria-label="Review the whole project" onclick={() => dialog?.open()}><RefreshCw size={15} /> Review{#if !narrow} the whole project{/if}</button>
 			<button class="btn new" onclick={startNew}><Plus size={16} /> New thread</button>
 		</header>
+		<ReviewerDialog bind:this={dialog} choose={reviewAll} />
 		<Threads />
 	{:else}
 		<header>
 			<button class="btn icon back" aria-label="Back to the threads" title="Back to the threads" onclick={back}><ArrowLeft size={16} /></button>
 			<h2 {title}>{title}</h2>
-			{#if chat.current && personality !== STANDARD}<span class="personality" title="Personality of this thread">{personality.name}</span>{/if}
+			{#if chat.current && personality !== STANDARD}<span class="personality" title={chat.current.by ? 'Who reviewed. The thread goes on with that reviewer' : 'Personality of this thread'}>{personality.name}</span>{/if}
 			{@render server()}
 		</header>
+		{#if chat.tabs.length}
+			<ul class="tabs" aria-label="Open threads">
+				{#each chat.tabs as tab (tab)}
+					{const name = $derived(nameOf(tab))}
+					{const count = $derived(tab.id ? chat.waitsIn(tab.id) : 0)}
+					<li class={{ on: tab === chat.tab }}>
+						<button class="tab" aria-current={tab === chat.tab ? 'true' : undefined} title={name} onclick={() => chat.show(tab)}><span>{name}</span>{#if count}<i class="dot" title={`${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}></i><span class="sr">, {count} waiting</span>{/if}</button>
+						<button class="shut" aria-label={`Close the tab "${name}"`} title="Close tab" onclick={() => chat.close(tab)}><X size={13} /></button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	{/if}
 
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -171,7 +216,7 @@
 					<fieldset>
 						<legend>Personality of this thread</legend>
 						{#each [{ id: null, ...STANDARD }, ...PERSONALITIES] as p (p.id)}
-							<label><input type="radio" name="personality" value={p.id} bind:group={chat.personality} /> <span><b>{p.name}</b> <small>{p.description}</small></span></label>
+							<label><input type="radio" name="personality" value={p.id} bind:group={chat.tab.personality} /> <span><b>{p.name}</b> <small>{p.description}</small></span></label>
 						{/each}
 					</fieldset>
 				{/if}
@@ -182,13 +227,13 @@
 			</div>
 		{/if}
 		{#each messages as message, i (message.id)}
-			<Message {message} session={chat.current?.id} proposals={placed.get(message.id)} busy={!!chat.running} choose={asking && i === messages.length - 1 ? (option) => send(option) : undefined} />
+			<Message {message} session={chat.current?.id} proposals={placed.get(message.id)} {talk} busy={!!chat.running} choose={asking && i === messages.length - 1 ? (option) => send(option) : undefined} />
 		{/each}
 		{#if chat.running && chat.runningHere}
 			<Message message={chat.running.message} doing={chat.running.doing} {seconds} />
 		{/if}
-		{#each loose as p (p.id)}<Proposed proposal={p} disabled={!!chat.running} />{/each}
-		{#if review.accepted?.inChat && review.accepted.proposal.session === chat.current?.id}<AcceptedNotice />{/if}
+		{#each loose as p (p.id)}<Proposed proposal={p} disabled={!!chat.running} {talk} />{/each}
+		{#if review.accepted?.proposal.session === chat.current?.id}<AcceptedNotice />{/if}
 	</div>
 
 	{#if chat.error}
@@ -203,7 +248,13 @@
 
 	<form onsubmit={(e) => { e.preventDefault(); send(chat.draft, true); }}>
 		{#if waiting}
-			<p class="waiting"><span role="status">{waiting} {waiting === 1 ? 'decision' : 'decisions'} waiting</span>{#if proposals.length} <span>Accepted here or in <a href="/review">Review</a></span>{/if}{#if drawn.length} <span>Designs, in their editor</span>{/if}</p>
+			<p class="waiting"><span role="status">{waiting} {waiting === 1 ? 'decision' : 'decisions'} waiting</span>{#if waiting > inEditor} <span>Accepted here</span>{/if}{#if inEditor} <span>Designs, in their editor</span>{/if}</p>
+		{/if}
+		{#if about}
+			<div class="about">
+				<p>About <b title={about.title}>{about.title}</b> <button type="button" aria-label="Talk about the whole review" title="Talk about the whole review" onclick={() => { chat.tab.about = null; input.focus(); }}><X size={13} /></button></p>
+				{#if !chat.running && !chat.draft && !asking}{#each readyFor(about) as q (q)}<button type="button" class="ready" onclick={() => { chat.tab.about = about.id; send(q); }}>{q}</button>{/each}{/if}
+			</div>
 		{/if}
 		{#if chat.attached.length}
 			<ul class="attached" aria-label="Images of the message">
@@ -233,8 +284,8 @@
 <style>
 	.chat {
 		container: chat / inline-size; display: grid; height: 100%; min-height: 0; background: var(--bg);
-		grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
-		grid-template-areas: 'head' 'messages' 'failure' 'busy' 'form';
+		grid-template: auto auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
+		grid-template-areas: 'head' 'tabs' 'messages' 'failure' 'busy' 'form';
 	}
 	/* The conversation stays mounted: an answer in progress goes on. */
 	.listing > :is(.messages, .busy, form) { display: none; }
@@ -247,6 +298,23 @@
 	.new { padding: 4px 12px; font-size: 14px; }
 	.personality { padding: 1px 8px; font-size: 12px; white-space: nowrap; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
 	.server { flex: 0 100 auto; min-width: 60px; margin-left: auto; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
+	.tabs { grid-area: tabs; display: flex; gap: 6px; min-width: 0; margin: 0; padding: 8px 20px 0; list-style: none; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
+	.tabs li { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; max-width: 240px; font-size: 13px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+	.tabs .on { color: var(--text); background: var(--bg-panel); border-color: var(--accent); }
+	.tabs button { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+	.tabs button:hover { color: var(--text); }
+	.tabs button:focus-visible { outline-offset: -2px; }
+	.tabs .tab { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 0 7px 12px; }
+	.tab > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.tab .dot { flex: none; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+	.tabs .shut { flex: none; display: grid; place-items: center; width: 26px; height: 28px; }
+	.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.about { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: 13px; }
+	.about p { display: flex; align-items: center; gap: 6px; flex: 1 0 100%; min-width: 0; margin: 0; color: var(--text-dim); }
+	.about b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--accent-text); }
+	.about p button { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }
+	.ready { padding: 4px 10px; font-size: 13px; color: var(--text); text-align: left; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+	.ready:hover { border-color: var(--accent); }
 	small { font-size: 13px; color: var(--text-dim); }
 	fieldset { display: grid; gap: 8px; min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
 	legend { margin-bottom: 8px; padding: 0; font-size: 13px; color: var(--text-dim); }
@@ -258,6 +326,7 @@
 	.narrow > header { padding-inline: 14px; }
 	.narrow .messages { padding-inline: 14px; }
 	.narrow > :global(ul) { padding-inline: 14px; }
+	.narrow .tabs { gap: 4px; }
 	.messages:focus-visible { outline-offset: -2px; }
 	.empty { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
 	.empty p { margin: 0 0 6px; color: var(--text-dim); }

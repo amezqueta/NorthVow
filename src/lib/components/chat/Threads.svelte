@@ -1,13 +1,11 @@
 <script lang="ts">
 	import { Trash2 } from '@lucide/svelte';
 	import { personalityOf, STANDARD } from '#lib/personalities.ts';
-	import { review } from '#lib/state/review.svelte.ts';
 	import { chat } from './chat.svelte.ts';
 
 	/** Thread about to be deleted. */
 	let confirming = $state<string | null>(null);
 
-	const waiting = $derived(Map.groupBy([...review.proposals, ...review.designs].filter((p) => p.session), (p) => p.session!));
 	const today = new Date().toDateString();
 	const when = (at: string) => {
 		const date = new Date(at);
@@ -17,19 +15,19 @@
 
 <ul aria-label="Threads">
 	{#each chat.sessions as s (s.id)}
-		{const count = $derived(waiting.get(s.id)?.length ?? 0)}
+		{const count = $derived(chat.waitsIn(s.id))}
 		{const answering = $derived(chat.running?.sessionId === s.id)}
 		<li class={{ waits: count }}>
 			<button class="thread" aria-current={s.id === chat.current?.id ? 'true' : undefined} title={s.title} onclick={() => chat.open(s.id)}>
 				<b>{s.title}</b>
-				<small>{(personalityOf(s.personality) ?? STANDARD).name} · {when(s.updatedAt)}</small>
+				<small>{(s.by ?? personalityOf(s.personality) ?? STANDARD).name} · {when(s.updatedAt)}</small>
 			</button>
 			{#if answering}<span class="state" role="status">Answering…</span>
 			{:else if count}<span class="state">{count} waiting</span>{/if}
 			<button class="btn icon ghost delete" aria-label={`Delete "${s.title}"`} title="Delete this thread" disabled={answering} onclick={() => (confirming = s.id)}><Trash2 size={15} /></button>
 			{#if confirming === s.id}
 				<div class="confirm" role="alertdialog" tabindex="-1" aria-label="Delete this thread" onkeydown={(e) => { if (e.key === 'Escape') confirming = null; }}>
-					<p>The whole conversation will be deleted. This cannot be undone. Documents do not change{count ? ', and what it proposed still waits' : ''}.</p>
+					<p>The whole conversation will be deleted. This cannot be undone. Documents do not change{count ? ', and what it proposed still waits, in a thread of its own' : ''}.</p>
 					<div>
 						<button class="btn" {@attach (node) => node.focus()} onclick={() => (confirming = null)}>Cancel</button>
 						<button class="btn danger" onclick={() => { confirming = null; void chat.remove(s.id); }}>Delete thread</button>

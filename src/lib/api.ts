@@ -33,8 +33,7 @@ export const api = {
 	leaveAsQuestion: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, question: true }),
 	/** Takes back the last acceptance: its documents say what they said and the proposal is pending again. */
 	undoProposal: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, undo: true }),
-	/** answer: the answer whose change is accepted, instead of the initial one. */
-	resolveProposal: (id: string, accept: boolean, answer?: string) => request<Proposal[]>('POST', '/api/proposals', { id, accept, answer }),
+	resolveProposal: (id: string, accept: boolean) => request<Proposal[]>('POST', '/api/proposals', { id, accept }),
 	handoff: () => request<Handoff>('GET', '/api/handoff'),
 	/** Writes AGENTS.md and, if asked, imports it from CLAUDE.md. */
 	writeHandoff: (importInClaude: boolean) => request<Handoff>('POST', '/api/handoff', { importInClaude }),

@@ -11,13 +11,11 @@
 	let failed = $state<string | null>(null);
 
 	const s = $derived(review.state);
-	const asking = $derived(Object.entries(review.asking).find(([, a]) => !a.error));
 	const ALL = 'the whole project';
 	const subject = $derived(!s?.subject ? '' : s.subject === ALL ? `${ALL}${s.by ? ` (${s.by})` : ''}` : `the change in ${s.subject}`);
 	/** The AI does one thing at a time: first, what the person is waiting for. */
 	const busy = $derived(
 		chat.running ? { doing: `${chat.running.doing ?? 'Writing'}, in the chat`, since: chat.running.startedAt, review: false }
-		: asking ? { doing: `Answering "${review.proposals.find((p) => p.id === asking[0])?.title ?? 'a proposal'}"`, since: asking[1].since, review: false }
 		: sketching.since ? { doing: sketching.doing, since: sketching.since, review: false }
 		: s?.status === 'thinking' ? { doing: `${s.doing}${s.subject !== ALL && !s.doing.includes(s.subject) ? ` for ${subject}` : ''}${s.by ? ` (${s.by})` : ''}`, since: s.startedAt ?? now, review: true }
 		: null
@@ -53,7 +51,7 @@
 	});
 
 	const conflicts = $derived(review.conflicts.length);
-	const others = $derived(review.proposals.length - conflicts);
+	const others = $derived(review.waiting.length - conflicts);
 	const pending = $derived([
 		conflicts ? (conflicts === 1 ? '1 conflict' : `${conflicts} conflicts`) : '',
 		others ? (others === 1 ? '1 proposal' : `${others} proposals`) : ''
@@ -73,9 +71,16 @@
 		}
 	}
 
+	/** Straight to the thread if it is all in one; if not, to the list, where the ones that wait are marked. */
+	function toDecide() {
+		chat.visible = true;
+		const [first, ...more] = review.waiting;
+		if (first && more.every((p) => p.session === first.session)) void chat.reveal(first);
+		else chat.listing = true;
+	}
+
 	function stop() {
 		if (chat.running) chat.stop();
-		else if (asking) review.stopAsking(asking[0]);
 		else if (sketching.since) sketching.stop();
 		else void run('stop');
 	}
@@ -132,7 +137,7 @@
 			{:else if s && s.status !== 'idle'}
 				<button onclick={() => run('retry')}>{s.status === 'stopped' ? 'Review now' : 'Retry'}</button>
 			{/if}
-			{#if pending}<a class={{ bad: conflicts }} href="/review">{pending} to review</a>
+			{#if pending}<button class={{ bad: conflicts }} title="Open the threads of the chat" onclick={toDecide}>{pending} to review</button>
 			{:else if s?.status === 'idle' && !busy}<span>No pending proposals</span>{/if}
 		</div>
 	</footer>
@@ -150,7 +155,7 @@
 	.time { color: var(--text-faint); font-variant-numeric: tabular-nums; }
 	.right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 	button:not(.btn) { padding: 0; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
-	.right a.bad { color: var(--warn); }
+	.right button.bad:not(.btn) { color: var(--warn); }
 	.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 	.dot.ok { background: var(--ok); }
 	.dot.off { background: var(--danger); }

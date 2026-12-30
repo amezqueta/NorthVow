@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { WIDTHS, type Area, type Look } from '#lib/design.ts';
+	import { Maximize, ZoomIn, ZoomOut } from '@lucide/svelte';
+	import { sizeFor, WIDTHS, type Area, type Look } from '#lib/design.ts';
 	import {
-		alignTo, areaOf, backToFlow, draw, follow, growText, isFree, landing, moveTo, nameOf, outlineOf, pick, placeOf, plain, read, resizeTo, setBold, setFree, setItalic, SHELL, textLook, toggleList, wayTo, type Align, type Landing, type TextLook, type Part
+		alignTo, areaOf, backToFlow, bringInside, draw, follow, growText, isFree, landing, moveTo, nameOf, outlineOf, pick, placeOf, plain, read, resizeTo, setBold, setFree, setItalic, SHELL, textLook, toggleList, wayTo, type Align, type Landing, type TextLook, type Part
 	} from './dom.ts';
 
 	export interface Picked {
@@ -38,11 +39,86 @@
 	let width = $state(0);
 	let height = $state(0);
 	let ready = $state(false);
-	/** The scale stays while the edge is dragged: it has to follow the pointer. */
+	/** Pixels high of the whole design: it is seen complete, without scrolling inside. */
+	let tall = $state(800);
+	const size = $derived({ w: wide, h: tall });
+
+	// --- View: like a map, it is dragged and zoomed ---
+
+	const ZOOM = { min: 0.1, max: 4 };
+	const STEPS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+	let stage: HTMLElement;
+	/** Where the person has taken it. null: as wide as it fits, in the middle. */
+	let taken = $state.raw<{ x: number; y: number; scale: number } | null>(null);
+	/** The scale stays while the width is dragged: it has to follow the pointer. */
 	let held = $state<number | null>(null);
-	const scale = $derived(held ?? Math.max(0.05, Math.min(1, (width - 56) / wide)));
-	/** All the height there is: what does not fit is scrolled. */
-	const size = $derived({ w: wide, h: Math.max(240, Math.round((height - 32) / scale)) });
+	const at = $derived.by(() => {
+		if (taken) return taken;
+		const scale = held ?? Math.max(ZOOM.min, Math.min(1, (width - 56) / wide));
+		return { scale, x: (width - wide * scale) / 2, y: Math.max(16, (height - tall * scale) / 2) };
+	});
+	const scale = $derived(at.scale);
+
+	/** Something of the design always stays in view. */
+	function take(x: number, y: number, to = scale) {
+		const [w, h] = [wide * to, tall * to];
+		taken = { scale: to, x: Math.min(width - 60, Math.max(60 - w, x)), y: Math.min(height - 60, Math.max(60 - h, y)) };
+	}
+	/** The point under the pointer stays where it is. */
+	function zoom(to: number, px = width / 2, py = height / 2) {
+		const next = Math.min(ZOOM.max, Math.max(ZOOM.min, to));
+		take(px - ((px - at.x) * next) / scale, py - ((py - at.y) * next) / scale, next);
+	}
+	const stepZoom = (by: 1 | -1) => zoom((by > 0 ? STEPS.find((s) => s > scale + 0.005) : STEPS.findLast((s) => s < scale - 0.005)) ?? scale);
+	/** The whole design in view. */
+	function fit() {
+		const to = Math.max(ZOOM.min, Math.min(1, (width - 56) / wide, (height - 32) / tall));
+		taken = { scale: to, x: (width - wide * to) / 2, y: (height - tall * to) / 2 };
+	}
+	/** Another design starts as wide as it fits. */
+	export const recenter = () => (taken = null);
+
+	let panning = $state(false);
+	function onpan(e: PointerEvent) {
+		if (e.button > 1) return;
+		// Without the middle button starting its own scroll.
+		e.preventDefault();
+		(document.activeElement as HTMLElement | null)?.blur();
+		const [from, start] = [{ x: e.clientX, y: e.clientY }, at];
+		stage.setPointerCapture(e.pointerId);
+		const move = (m: PointerEvent) => {
+			const [dx, dy] = [m.clientX - from.x, m.clientY - from.y];
+			if (!panning && Math.hypot(dx, dy) < 4) return;
+			panning = true;
+			hover = null;
+			take(start.x + dx, start.y + dy);
+		};
+		const end = () => {
+			stage.removeEventListener('pointermove', move);
+			stage.removeEventListener('lostpointercapture', end);
+			if (!panning && editable) select(null);
+			panning = false;
+		};
+		stage.addEventListener('pointermove', move);
+		stage.addEventListener('lostpointercapture', end);
+	}
+
+	/** Moves the view only if the element is out of it. */
+	function reveal(el: Element) {
+		bringInside(el);
+		const a = areaOf(el);
+		const [x, y, w, h] = [at.x + a.x * scale, at.y + a.y * scale, a.w * scale, a.h * scale];
+		const hidden = (from: number, long: number, room: number) => from + Math.min(long, 40) > room || from + long < 40;
+		if (hidden(x, w, width) || hidden(y, h, height)) take(at.x + (hidden(x, w, width) ? (width - w) / 2 - x : 0), at.y + (hidden(y, h, height) ? Math.max(20, (height - h) / 2) - y : 0));
+	}
+
+	/** Measured from the height of its screen: what is as tall as the screen would grow with each measure. */
+	function spread() {
+		if (!ready) return;
+		iframe.style.height = `${sizeFor(wide).h}px`;
+		tall = Math.min(20_000, Math.max(sizeFor(wide).h, frame().documentElement.scrollHeight));
+		iframe.style.height = `${tall}px`;
+	}
 
 	const frame = () => iframe.contentDocument!;
 	let el: HTMLElement | null = null;
@@ -66,15 +142,22 @@
 			drawn = next;
 			hover = line = null;
 			select(way && editable ? (follow(frame(), way) as HTMLElement | null) : null);
+			spread();
 			parts = outlineOf(frame());
 		});
+	});
+	$effect(() => {
+		void wide;
+		if (ready) untrack(spread);
 	});
 	$effect(() => {
 		void look;
 		if (!ready) return;
 		const part = marked && follow(frame(), marked);
-		part?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-		untrack(measure);
+		untrack(() => {
+			if (part) reveal(part);
+			measure();
+		});
 	});
 	$effect(() => {
 		if (!editable) untrack(() => select(null));
@@ -88,6 +171,7 @@
 	export function tryCss(css: string) {
 		const style = frame().querySelector('[data-shared-look]');
 		if (style) style.textContent = css;
+		spread();
 		measure();
 	}
 
@@ -108,6 +192,7 @@
 	}
 
 	function done() {
+		spread();
 		measure();
 		const html = read(frame(), path);
 		if (html === look.html) return;
@@ -123,7 +208,7 @@
 	export function show(way: number[]) {
 		const part = follow(frame(), way) as HTMLElement | null;
 		if (!part) return;
-		part.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		reveal(part);
 		hover = editable ? null : areaOf(part);
 		if (editable) select(part);
 	}
@@ -190,29 +275,30 @@
 	// --- Width ---
 
 	export const setWidth = (to: number) => (wide = Math.round(Math.min(WIDTHS.max, Math.max(WIDTHS.min, to))));
-	/** Drags the edge of the canvas. It is centered, so the other edge moves as much. */
-	export function dragWidth(e: PointerEvent) {
+	/** Drags the width, from the edge or from its control. While it is centered, the other edge moves as much. */
+	export function dragWidth(e: PointerEvent, ended?: (moved: boolean) => void) {
 		if (e.button) return;
-		e.preventDefault();
+		e.stopPropagation();
 		const grip = e.currentTarget as HTMLElement;
-		grip.setPointerCapture(e.pointerId);
-		const [from, start, by] = [e.clientX, wide, 2 / scale];
-		held = scale;
-		const move = (m: PointerEvent) => setWidth(start + (m.clientX - from) * by);
+		const [from, start, by] = [e.clientX, wide, (taken ? 1 : 2) / scale];
+		let moved = false;
+		const move = (m: PointerEvent) => {
+			if (!moved && Math.abs(m.clientX - from) < 3) return;
+			if (!moved) {
+				moved = true;
+				held = scale;
+				grip.setPointerCapture(e.pointerId);
+			}
+			setWidth(start + (m.clientX - from) * by);
+		};
 		const end = () => {
 			held = null;
-			grip.removeEventListener('pointermove', move);
-			grip.removeEventListener('lostpointercapture', end);
+			for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, end);
+			window.removeEventListener('pointermove', move);
+			ended?.(moved);
 		};
-		grip.addEventListener('pointermove', move);
-		grip.addEventListener('lostpointercapture', end);
-	}
-	export function widthKey(e: KeyboardEvent) {
-		const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-		if (!by) return;
-		e.preventDefault();
-		e.stopPropagation();
-		setWidth(wide + by * (e.shiftKey ? 100 : 10));
+		window.addEventListener('pointermove', move);
+		for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, end);
 	}
 
 	// --- Mouse ---
@@ -231,17 +317,19 @@
 	let dressed: string | null = null;
 
 	function onpointerdown(e: PointerEvent, side: Side | null = null) {
+		// What is not for the design moves the view.
 		if (!editable || e.button) return;
-		e.stopPropagation();
-		glass.setPointerCapture(e.pointerId);
 		const { x, y } = point(e);
 		// What is already chosen is dragged whole, even if the pointer is on something inside it.
 		const target = side || (el && box && within(box, x, y)) ? el : pick(frame(), x, y);
+		if (!target) return;
+		e.stopPropagation();
+		glass.setPointerCapture(e.pointerId);
 		grab = { x, y, target, side, box: target && areaOf(target), free: !!target && isFree(target), ...(target ? placeOf(target) : { left: 0, top: 0 }) };
 	}
 
 	function onpointermove(e: PointerEvent) {
-		if (!editable) return;
+		if (!editable || panning) return;
 		const { x, y } = point(e);
 		if (!grab) {
 			const over = pick(frame(), x, y);
@@ -273,8 +361,9 @@
 		}
 		else if (grab.free) moveTo(target, Math.round(grab.left + dx), Math.round(grab.top + dy));
 		else {
-			const near = y < 30 ? -12 : y > size.h - 30 ? 12 : 0;
-			if (near) frame().scrollingElement?.scrollBy(0, near);
+			const r = stage.getBoundingClientRect();
+			const near = e.clientY < r.top + 30 ? 12 : e.clientY > r.bottom - 30 ? -12 : 0;
+			if (near) take(at.x, at.y + near);
 			spot = landing(frame(), target, x, y);
 			line = spot.line;
 		}
@@ -315,22 +404,26 @@
 	onMount(() => {
 		const onwheel = (e: WheelEvent) => {
 			e.preventDefault();
-			const { x, y } = point(e);
-			const by = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
-			let at = frame().elementFromPoint(x, y);
-			while (at && at !== frame().body && at !== frame().documentElement) {
-				const { overflowY } = iframe.contentWindow!.getComputedStyle(at);
-				const room = by > 0 ? at.scrollHeight - at.clientHeight - at.scrollTop > 1 : at.scrollTop > 0;
-				if (/auto|scroll/.test(overflowY) && room) break;
-				at = at.parentElement;
+			const by = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : 1);
+			if (!e.shiftKey) {
+				const r = stage.getBoundingClientRect();
+				zoom(scale * Math.exp(-Math.max(-200, Math.min(200, by)) * 0.0015), e.clientX - r.left, e.clientY - r.top);
+				return;
 			}
-			const scroller = at && at !== frame().body ? at : frame().scrollingElement;
-			scroller?.scrollBy(e.deltaX, by);
+			// With Shift, it goes through a list or a panel of the design that has more than it shows.
+			const { x, y } = point(e);
+			let inner = frame().elementFromPoint(x, y);
+			while (inner && inner !== frame().body && inner !== frame().documentElement) {
+				const { overflowY } = iframe.contentWindow!.getComputedStyle(inner);
+				if (/auto|scroll/.test(overflowY) && (by > 0 ? inner.scrollHeight - inner.clientHeight - inner.scrollTop > 1 : inner.scrollTop > 0)) break;
+				inner = inner.parentElement;
+			}
+			if (inner && inner !== frame().body && inner !== frame().documentElement) inner.scrollBy(0, by);
 			hover = null;
 			if (el || asked) measure();
 		};
-		glass.addEventListener('wheel', onwheel, { passive: false });
-		return () => glass.removeEventListener('wheel', onwheel);
+		stage.addEventListener('wheel', onwheel, { passive: false });
+		return () => stage.removeEventListener('wheel', onwheel);
 	});
 </script>
 
@@ -338,8 +431,9 @@
 	<div class={['mark', kind]} style:left={`${a.x * scale}px`} style:top={`${a.y * scale}px`} style:width={`${a.w * scale}px`} style:height={`${a.h * scale}px`}></div>
 {/snippet}
 
-<div class="stage" bind:clientWidth={width} bind:clientHeight={height}>
-	<div class="screen" style:width={`${size.w * scale}px`} style:height={`${size.h * scale}px`}>
+<!-- svelte-ignore a11y_no_static_element_interactions (the hierarchy and the zoom buttons do the same with the keyboard) -->
+<div class={['stage', { panning }]} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height} onpointerdown={onpan}>
+	<div class="screen" style:transform={`translate(${at.x}px, ${at.y}px)`} style:width={`${size.w * scale}px`} style:height={`${size.h * scale}px`}>
 		<!-- allow-same-origin without allow-scripts: the app can read it and nothing inside can run. -->
 		<iframe
 			bind:this={iframe} srcdoc={SHELL} sandbox="allow-same-origin" title="Design" tabindex="-1" onload={() => (ready = true)}
@@ -378,17 +472,29 @@
 			{/if}
 		</div>
 		<!-- svelte-ignore a11y_no_static_element_interactions (the width in the header does the same with the keyboard) -->
-		<div class={['edge', { held: held !== null }]} title="Drag to change the width" onpointerdown={dragWidth}></div>
+		<div class={['edge', { held: held !== null }]} title="Drag to change the width" onpointerdown={(e) => { e.preventDefault(); dragWidth(e); }}></div>
+	</div>
+	<div class="zoom" role="group" aria-label="Zoom" title="Drag empty space to move · scroll to zoom" onpointerdown={(e) => e.stopPropagation()}>
+		<button aria-label="Zoom out" title="Zoom out" disabled={scale <= ZOOM.min} onclick={() => stepZoom(-1)}><ZoomOut size={15} /></button>
+		<span role="status">{Math.round(scale * 100)}%</span>
+		<button aria-label="Zoom in" title="Zoom in" disabled={scale >= ZOOM.max} onclick={() => stepZoom(1)}><ZoomIn size={15} /></button>
+		<button aria-label="Fit the canvas" title="Fit: the whole design in view" onclick={fit}><Maximize size={14} /></button>
 	</div>
 </div>
 
 <style>
-	.stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg); }
-	.screen { position: relative; box-shadow: 0 0 0 1px var(--border-strong), 0 10px 30px rgb(0 0 0 / 0.4); }
+	.stage { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; background: var(--bg); cursor: grab; touch-action: none; }
+	.stage.panning, .panning .glass, .panning .glass.editable { cursor: grabbing; }
+	.screen { position: absolute; top: 0; left: 0; box-shadow: 0 0 0 1px var(--border-strong), 0 10px 30px rgb(0 0 0 / 0.4); }
 	iframe { position: absolute; top: 0; left: 0; border: 0; background: #fff; transform-origin: 0 0; }
 	.glass { position: absolute; inset: 0; overflow: clip; overflow-clip-margin: 8px; touch-action: none; user-select: none; }
 	.glass.editable { cursor: default; }
 	.glass.dragging { cursor: grabbing; }
+	.zoom { position: absolute; right: 14px; bottom: 14px; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px; cursor: default; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / 0.4); }
+	.zoom button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; color: var(--text-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+	.zoom button:hover:not(:disabled) { color: var(--text); background: var(--bg-hover); }
+	.zoom button:disabled { opacity: 0.4; cursor: default; }
+	.zoom span { min-width: 38px; text-align: center; font: 12px var(--mono); }
 	.edge { position: absolute; inset: 0 -20px 0 auto; width: 20px; cursor: ew-resize; touch-action: none; }
 	.edge::after { content: ''; position: absolute; top: 50%; left: 7px; width: 5px; height: 46px; margin-top: -23px; background: var(--border-strong); border-radius: 3px; }
 	.edge:hover::after, .edge.held::after { background: var(--accent); }

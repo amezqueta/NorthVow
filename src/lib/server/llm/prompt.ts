@@ -2,6 +2,7 @@ import { BRIEF_PATH } from '#lib/brief.ts';
 import { mayClaim } from '#lib/claims.ts';
 import { describeTool } from '#lib/components/chat/activity.ts';
 import { belongs, isDesign } from '#lib/design.ts';
+import { inProject, isCode } from '#lib/code.ts';
 import { listDrafts } from '#lib/server/design.ts';
 import { getProject, readText } from '#lib/server/files.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
@@ -10,7 +11,7 @@ import { spokenLanguage } from '#lib/server/settings.ts';
 import { joinOptions } from '#lib/options.ts';
 import { PROPOSING } from '#lib/written.ts';
 import type { Personality } from '#lib/personalities.ts';
-import type { ChatMessage } from '#lib/types.ts';
+import type { ChatMessage, Proposal } from '#lib/types.ts';
 import type { LlmMessage } from './client.ts';
 import { mimeOf, readChatImage } from './images.ts';
 import { OPTIONS } from './options.ts';
@@ -77,13 +78,13 @@ ${WRITING}`;
 const CODE = `You can also read the code of the product with list_code, search_code and read_code. It is what is built today; the documents say what it must be. Look at it before stating how the product works, and say so if the two disagree. You never change it: you propose changes to the documents, or say what has to be fixed in the code. Do not write in the documents how the code is made.`;
 
 /** It goes last among the instructions, and says what it cannot change. */
-const asPersonality = ({ name, prompt }: Personality) => `In this conversation you are "${name}". This is your personality. It shapes how you argue; everything above still holds: the language, the tools, what you propose and where.
+const asPersonality = ({ name, prompt }: Pick<Personality, 'name' | 'prompt'>) => `In this conversation you are "${name}". This is your personality. It shapes how you argue; everything above still holds: the language, the tools, what you propose and where.
 
 <personality>
 ${prompt}
 </personality>`;
 
-export async function systemPrompt(code = false, personality: Personality | null = null): Promise<LlmMessage> {
+export async function systemPrompt(code = false, personality: Pick<Personality, 'name' | 'prompt'> | null = null): Promise<LlmMessage> {
 	const [project, brief, language] = await Promise.all([getProject(), readText(BRIEF_PATH), spokenLanguage()]);
 	const files = project.paths.length ? outline(project.root).join('\n') : '(no files yet)';
 	return {
@@ -93,6 +94,8 @@ export async function systemPrompt(code = false, personality: Personality | null
 }
 
 const RESULT_CHARS = 200;
+/** The phrase of the code a finding quotes: later it may be out of what can be read. */
+const CODE_QUOTE = /^(- `[^`\n]+`): ".*"$/gm;
 
 /**
  * The whole conversation, without dropping messages. The activity of previous turns travels summarized at the
@@ -112,17 +115,25 @@ export async function history(session: StoredSession, log = ''): Promise<LlmMess
 			out.push({ role: 'user', content: prefix + m.content, ...(sent.length ? { images: sent } : {}) });
 			notes = [];
 		} else {
-			out.push({ role: 'assistant', content: joinOptions(m.content, m.options) || '(no answer)' });
+			out.push({ role: 'assistant', content: joinOptions(m.finding ? m.content.replace(CODE_QUOTE, '$1') : m.content, m.options) || '(no answer)' });
 			notes = compactActivity(m);
 		}
 	}
-	const last = out.at(-1);
+	// A review speaks first, and once per finding: many models only accept turns that alternate, starting with the person.
+	const turns: LlmMessage[] = [];
+	for (const m of out) {
+		const before = turns.at(-1);
+		if (m.role === 'assistant' && before?.role === 'assistant') before.content += `\n\n${m.content}`;
+		else if (m.role === 'assistant' && !before) turns.push({ role: 'user', content: '[Projectbook] What did you find?' }, m);
+		else turns.push(m);
+	}
+	const last = turns.at(-1);
 	if (log && last) last.content = `${log}\n\n${last.content}`;
-	return out;
+	return turns;
 }
 
 /** Which of its proposals still wait: from its own messages the model cannot tell, and it takes for pending what was already decided. */
-export async function proposalLog(session: StoredSession): Promise<string> {
+export async function proposalLog(session: StoredSession, about: string | null = null): Promise<string> {
 	const { waiting, decided } = await proposedIn(session.id);
 	const spoke = session.messages.some((m) => m.role === 'assistant' && (m.tools?.length ? m.tools.some((t) => PROPOSING.has(t.name)) : mayClaim(m.content)));
 	// A design is decided in its editor: here it is only known whether it still waits.
@@ -132,11 +143,21 @@ export async function proposalLog(session: StoredSession): Promise<string> {
 	return [
 		'[Projectbook log about your proposals in this conversation]',
 		...decided.map((d) => `- ${d.title}: ${d.how}`),
-		...waiting.map((p) => `- ${p.title}: waits for the person`),
+		...waiting.map((p) => (p.by ? describeFinding(p) : `- ${p.title}: waits for the person`)),
 		...drawn.map((path) => `- Design ${path}: ${open.has(path) ? 'waits for the person in the editor' : 'the person already decided it; read it to see how it is'}`),
+		...(waiting.some((p) => p.by) ? [waiting.some((p) => p.id === about)
+			? `The person now talks about the finding "${waiting.find((p) => p.id === about)!.title}". What you propose with a tool changes that finding, and the files you read already carry its change: if they want another solution, edit that text so it says the new one. The others stay as they are.`
+			: 'Findings are decided one by one. What you propose now is one more change: it does not alter them.'] : []),
 		...(waiting.length || open.size ? [] : ['- Nothing waits for the person now. What you want them to accept has to be proposed with a tool.'])
 	].join('\n');
 }
+
+const describeFinding = (p: Proposal) => [
+	`- Finding (${p.kind}) "${p.title}": waits for the person${p.later ? ', who left it for later in Questions' : ''}. ${p.why}`,
+	...p.quotes.map((q) => `  Quote from ${isCode(q.path) ? inProject(q.path) : q.path}: ${isCode(q.path) ? '(code)' : q.text}`),
+	...p.edits.map((e) => `  Change proposed in ${e.path}: ${JSON.stringify({ before: e.before ?? '', after: e.after })}`),
+	...(p.edits.length ? [] : ['  It has no change to accept yet.'])
+].join('\n');
 
 function compactActivity(m: ChatMessage): string[] {
 	const notes = (m.tools ?? []).map((t) => {

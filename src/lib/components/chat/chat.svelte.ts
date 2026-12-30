@@ -3,14 +3,15 @@ import { pageOf } from '#lib/doc.ts';
 import { panes } from '#lib/state/panes.svelte.ts';
 import { project } from '#lib/state/project.svelte.ts';
 import { review } from '#lib/state/review.svelte.ts';
-import type { ChatEvent, ChatMessage, ChatSession, ChatSessionMeta, Question } from '#lib/types.ts';
-import type { DesignDraft } from '#lib/design.ts';
+import type { ChatEvent, ChatMessage, ChatSession, ChatSessionMeta, Proposal, Question } from '#lib/types.ts';
+import { belongs, type DesignDraft } from '#lib/design.ts';
 import { describeTool } from './activity.ts';
 import { MAX_IMAGES, readImage, type Attached } from './images.ts';
 import { readSSE } from './sse.ts';
 
 interface Running {
 	sessionId: string;
+	tab: Tab;
 	message: ChatMessage;
 	/** What it is doing right now; null while writing the answer. */
 	doing: string | null;
@@ -23,10 +24,45 @@ const THINKING = 'Thinking';
 const CHECKING = 'Proposing what it said';
 const OFFERING = 'Preparing answers to choose from';
 
+/** More than these and their names no longer fit. */
+export const MAX_TABS = 5;
+const OPEN = 'projectbook:chat-tabs';
+
+/** An open thread, with what the person is writing in it. */
+export class Tab {
+	/** null = new conversation; it is created on disk with the first message. */
+	session = $state<ChatSession | null>(null);
+	draft = $state('');
+	/** Images that go with the next message. */
+	attached = $state.raw<Attached[]>([]);
+	/** Personality it is created with. */
+	personality = $state<string | null>(null);
+	/** Finding of its review the next message talks about. undefined: not chosen. */
+	about = $state<string | null | undefined>();
+	/** Message that did not get sent. */
+	failed: { text: string; images: Attached[] } | null = null;
+	/** Turn it was last looked at. */
+	used = 0;
+
+	constructor(session: ChatSession | null = null, personality: string | null = null) {
+		this.session = session;
+		this.personality = personality;
+	}
+	get id() {
+		return this.session?.id ?? null;
+	}
+}
+
 export class Chat {
 	sessions = $state.raw<ChatSessionMeta[]>([]);
-	/** null = new conversation; it is created on disk with the first message. */
-	current = $state<ChatSession | null>(null);
+	tabs = $state.raw<Tab[]>([]);
+	/** The one seen, and the only one that talks to the model. Without any open, one that is still nowhere. */
+	tab = $state.raw(new Tab());
+	/** What was being written in the threads whose tab is closed. */
+	private unsent = new Map<string, Pick<Tab, 'draft' | 'attached'>>();
+	private turn = 0;
+	/** Finding or proposal a link leads to, inside its thread. */
+	pointing = $state<{ id: string } | null>(null);
 	/** The local model attends one at a time: there is at most one answer in progress. */
 	running = $state<Running | null>(null);
 	/** Address of the AI server. */
@@ -34,20 +70,20 @@ export class Chat {
 	model = $state<string | null>(null);
 	error = $state<string | null>(null);
 	loading = $state(true);
-	draft = $state('');
-	/** Images that go with the next message. */
-	attached = $state.raw<Attached[]>([]);
-	/** Personality the next new conversation is created with. */
-	personality = $state<string | null>(null);
 	/** What the panel shows: the list of threads or the conversation. */
 	listing = $state(true);
 	/** The panel is visible. */
 	visible = $state(false);
-	/** Message that did not get sent. */
-	private failed: { text: string; images: Attached[] } | null = null;
+
+	get current() { return this.tab.session; }
+	get draft() { return this.tab.draft; }
+	set draft(text) { this.tab.draft = text; }
+	get attached() { return this.tab.attached; }
+	set attached(images) { this.tab.attached = images; }
+	private set failed(failed: Tab['failed']) { this.tab.failed = failed; }
 
 	get runningHere() {
-		return this.running !== null && this.running.sessionId === this.current?.id;
+		return this.running !== null && this.running.tab === this.tab;
 	}
 
 	async init() {
@@ -56,6 +92,7 @@ export class Chat {
 		void this.checkServer();
 		try {
 			this.sessions = await api.chatSessions();
+			await this.restore();
 		} catch (e) {
 			this.error = textOf(e);
 		}
@@ -77,7 +114,7 @@ export class Chat {
 	}
 
 	async retry() {
-		const failed = this.failed;
+		const { failed } = this.tab;
 		this.error = null;
 		if (!failed) return this.init();
 		if (!(await this.checkServer())) return;
@@ -115,26 +152,105 @@ export class Chat {
 	}
 	detach = (id: string) => (this.attached = this.attached.filter((i) => i.id !== id));
 
-	open = (id: string) => this.guard(async () => {
-		if (id !== this.current?.id) {
-			const next = await api.chatSession(id);
-			this.leave();
-			this.current = next;
+	// --- Tabs ---
+
+	/** The tabs that were open last time. They are not looked at until the person chooses one. */
+	private async restore() {
+		let ids: unknown = [];
+		try {
+			ids = JSON.parse(localStorage.getItem(OPEN) ?? '[]');
+		} catch {
+			// None then.
 		}
+		if (this.tabs.length || !Array.isArray(ids)) return;
+		const known = ids.filter((id) => this.sessions.some((s) => s.id === id)).slice(-MAX_TABS);
+		const sessions = await Promise.all(known.map((id: string) => api.chatSession(id).catch(() => null)));
+		if (!this.tabs.length) this.tabs = sessions.filter((s) => s !== null).map((s) => new Tab(s));
+	}
+	private remember() {
+		try {
+			localStorage.setItem(OPEN, JSON.stringify(this.tabs.map((t) => t.id).filter((id) => id)));
+		} catch {
+			// It is only a convenience.
+		}
+	}
+
+	/** The least recent one gives way. Never the one seen nor the one being answered. */
+	private add(tab: Tab) {
+		const before = tab.id && this.unsent.get(tab.id);
+		if (before) Object.assign(tab, before);
+		this.tabs = [...this.tabs, tab];
+		if (this.tabs.length > MAX_TABS) {
+			const [oldest] = this.tabs.filter((t) => t !== tab && t !== this.tab && t !== this.running?.tab).sort((a, b) => a.used - b.used);
+			if (oldest) this.close(oldest);
+		}
+		this.remember();
+	}
+
+	show(tab: Tab) {
+		if (!this.tabs.includes(tab)) this.add(tab);
+		tab.used = ++this.turn;
+		if (tab !== this.tab) this.error = null;
+		this.tab = tab;
 		this.listing = false;
+	}
+
+	/** The thread stays in the list, with what was being written. What the AI asked in it and is left unanswered goes to Questions. */
+	close(tab: Tab) {
+		const at = this.tabs.indexOf(tab);
+		if (at < 0) return;
+		this.tabs = this.tabs.filter((t) => t !== tab);
+		this.remember();
+		if (tab.id) {
+			if (tab.draft || tab.attached.length) this.unsent.set(tab.id, { draft: tab.draft, attached: tab.attached });
+			else this.unsent.delete(tab.id);
+		}
+		this.leave(tab);
+		if (tab !== this.tab) return;
+		const next = this.tabs[Math.min(at, this.tabs.length - 1)];
+		this.error = null;
+		this.tab = next ?? new Tab();
+		if (!next) this.listing = true;
+	}
+
+	private leave(tab: Tab) {
+		if (!tab.id || this.running?.tab === tab || tab.session?.messages.at(-1)?.role !== 'assistant') return;
+		// If it fails, the question is still in its conversation.
+		api.leaveChatSession(tab.id).then((list) => project.setQuestions(list), () => {});
+	}
+
+	private tabOf = (id: string) => this.tabs.find((t) => t.id === id) ?? (this.running?.sessionId === id ? this.running.tab : undefined);
+
+	open = (id: string) => this.guard(async () => {
+		this.show(this.tabOf(id) ?? new Tab(await api.chatSession(id)));
 	});
 
-	/** What the AI asked in this conversation and is left unanswered goes to Questions. */
-	private leave() {
-		const last = this.current?.messages.at(-1);
-		if (!this.current || this.runningHere || last?.role !== 'assistant') return;
-		// If it fails, the question is still in its conversation.
-		api.leaveChatSession(this.current.id).then((list) => project.setQuestions(list), () => {});
+	/** The thread of a review opens behind: it never takes over the one being written in. */
+	async arrive(id: string) {
+		await this.refreshList();
+		if (this.tabOf(id)) return;
+		const session = await api.chatSession(id).catch(() => null);
+		if (session && !this.tabOf(id)) this.add(new Tab(session));
+	}
+
+	/** The thread where something is decided, right at it. */
+	async reveal(proposal: Pick<Proposal, 'id' | 'session'>) {
+		this.visible = true;
+		if (!proposal.session) return;
+		await this.open(proposal.session);
+		if (!this.error) this.pointing = { id: proposal.id };
 	}
 
 	/** The conversation about a question: the one it already had or a new one, where the AI starts by explaining it. */
 	discuss = (question: Question) => this.guard(async () => {
 		this.visible = true;
+		// What a review found is talked over where it was found.
+		const finding = review.proposals.find((p) => p.id === question.finding);
+		if (finding) {
+			await this.reveal(finding);
+			this.tab.about = finding.id;
+			return;
+		}
 		if (this.running) return;
 		const old = question.talk && this.sessions.some((s) => s.id === question.talk) ? question.talk : null;
 		if (old) await this.open(old);
@@ -142,8 +258,7 @@ export class Chat {
 		if (!old) {
 			const session = await api.createChatSession();
 			project.setQuestions(await api.changeQuestion(question.id, { talk: session.id }));
-			this.leave();
-			this.current = session;
+			this.show(new Tab(session));
 			this.sessions = [session, ...this.sessions];
 		}
 		const answers = question.answers.map((a) => `- ${a.label}`).join('\n');
@@ -163,8 +278,7 @@ export class Chat {
 		const session = await api.createChatSession();
 		await api.talkOverDesign(path, draft.id, session.id);
 		void review.load();
-		this.leave();
-		this.current = session;
+		this.show(new Tab(session));
 		this.sessions = [session, ...this.sessions];
 		const answers = draft.note?.answers.map((a) => `- ${a}`).join('\n');
 		await this.send([
@@ -174,20 +288,30 @@ export class Chat {
 		].filter(Boolean).join('\n\n'));
 	});
 
-	startNew() {
-		this.listing = false;
-		this.leave();
-		this.personality = null;
-		this.current = null;
-		this.error = null;
-		this.failed = null;
+	/** A new thread that nobody has written in yet is used again. */
+	startNew(personality: string | null = null) {
+		const blank = this.tabs.find((t) => !t.session && !t.draft && !t.attached.length && t !== this.running?.tab);
+		if (blank) blank.personality = personality;
+		this.show(blank ?? new Tab(null, personality));
 	}
 
 	remove = (id: string) =>
 		this.guard(async () => {
 			project.setQuestions(await api.removeChatSession(id));
-			if (this.current?.id === id) this.current = null;
-			this.sessions = this.sessions.filter((s) => s.id !== id);
+			const tab = this.tabOf(id);
+			if (tab) {
+				// It no longer exists: there is nothing left to leave.
+				tab.session = null;
+				tab.draft = '';
+				tab.attached = [];
+				const { listing } = this;
+				this.close(tab);
+				this.listing = listing;
+			}
+			this.unsent.delete(id);
+			// What it left waiting may have opened a thread of its own.
+			await this.refreshList();
+			await review.load();
 		});
 
 	stop() {
@@ -197,30 +321,33 @@ export class Chat {
 	async send(text: string, images: Attached[] = []) {
 		text = text.trim();
 		if ((!text && !images.length) || this.running) return;
-		this.listing = false;
+		const { tab } = this;
+		this.show(tab);
 		this.error = null;
-		this.failed = null;
+		tab.failed = null;
+		const about = this.aboutOf(tab)?.id;
 		const controller = new AbortController();
 		const now = () => new Date().toISOString();
 		const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text, at: now(), ...(images.length ? { images: images.map(({ id, name, url }) => ({ id, name, url })) } : {}) };
 		// The turn is taken before the first wait, so a double Enter does not send twice.
 		this.running = {
-			sessionId: this.current?.id ?? '', doing: THINKING, startedAt: Date.now(), controller,
+			sessionId: tab.id ?? '', tab, doing: THINKING, startedAt: Date.now(), controller,
 			message: { id: crypto.randomUUID(), role: 'assistant', content: '', at: '', tools: [] }
 		};
 		const running = this.running;
 		let accepted = false;
 		try {
-			if (!this.current) {
-				this.current = await api.createChatSession(null, this.personality);
-				running.sessionId = this.current.id;
-				this.sessions = [this.current, ...this.sessions];
+			if (!tab.session) {
+				tab.session = await api.createChatSession(null, tab.personality);
+				running.sessionId = tab.session.id;
+				this.sessions = [tab.session, ...this.sessions];
+				this.remember();
 			}
-			this.current.messages.push(userMessage);
+			tab.session.messages.push(userMessage);
 			const res = await fetch(`/api/chat/sessions/${running.sessionId}/messages`, {
 				method: 'POST', signal: controller.signal,
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ content: text, panes: panes.inView, images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
+				body: JSON.stringify({ content: text, panes: panes.inView, ...(about ? { about } : {}), images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
 			});
 			if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.message ?? `Error ${res.status}`);
 			accepted = true;
@@ -244,25 +371,32 @@ export class Chat {
 			else if (accepted) running.message.error = `The connection dropped: ${textOf(e)}`;
 			else {
 				// Nothing was saved: the text and the images go back to the box so they are not lost.
-				if (this.current && this.current.id === running.sessionId) {
-					this.current.messages = this.current.messages.filter((m) => m.id !== userMessage.id);
-				}
-				this.draft ||= text;
-				if (!this.attached.length) this.attached = images;
-				this.failed = { text, images };
-				this.error = textOf(e);
+				if (tab.session) tab.session.messages = tab.session.messages.filter((m) => m.id !== userMessage.id);
+				tab.draft ||= text;
+				if (!tab.attached.length) tab.attached = images;
+				tab.failed = { text, images };
+				if (tab.id && !this.tabs.includes(tab)) this.unsent.set(tab.id, { draft: tab.draft, attached: tab.attached });
+				if (tab === this.tab) this.error = textOf(e);
 				this.running = null;
 				return;
 			}
 		}
 		running.message.at ||= now();
-		if (this.current?.id === running.sessionId && !this.current.messages.some((m) => m.id === running.message.id)) {
-			this.current.messages.push(running.message);
-		}
+		if (tab.session && !tab.session.messages.some((m) => m.id === running.message.id)) tab.session.messages.push(running.message);
 		this.running = null;
+		if (!this.tabs.includes(tab)) this.leave(tab);
 		// A tool may have finished just as the answer was stopped.
 		if (controller.signal.aborted) void review.load();
 		await this.refreshList();
+	}
+
+	/** How many things a thread has to decide. */
+	waitsIn = (id: string) => review.waiting.filter((p) => p.session === id).length + review.designs.filter((d) => belongs(d, id)).length;
+
+	/** The finding the next message talks about. With a single one waiting there is no doubt which. */
+	aboutOf(tab = this.tab): Proposal | null {
+		const open = tab.id ? review.proposals.filter((p) => p.by && p.session === tab.id) : [];
+		return open.find((p) => p.id === tab.about) ?? (tab.about !== null && open.length === 1 ? open[0] : null);
 	}
 
 	private async refreshList() {
@@ -307,17 +441,17 @@ export class Chat {
 export const chat = new Chat();
 
 /** Opens a new conversation with that message. If the AI is answering something else, it leaves it written. */
-function ask(text: string) {
+function ask(text: string, personality: string | null = null) {
 	chat.visible = true;
+	chat.startNew(personality);
 	if (chat.running) {
-		chat.draft ||= text;
+		chat.draft = text;
 		return;
 	}
-	chat.startNew();
 	void chat.send(text);
 }
 
 export const critique = (title: string, path: string | null) =>
-	ask(`Critique "${title}"${path ? ` (${path})` : ''}. Tell me what does not convince you, what points of friction it will have for whoever uses it, and what you would change.`);
+	ask(`Critique "${title}"${path ? ` (${path})` : ''}. Tell me what does not convince you, what points of friction it will have for whoever uses it, and what you would change.`, 'critic');
 
 export const interview = () => ask('Interview me to complete what is missing from the project.');

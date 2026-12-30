@@ -4,13 +4,14 @@
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
 	import Diff, { changedLines } from '../pages/Diff.svelte';
-	import { hasToBeBuilt, versionsOf } from '../pages/proposals.ts';
+	import { changeOf, hasToBeBuilt, labelOf } from '../pages/proposals.ts';
 	import { errorMessage } from '../pages/util.ts';
 
 	/** A proposal inside the answer that made it. */
-	let { proposal, disabled = false }: { proposal: Proposal; disabled?: boolean } = $props();
+	let { proposal, disabled = false, talk }: { proposal: Proposal; disabled?: boolean; talk?: (id: string) => void } = $props();
+	const finding = $derived(!!proposal.by);
 
-	const version = $derived(versionsOf(proposal).at(-1));
+	const version = $derived(changeOf(proposal));
 	const files = $derived([...Map.groupBy(version?.edits ?? [], (e) => e.path)]);
 	const count = $derived(version?.edits.length ?? 0);
 	/** What the document will say, without the marks of the format. */
@@ -24,11 +25,12 @@
 
 	let busy = $state(false);
 	let error = $state<string | null>(null);
-	async function resolve(accept: boolean) {
+	const resolve = (accept: boolean) => act(() => review.resolve(proposal, accept, version ?? undefined));
+	async function act(work: () => Promise<void>) {
 		busy = true;
 		error = null;
 		try {
-			await review.resolve(proposal, accept, version, true);
+			await work();
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -37,7 +39,8 @@
 	}
 </script>
 
-<section class="proposal" out:shrink|global={() => !review.proposals.some((p) => p.id === proposal.id)} aria-label={`Proposed change: ${proposal.title}`}>
+<section class={['proposal', { finding }]} data-point={proposal.id} out:shrink|global={() => !review.proposals.some((p) => p.id === proposal.id)} aria-label={`Proposed change: ${proposal.title}`}>
+	{#if finding}{const kind = $derived(labelOf(proposal))}<p class="kind" style:color={kind.color}>{kind.label}</p>{/if}
 	{#if proposal.rule}
 		<div class="head"><code>rules</code> <span>{proposal.replaces ? `Replaces the rule "${proposal.replaces}"` : 'New rule'}</span></div>
 		<p class="line">{proposal.title}</p>
@@ -48,23 +51,31 @@
 				{const s = $derived(summary(edit))}
 				<p class="line">{#if s.removed}<span class="muted">Removes:</span> {/if}{s.text}{#if s.more > 0}<span class="muted"> and {s.more} more {s.more === 1 ? 'line' : 'lines'}</span>{/if}</p>
 			{/each}
-		{:else}<p class="line">{proposal.title}</p>{/each}
+		{:else}<p class="muted">There is no change to accept yet. Talk it over and say what you want.</p>{/each}
 	{/if}
 	<div class="foot">
 		{#if version}
 			<details>
 				<summary>See the change</summary>
-				{#if proposal.why}<p class="muted">{proposal.why}</p>{/if}
+				{#if proposal.why && !finding}<p class="muted">{proposal.why}</p>{/if}
 				<Diff edits={version.edits} compact />
 			</details>
 		{/if}
 		<div class="decide">
 			{#if version && !version.stale}<button class="btn accept" disabled={disabled || busy} onclick={() => resolve(true)}>Accept</button>{/if}
-			<button class="btn" disabled={disabled || busy} onclick={() => resolve(false)}>Reject</button>
+			<button class="btn" disabled={disabled || busy} title={finding ? 'It is not a problem. It does not come back while the text is the same' : undefined} onclick={() => resolve(false)}>Reject</button>
+			{#if finding}
+				{#if !proposal.later}<button class="btn" disabled={disabled || busy} title="Everything stays as it is for now. It also waits in Questions, with answers to choose from" onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>{/if}
+				{#if talk}<button class="btn" onclick={() => talk(proposal.id)}>Talk it over</button>{/if}
+			{/if}
 		</div>
 	</div>
 	{#if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
+	{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>
+	{:else if proposal.stale === 'unread'}<p class="warn" role="status">The AI no longer reads that code: this may be out of date.</p>
 	{:else if version && hasToBeBuilt(proposal)}<p class="muted">This only changes the document. What it says still has to be built.</p>{/if}
+	{#if proposal.kind === 'code'}<p class="muted">If the code is what is wrong, the AI that builds has to fix it. Projectbook never touches the code.</p>{/if}
+	{#if proposal.later}<p class="muted">You left it for later: it also waits in <a href="/questions">Questions</a>.</p>{/if}
 	{#if error}<p class="error-text" role="alert">Could not apply. {error}</p>{/if}
 </section>
 
@@ -79,6 +90,10 @@
 	/* The buttons stay at the right; the open change takes the whole width under them. */
 	.foot { position: relative; min-height: 30px; }
 	.decide { position: absolute; top: 0; right: 0; display: flex; gap: 8px; }
+	.kind { font-weight: 600; }
+	/* More to choose from: the buttons take their own line. */
+	.finding .decide { position: static; flex-wrap: wrap; }
+	.finding .foot { display: grid; gap: 8px; }
 	.btn { min-height: 30px; padding: 3px 10px; font-size: 13px; background: var(--bg-panel); border-color: var(--border); border-radius: var(--radius); }
 	.accept { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 	.accept:hover:not(:disabled) { background: var(--accent-text); }

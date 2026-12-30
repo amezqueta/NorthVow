@@ -1,4 +1,5 @@
 import { ENTRY_DOCS } from '#lib/entries.ts';
+import { SKEPTIC, TECHNICAL } from '#lib/reviewers.ts';
 import type { Edit, Proposal } from '#lib/types.ts';
 
 const KINDS = {
@@ -8,14 +9,10 @@ const KINDS = {
 	friction: { label: 'Point of friction', color: 'var(--accent-text)' },
 	rule: { label: 'New rule', color: 'var(--accent-text)' }
 };
-export const labelOf = (p: Proposal) => (p.session && p.kind === 'change' ? { label: 'Proposed change', color: 'var(--accent-text)' } : p.replaces ? { ...KINDS.rule, label: 'Change to a rule' } : KINDS[p.kind]);
+export const labelOf = (p: Proposal) => (!p.by && p.kind === 'change' ? { label: 'Proposed change', color: 'var(--accent-text)' } : p.replaces ? { ...KINDS.rule, label: 'Change to a rule' } : KINDS[p.kind]);
 
-/** The change of a proposal: the initial one or another the person asked for. */
+/** The change of a proposal. */
 export interface Version {
-	/** Id of the answer that brought it. Without it, it is the initial one. */
-	answer?: string;
-	/** What the person asked to get it. */
-	asked?: string;
 	edits: Edit[];
 	/** It no longer fits what the documents say. */
 	stale: boolean;
@@ -29,18 +26,21 @@ const ruleEdit = (title: string, values: Record<string, string>, replaces?: stri
 	after: [`## ${title}`, ...fields.filter((f) => values[f.key]).map((f) => `- ${f.label}: ${values[f.key]}`)].join('\n')
 });
 
-/** Every change that can be accepted, in the order they came. */
-export function versionsOf(p: Proposal): Version[] {
-	const lost = p.stale === 'change';
-	const first = p.rule ? [ruleEdit(p.title, p.rule, p.replaces)] : p.edits;
-	return [
-		...(first.length ? [{ edits: first, stale: lost }] : []),
-		...(p.talk ?? []).flatMap((t): Version[] => {
-			if (t.rule) return [{ answer: t.id, asked: t.question, edits: [ruleEdit(t.rule.title, t.rule.fields, p.replaces)], stale: lost }];
-			return t.edits.length ? [{ answer: t.id, asked: t.question, edits: t.edits, stale: !!t.stale }] : [];
-		})
-	];
+export function changeOf(p: Proposal): Version | null {
+	const edits = p.rule ? [ruleEdit(p.title, p.rule, p.replaces)] : p.edits;
+	return edits.length ? { edits, stale: p.stale === 'change' } : null;
 }
+
+/** Three questions that help decide a finding. The fourth is written by the person. */
+const READY = {
+	conflict: ['Which of the two do I keep?', 'What changes for whoever uses it?', 'Give me another way to solve it'],
+	code: ['Which of the two should change?', 'What does the code do exactly?', 'What changes for whoever uses it?'],
+	change: ['What happens if I do not change it?', 'What else does it affect?', 'Give me another way to do it'],
+	friction: ['Is it really that annoying for whoever uses it?', 'What do I lose if I change it?', 'Give me another way to improve it'],
+	rule: []
+};
+/** These two do not talk about what annoys whoever uses it. */
+export const readyFor = (p: Proposal): string[] => (p.kind === 'friction' && [TECHNICAL.id, SKEPTIC.id].includes(p.by?.id ?? '') ? ['What happens if I leave it as it is?', ...READY.friction.slice(1)] : READY[p.kind]);
 
 /** The documents a change writes in. */
 export const targets = (v: Version) => [...new Set(v.edits.map((e) => e.path))];

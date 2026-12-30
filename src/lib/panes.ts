@@ -1,4 +1,4 @@
-/** Panes the web is divided into. Each one shows a location: "/review", "/?open=lighthouse"… */
+/** Panes the web is divided into. Each one shows a location: "/questions", "/?open=lighthouse"… */
 
 export interface Leaf {
 	id: number;
@@ -21,7 +21,7 @@ const MULTI = '/panes';
 const isSplit = (p: Pane): p is Split => 'dir' in p;
 
 export const leaves = (p: Pane): Leaf[] => (isSplit(p) ? [...leaves(p.a), ...leaves(p.b)] : [p]);
-/** "/" is the map; "/review?quote=…" is "/review". */
+/** "/" is the map; "/questions?quote=…" is "/questions". */
 export const sectionOf = (at: string) => at.split(/[?#]/)[0];
 
 /** Two locations that show the same thing, even if they point at different spots. */

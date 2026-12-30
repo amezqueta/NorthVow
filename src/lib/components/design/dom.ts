@@ -223,6 +223,17 @@ export function previewOf(before: Look | null, after: Look): { page: string; cha
 	return { page: `<!doctype html>${doc.documentElement.outerHTML}`, changed, removed };
 }
 
+/** Scrolls the lists and panels of the design that hide an element, and nothing outside it. */
+export function bringInside(el: Element): void {
+	const view = el.ownerDocument.defaultView!;
+	for (let box = el.parentElement; box && box !== el.ownerDocument.body; box = box.parentElement) {
+		if (!/auto|scroll|hidden/.test(view.getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight) continue;
+		const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+		if (a.top < b.top || a.height > b.height) box.scrollTop += a.top - b.top;
+		else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom;
+	}
+}
+
 /** What is taken when touching a point: a drawing counts as one piece, and the page itself is not taken. */
 export function pick(frame: Document, x: number, y: number): HTMLElement | null {
 	const el = frame.elementFromPoint(x, y);

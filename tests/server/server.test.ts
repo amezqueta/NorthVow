@@ -13,7 +13,7 @@ const { createProject, readBrief, saveBrief } = await import('../../src/lib/serv
 const { dropDraft, listDrafts, proposeDesign, readDesign, saveDesign, saveDraft, talkOver } = await import('../../src/lib/server/design.ts');
 const { readEntries, saveEntries } = await import('../../src/lib/server/entries.ts');
 const { checkProject, getHandoff, writeHandoff } = await import('../../src/lib/server/handoff.ts');
-const { addFindings, draftText, listProposals, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
+const { addFindings: store, draftText, listProposals, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
 const { hasSecret } = await import('../../src/lib/server/secrets.ts');
 const { addQuestion, answerQuestion, listQuestions, changeQuestion, prepared, removeQuestion, settledInChat, undoQuestion } = await import('../../src/lib/server/questions.ts');
 const { searchAll } = await import('../../src/lib/server/search.ts');
@@ -407,6 +407,9 @@ test('AGENTS.md: folder index, values and environment variables, without the dou
 	assert.match((await getHandoff()).block, /live in `_projectbook\/variables\.json`/);
 });
 
+const by = { id: 'general', name: 'General' };
+const addFindings = (found: Parameters<typeof store>[0], replaced: string[]) => store(found.map((p) => ({ ...p, by })), replaced, 'thread', async () => {});
+
 test('proposals: nothing is written until they are accepted, and all or nothing', async () => {
 	const before = await disk('rules.md');
 	const a = await proposeRule('Rule A', { reason: 'just because', other: 'x' });
@@ -436,7 +439,7 @@ test('proposals: nothing is written until they are accepted, and all or nothing'
 	assert.equal(await disk('data/data.md'), text);
 	assert.equal((await listProposals()).length, 1);
 	await resolveProposal(c.id, false);
-	assert.deepEqual((await listRejected()).map((r) => r.title), ['Rule B', 'Clash']);
+	assert.deepEqual((await listRejected()).map((r) => r.title), ['Clash']);
 	await addFindings([{ kind: 'conflict', title: 'clash', why: '' }], []);
 	assert.deepEqual(await listProposals(), [], 'it does not insist on what was rejected');
 });
@@ -494,13 +497,19 @@ test('proposals: rejection by the quoted phrase, stale warnings and moving to Qu
 
 	await add('The gas clashes', { kind: 'conflict', quotes: [{ path: 'data/gas.md', text: 'Lasts 60 seconds.' }] });
 	const last = (await listProposals()).at(-1)!;
-	assert.equal((await leaveAsQuestion(last.id)).length, 1);
+	assert.deepEqual((await leaveAsQuestion(last.id)).map((p) => !!p.later), [false, true], 'it stays in its thread too');
 	const q = (await listQuestions()).find((x) => x.title === 'The gas clashes')!;
 	assert.deepEqual([q.from, q.target, q.body], ['review', 'data/gas.md', 'Because\n\n- [data/gas.md](/?open=data%2Fgas.md&quote=Lasts%2060%20seconds.): "Lasts 60 seconds."']);
 	await add('The gas clashes');
-	assert.equal((await listProposals()).length, 1, 'it is already in Questions');
-	await assert.rejects(leaveAsQuestion(last.id), { status: 404 });
+	assert.equal((await listProposals()).length, 2, 'it is already in Questions');
 	await removeQuestion(q.id);
+	assert.equal((await listProposals()).length, 1, 'the finding goes with its question');
+	await undoQuestion(q.id);
+	assert.equal((await listProposals()).length, 2, 'and comes back with it');
+	await resolveProposal(last.id, false);
+	assert.ok(!(await listQuestions()).some((x) => x.finding === last.id), 'rejecting it removes its question');
+	await add('The gas clashes');
+	assert.equal((await listProposals()).length, 1);
 	await resolveProposal((await listProposals())[0].id, false);
 });
 

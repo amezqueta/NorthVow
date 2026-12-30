@@ -16,7 +16,6 @@
 	import QuestionsView from '#lib/views/QuestionsView.svelte';
 	import ProjectView from '#lib/views/ProjectView.svelte';
 	import RulesView from '#lib/views/RulesView.svelte';
-	import ReviewView from '#lib/views/ReviewView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
 	import VariablesView from '#lib/views/VariablesView.svelte';
 	import { homeOf, SECTIONS, TOOLS } from './sections.ts';
@@ -24,7 +23,7 @@
 	let { leaf, main, count }: { leaf: Leaf; main: boolean; count: number } = $props();
 
 	const VIEWS: Record<string, Component> = {
-		'/': MapView, '/read': ReadView, '/gallery': GalleryView, '/variables': VariablesView, '/review': ReviewView, '/questions': QuestionsView, '/search': SearchView,
+		'/': MapView, '/read': ReadView, '/gallery': GalleryView, '/variables': VariablesView, '/questions': QuestionsView, '/search': SearchView,
 		'/handoff': HandoffView, '/debug': DebugView, '/settings': SettingsView, '/document': DocumentView, '/design': DesignView, '/project': ProjectView, '/rules': RulesView
 	};
 	const ALL = [...SECTIONS, ...TOOLS];

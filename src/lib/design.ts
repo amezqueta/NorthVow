@@ -16,9 +16,11 @@ export interface Size {
 }
 export const SIZES: Size[] = [
 	{ id: 'desktop', label: 'Desktop', w: 1280, h: 800 },
-	{ id: 'tablet', label: 'Tablet', w: 820, h: 1180 },
-	{ id: 'phone', label: 'Phone', w: 390, h: 844 }
+	{ id: 'tablet', label: 'Tablet', w: 768, h: 1024 },
+	{ id: 'phone', label: 'Phone', w: 375, h: 812 }
 ];
+/** The widths that are chosen from the list. */
+export const STANDARD: Pick<Size, 'label' | 'w'>[] = [...SIZES.toReversed(), { label: 'Wide', w: 1920 }];
 /** How wide each one starts. From there, the design is seen at any width. */
 export const sizeOf = (id: string | null | undefined): Size => SIZES.find((s) => s.id === id) ?? SIZES[0];
 

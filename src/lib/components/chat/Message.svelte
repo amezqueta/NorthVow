@@ -10,9 +10,9 @@
 	import Options from './Options.svelte';
 	import Proposed from './Proposed.svelte';
 
-	/** choose: its answers still wait for one. */
-	let { message, session = '', doing = null, seconds = 0, proposals = [], busy = false, choose }: {
-		message: ChatMessage; session?: string; doing?: string | null; seconds?: number; proposals?: Proposal[]; busy?: boolean; choose?: (option: string) => void;
+	/** choose: its answers still wait for one. talk: starts talking about a finding. */
+	let { message, session = '', doing = null, seconds = 0, proposals = [], busy = false, talk, choose }: {
+		message: ChatMessage; session?: string; doing?: string | null; seconds?: number; proposals?: Proposal[]; busy?: boolean; talk?: (id: string) => void; choose?: (option: string) => void;
 	} = $props();
 
 	/** While it is being written it may carry the options, which are shown apart. */
@@ -67,7 +67,7 @@
 			{#if message.error}<p class="problem">{message.error}</p>{/if}
 			{#if message.options?.length && !doing}<Options options={message.options} disabled={busy} {choose} />{/if}
 			{#if !doing}{#each designs as path (path)}<Drawn {path} />{/each}{/if}
-			{#each proposals as p (p.id)}<Proposed proposal={p} disabled={busy} />{/each}
+			{#each proposals as p (p.id)}<Proposed proposal={p} disabled={busy} {talk} />{/each}
 		</div>
 	</article>
 {/if}

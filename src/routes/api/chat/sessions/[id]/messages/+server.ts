@@ -10,5 +10,5 @@ export const POST: RequestHandler = route(async ({ params, request }) => {
 	const images = readImages(body.images);
 	if (!content && !images.length) throw new AppError('The message is empty');
 	const panes = Array.isArray(body.panes) ? body.panes.filter((at) => typeof at === 'string') : [];
-	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images));
+	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images, typeof body.about === 'string' ? body.about : null));
 });

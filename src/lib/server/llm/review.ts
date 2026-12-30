@@ -1,13 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { ENTRY_DOCS } from '#lib/entries.ts';
 import { BRIEF_PATH } from '#lib/brief.ts';
 import { aboutCode, isCode } from '#lib/code.ts';
-import { GENERAL, personasOf, raisedBy, SKEPTIC, TECHNICAL } from '#lib/reviewers.ts';
+import { GENERAL, personasOf, SKEPTIC, TECHNICAL } from '#lib/reviewers.ts';
 import type { Doc, Edit, ProjectInfo, Proposal, ProposalKind, Reviewer, ReviewState } from '#lib/types.ts';
 import { getProject, refreshIndexes } from '#lib/server/files.ts';
 import { AppError } from '#lib/server/http.ts';
 import { codeInScope, codeText, listCode } from '#lib/server/code.ts';
 import { applyEdit } from '#lib/server/edits.ts';
-import { addFindings, flat, listProposals, listRejected, type NewProposal } from '#lib/server/proposals.ts';
+import { addFindings, flat, listAccepted, listProposals, listRejected, type NewProposal } from '#lib/server/proposals.ts';
 import { listQuestions } from '#lib/server/questions.ts';
 import { spokenLanguage } from '#lib/server/settings.ts';
 import { compare, currentTexts, hasContent, readReviewed, saveReviewed, type Change, type Snapshot } from '#lib/server/snapshot.ts';
@@ -15,6 +16,7 @@ import { variableEdit, VARIABLES_PATH } from '#lib/server/variables.ts';
 import { callModel, resolveModel, type LlmMessage, type Model } from './client.ts';
 import { messageOf } from './errors.ts';
 import { WRITING } from './prompt.ts';
+import { createThread } from './sessions.ts';
 
 /** Wait a bit after the last change: saving several things in a row is one single review. */
 const WAIT = Number(process.env.PROJECTBOOK_REVIEW_WAIT ?? 4000);
@@ -51,6 +53,7 @@ ${CODE_CHANGES} ${DOUBT}`
 };
 
 const TYPES = 'Every finding is of type "friction". Only if it is two statements that cannot be true at once, use "conflict".';
+const PERSONAS = 'If there are personas, check it against each one and say which one it affects.';
 
 const TECHNICAL_LOOK = `You review it as the most experienced engineer of the team, the one who would have to build it. Here you only have the documents, not the code: do not state how it is built or whether it already works.
 
@@ -59,7 +62,7 @@ Look for:
 2. What can fail when it is used: data that is lost, limits, errors, security, and what happens without network or with a lot of data.
 3. What two people would build in different ways because a decision is missing. Quote the phrase that leaves it open and propose the decision.
 
-${TYPES} Do not report product tastes, repetitions or style. ${DOUBT}`;
+${TYPES} ${PERSONAS} Do not report product tastes, repetitions or style. ${DOUBT}`;
 
 const SKEPTIC_LOOK = `You review it as someone who does not believe in this project and wants to be convinced. You attack the idea, never the person.
 
@@ -68,7 +71,7 @@ Look for:
 2. What it takes for granted without a reason, and what would happen if it were not true.
 3. What is superfluous: what costs work and could be removed without anybody missing it. Propose removing it.
 
-${TYPES} Do not report missing information, repetitions or style, nor doubts that would hold for any project. ${DOUBT}`;
+${TYPES} ${PERSONAS} Do not report missing information, repetitions or style, nor doubts that would hold for any project. ${DOUBT}`;
 
 const personaLook = (name: string, doc: string) => `You review it as "${name}", the persona described in ${doc}. You are that person: you know what they know, want what they want and run out of patience where they do. You do not know anything they would not know.
 
@@ -101,7 +104,7 @@ Respond with only a JSON array, no text around. Each element:
 To change a variable, the "changes" element is {"key": "lighthouse.battery", "value": 40}. In a conflict quote the two parts. "changes" can be empty if the solution depends on the person. If you find nothing, respond [].`;
 
 const idle: ReviewState = {
-	status: 'idle', subject: '', by: '', doing: '', steps: [], thinking: '', startedAt: null, finishedAt: null, error: '', waiting: false
+	status: 'idle', subject: '', by: '', doing: '', steps: [], thinking: '', startedAt: null, finishedAt: null, error: '', waiting: false, thread: null
 };
 let state: ReviewState = idle;
 const listeners = new Set<(s: ReviewState) => void>();
@@ -150,7 +153,8 @@ async function look(now: boolean): Promise<void> {
 	clearTimeout(timer);
 	if (running) return;
 	await refreshIndexes();
-	const [reviewed, texts, { docs }] = await Promise.all([readReviewed(), currentTexts(), getProject()]);
+	const [reviewed, texts, project] = await Promise.all([readReviewed(), currentTexts(), getProject()]);
+	const { docs } = project;
 	// Another one may have started meanwhile. When it finishes, this is looked at again.
 	if (running) return;
 	if (!reviewed) {
@@ -163,7 +167,7 @@ async function look(now: boolean): Promise<void> {
 	if (!changes.length || signature(changes, texts) === skipped) return checkServer();
 	if (now) {
 		unfinished = null;
-		start(describe(changes, docs), (signal) => reviewChanges(changes, texts, docs, signal));
+		start(describe(changes, docs), (signal) => reviewChanges(changes, texts, docs, personaDocs(project), signal));
 	}
 	// Each new change restarts the wait.
 	else later(WAIT);
@@ -193,14 +197,24 @@ interface Look {
 	fixed: string[];
 }
 
+/** Everybody checks the friction against each persona, so they go in every part. */
+const personaDocs = (project: Pick<ProjectInfo, 'root' | 'docs'>) => personasOf(project).filter((p) => !p.empty).map((p) => p.doc);
+
 function lookOf(id: string, project: ProjectInfo): Look {
-	if (id === GENERAL.id) return { by: GENERAL, look: GENERAL_LOOK, fixed: [] };
-	if (id === TECHNICAL.id) return { by: TECHNICAL, look: TECHNICAL_LOOK, fixed: [] };
-	if (id === SKEPTIC.id) return { by: SKEPTIC, look: SKEPTIC_LOOK, fixed: [] };
+	const ready = [{ by: GENERAL, look: GENERAL_LOOK }, { by: TECHNICAL, look: TECHNICAL_LOOK }, { by: SKEPTIC, look: SKEPTIC_LOOK }].find((r) => r.by.id === id);
+	if (ready) return { ...ready, fixed: personaDocs(project) };
 	const persona = personasOf(project).find((p) => p.id === id);
 	if (!persona) throw new AppError('That reviewer is no longer in the project. Choose another one.', 404);
 	if (persona.empty) throw new AppError(`Nothing says who "${persona.name}" is yet. Write it first in its folder.`, 409);
 	return { by: { id, name: persona.name }, look: personaLook(persona.name, persona.doc), fixed: [persona.doc] };
+}
+
+/** The personality a thread of that reviewer goes on with. null: that persona is no longer there. */
+export async function asReviewer(by: Reviewer): Promise<{ name: string; prompt: string } | null> {
+	const who = await getProject().then((project) => lookOf(by.id, project)).catch(() => null);
+	if (!who) return null;
+	const doc = [GENERAL.id, TECHNICAL.id, SKEPTIC.id].includes(by.id) ? '' : `\n\n${block(who.fixed[0], (await currentTexts())[who.fixed[0]] ?? '')}`;
+	return { name: by.name, prompt: `You reviewed this project and this thread opens with what you found. These were your instructions for the review:\n\n${who.look}${doc}\n\nNow you talk it over with the person: answer in one to four sentences, in common words, and say what you would do. If a finding was not a real problem, say so clearly. If they want another solution, propose it.` };
 }
 
 /** Looks at all documents, whether they changed or not, with the eyes of one reviewer. */
@@ -312,15 +326,27 @@ function pack(rest: string[], texts: Snapshot, room: number): string[][] {
 	return out;
 }
 
-/** Each review looks again only at its own notes: the ones of another reviewer stay. */
-const ofReviewer = (p: Proposal, by: Reviewer) => !p.session && !p.rule && raisedBy(p).id === by.id;
+/** Each review looks again only at its own findings: the ones of another reviewer stay, and those left for later wait in Questions. */
+const ofReviewer = (p: Proposal, by: Reviewer) => p.by?.id === by.id && !p.later;
 
-async function reviewChanges(changes: Change[], texts: Snapshot, docs: Doc[], signal: AbortSignal): Promise<void> {
+/** What is new opens a thread of its own. Nothing new opens none. */
+async function tell(found: NewProposal[], earlier: Proposal[], title: string, by: Reviewer): Promise<void> {
+	const id = randomUUID();
+	if (await addFindings(found, earlier.map((p) => p.id), id, (fresh) => createThread(id, title, by, fresh), by.id === TECHNICAL.id)) set({ thread: id });
+}
+
+/** With many personas or a small model they cannot go in every part: then each one goes in its own. */
+const always = (premises: string[], personas: string[], texts: Snapshot, model: Model) => {
+	const docs = personas.filter((p) => texts[p] && !premises.includes(p));
+	return docs.reduce((n, p) => n + texts[p].length, 0) < roomFor(premises, texts, model) / 3 ? [...premises, ...docs] : premises;
+};
+
+async function reviewChanges(changes: Change[], texts: Snapshot, docs: Doc[], personas: string[], signal: AbortSignal): Promise<void> {
 	const subject = state.subject;
 	const model = await resolveModel();
 	const near = affected(changes, docs);
 	const changed = changes.map((c) => c.path).filter((p) => texts[p] !== undefined);
-	const fixed = [...new Set([...PREMISES, ...changed])].filter((p) => texts[p]);
+	const fixed = always([...new Set([...PREMISES, ...changed])].filter((p) => texts[p]), personas, texts, model);
 	const others = Object.keys(texts).filter((p) => !fixed.includes(p) && !near.includes(p) && hasContent(texts[p]));
 	const groups = batches(fixed, [...near.filter((p) => !fixed.includes(p)), ...others], texts, model);
 	const what = changes.length === 1 && changes[0].variables.length ? list(changes[0].variables.map((v) => v.key)) : list(changed.map((p) => titleOf(p, docs)));
@@ -334,7 +360,7 @@ async function reviewChanges(changes: Change[], texts: Snapshot, docs: Doc[], si
 	const task = `The person just changed this ("-" is what is no longer there and "+" what is new):\n\n${news}\n\nFind what clashes with that change, what would have to change for it, and whether it worsens the product. Do not report anything unrelated to the change.`;
 	const found = await ask({ by: GENERAL, look: GENERAL_LOOK, fixed }, groups, steps, texts, task, earlier, model, signal,
 		`Look at where it is used: ${near.length === 1 ? '1 place' : `${near.length} places`}`, subject);
-	await addFindings(found, earlier.map((p) => p.id));
+	await tell(found, earlier, `Review: ${subject}`, GENERAL);
 	await saveReviewed(texts);
 }
 
@@ -368,7 +394,8 @@ function codeGroups(docs: string[], files: string[], fixed: string[], texts: Sna
 
 async function compareAll(texts: Snapshot, docs: Doc[], who: Look, signal: AbortSignal): Promise<void> {
 	const model = await resolveModel();
-	const fixed = [...PREMISES, ...who.fixed].filter((p) => texts[p]);
+	const premises = PREMISES.filter((p) => texts[p]);
+	const fixed = CODE_LOOKS[who.by.id] || who.by.id === SKEPTIC.id ? always(premises, who.fixed, texts, model) : [...premises, ...who.fixed.filter((p) => texts[p])];
 	const groups = batches(fixed, Object.keys(texts).filter((p) => !fixed.includes(p) && hasContent(texts[p])), texts, model);
 	const steps = groups.map((g) => `Compare ${list(g.map((p) => titleOf(p, docs)))} against each other`);
 	const codeLook = CODE_LOOKS[who.by.id];
@@ -380,7 +407,7 @@ async function compareAll(texts: Snapshot, docs: Doc[], who: Look, signal: Abort
 	const earlier = (await listProposals()).filter((p) => ofReviewer(p, who.by) && p.quotes.every((q) => !isCode(q.path) || read.has(q.path)));
 	const first = `Read ${docs.length} documents${all ? ` and ${read.size === all ? all : `${read.size} of ${all}`} code files` : ''}`;
 	const found = await ask({ ...who, fixed }, [...groups, ...withCode], steps, texts, 'Review the whole project.', earlier, model, signal, first, '', codeLook);
-	await addFindings(found, earlier.map((p) => p.id), who.by.id === TECHNICAL.id);
+	await tell(found, earlier, 'Review of the whole project', who.by);
 	// The others do not look for what a change leaves behind: that review is still pending.
 	if (who.by.id === GENERAL.id) await saveReviewed(Object.fromEntries(Object.entries(texts).filter(([p]) => !isCode(p))));
 }
@@ -391,12 +418,13 @@ async function ask(
 ): Promise<NewProposal[]> {
 	const found: NewProposal[] = [];
 	const inCode: NewProposal[] = [];
-	const [rejected, language, all, questions] = await Promise.all([listRejected(), spokenLanguage(), listProposals(), listQuestions()]);
-	const others = all.filter((p) => !p.session && !p.rule && !earlier.some((e) => e.id === p.id));
+	const [rejected, accepted, language, all, questions] = await Promise.all([listRejected(), listAccepted(), spokenLanguage(), listProposals(), listQuestions()]);
+	const others = all.filter((p) => p.by && !earlier.some((e) => e.id === p.id));
 	const notes = [
 		earlier.length ? `Earlier notes. Repeat only the ones still true:\n${earlier.map((p) => `- ${p.title}`).join('\n')}` : '',
 		others.length ? `Already reported, do not repeat them:\n${others.map((p) => `- ${p.title}`).join('\n')}` : '',
 		questions.length ? `Already waiting for an answer of the person, do not repeat them:\n${questions.map((q) => `- ${q.title}`).join('\n')}` : '',
+		accepted.length ? `The person already accepted these, and the documents say it now; do not raise them again:\n${accepted.map((t) => `- ${t}`).join('\n')}` : '',
 		rejected.length ? `The person already rejected these notes; do not insist, even in other words:\n${rejected.map((r) => `- ${r.title}${r.quotes.map((q) => (q.text && !isCode(q.path) ? ` ("${q.text}")` : '')).join('')}`).join('\n')}` : ''
 	].filter(Boolean).join('\n\n');
 	for (const [i, whole] of groups.entries()) {

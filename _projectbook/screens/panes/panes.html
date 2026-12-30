@@ -45,7 +45,6 @@
   .pg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .pg-chip { min-height: 34px; padding: 0px 14px; font-size: 14px;  color: var(--text); background: none; border: 1px solid var(--border-strong); border-radius: 17px; }
   .pg-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-  div[role="status"].in-accepted-notice { position: sticky; top: 0px; z-index: 2; }
   .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; padding: 0px 10px;  background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
   .name.in-project-menu strong:where(.in-project-menu) { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name.in-project-menu > svg { flex: 0 0 auto; color: var(--text-dim); }
@@ -123,30 +122,6 @@
   .view.in-map-view { position: relative; height: 100%; overflow: hidden; }
   .side.in-map-view { position: absolute; top: 0px; right: 0px; bottom: 0px; max-width: 100%; padding: 12px 12px 12px 0px; }
   .side.full.in-map-view { padding-left: 12px; }
-  section.in-proposal-talk { display: grid; grid-template-columns: minmax(0px, 1fr); gap: 12px; min-width: 0px; padding-top: 12px; border-top: 1px solid var(--border); }
-  p.in-proposal-talk { margin: 0px; }
-  h3.in-proposal-talk { display: flex; align-items: center; gap: 8px; margin: 0px 0px 2px; font-size: 15px; }
-  .help.in-proposal-talk { font-size: 13px; color: var(--text-dim); }
-  article.in-proposal-card { display: grid; grid-template-columns: minmax(0px, 1fr); gap: 12px; padding: 14px 18px; border-radius: 12px; min-width: 0px; }
-  .text.in-proposal-card { min-width: 0px; overflow-wrap: anywhere; }
-  .kind.in-proposal-card { font-size: 13px; font-weight: 600; }
-  .by.in-proposal-card { margin-left: 5px; font-size: 13px; color: var(--text-dim); }
-  h2.in-proposal-card { margin: 2px 0px 4px; font-size: 17px; }
-  p.in-proposal-card { margin: 0px; font-size: 14px; }
-  ul.in-proposal-card { margin: 0px; padding-left: 18px; font-size: 14px; }
-  .change.in-proposal-card { display: grid; grid-template-columns: minmax(0px, 1fr); gap: 10px; min-width: 0px; }
-  .versions.in-proposal-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-  .versions.in-proposal-card p:where(.in-proposal-card) { min-width: 0px; overflow-wrap: anywhere; }
-  .versions.in-proposal-card span:where(.in-proposal-card) { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
-  .build.in-proposal-card { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
-  .build.in-proposal-card svg { flex: 0 0 auto; color: var(--accent-text); }
-  .decide.in-proposal-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 18px; }
-  .decide.in-proposal-card > div:where(.in-proposal-card) { display: grid; align-content: start; gap: 5px; }
-  .decide.in-proposal-card .btn:where(.in-proposal-card) { justify-self: start; min-width: 110px; justify-content: center; }
-  small.in-proposal-card { font-size: 13px; line-height: 18px; color: var(--text-dim); overflow-wrap: anywhere; }
-  .page.in-review-view > * { max-width: 1060px; }
-  .filter.in-review-view { margin-bottom: 14px; }
-  .cause.in-review-view { margin: 0px 0px 4px; font-size: 13px; }
   .screen.in-variables-view { display: flex; flex-direction: column; height: 100%; padding: 18px 24px 10px; }
   h1.in-variables-view { margin: 0px; font-size: 26px; }
   .pg-head.in-variables-view { align-items: center; }
@@ -196,7 +171,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
       <span class="meta in-app-frame">Game</span>
-      <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat</button>
+      <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat <b style="min-width: 20px; padding: 0 5px; font-size: 12px; line-height: 20px; text-align: center; color: var(--bg); background: var(--accent); border-radius: 10px;">2</b></button>
     </header>
     <nav aria-label="Main" class="in-app-frame">
       <a class="in-app-frame" href="#" title="Map">
@@ -215,12 +190,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
         <span class="in-app-frame">Variables</span>
       </a>
-      <a class="in-app-frame" href="#" title="Review" aria-current="page">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
-        <span class="in-app-frame">Review</span>
-        <b class="strong in-app-frame">2<span class="sr in-app-frame">pending</span></b>
-      </a>
-      <a class="in-app-frame" href="#" title="Questions">
+      <a class="in-app-frame" href="#" title="Questions" aria-current="page">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
         <span class="in-app-frame">Questions</span>
       </a>
@@ -247,7 +217,7 @@
         <div class="workspace in-workspace">
           <section class="in-workspace" aria-label="Pane 1" style="left: 0%; top: 0%; width: 57.5%; height: 100%;">
             <div class="strip in-pane-frame">
-              <span class="label in-pane-frame">Review</span>
+              <span class="label in-pane-frame">Questions</span>
               <button class="tool in-pane-frame" aria-label="Split side by side" title="Split side by side">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg>
               </button>
@@ -259,70 +229,27 @@
               </button>
             </div>
             <div class="content in-pane-frame">
-              <div class="page in-review-view">
-                <div class="page-head pg-head in-review-view">
-                  <div class="in-review-view">
-                    <h1 class="in-review-view">Review</h1>
-                    <p class="in-review-view">What the AI found when reviewing your project. Nothing changes until you accept it.</p>
+              <div class="page">
+                <div class="page-head">
+                  <h1>Questions</h1>
+                  <p>What the AI still doubts about your project. Your answer is written in its document.</p>
+                </div>
+                <h2 style="font-size: 17px;">Before starting</h2>
+                <article class="panel" style="display: grid; gap: 12px; padding: 16px 18px;">
+                  <div>
+                    <h3 style="margin: 0; font-size: 16px;">What does the large battery of the shop give?</h3>
+                    <p class="muted" style="margin: 4px 0 0; font-size: 14px;">The normal one lasts 60 seconds and the one you buy, 50.</p>
                   </div>
-                  <button class="btn in-review-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg> Review the whole project</button>
-                </div>
-                <div role="status" class="in-accepted-notice"></div>
-                <div class="pg-chips filter in-review-view" role="group" aria-label="Show the notes of">
-                  <button class="pg-chip in-review-view" aria-pressed="true">All 2</button>
-                  <button class="pg-chip in-review-view" aria-pressed="false">General 1</button>
-                  <button class="pg-chip in-review-view" aria-pressed="false">Skeptic 1</button>
-                </div>
-                <ul class="pg-list in-review-view">
-                  <li class="in-review-view">
-                    <p class="cause muted in-review-view">Because of the change in lighthouse.battery</p>
-                    <article class="panel in-proposal-card">
-                      <div class="text in-proposal-card">
-                        <span class="kind in-proposal-card" style="color: var(--danger);">Conflict</span><span class="by in-proposal-card">· General</span>
-                        <h2 class="in-proposal-card">The large battery in the shop is worse than the normal one</h2>
-                        <p class="muted in-proposal-card">The normal one lasts 60 seconds and the one you buy, 50. Nobody would buy it.</p>
-                      </div>
-                      <ul class="in-proposal-card">
-                        <li class="in-proposal-card"><a title="See side by side, where it says so" class="in-proposal-card" href="#">Energy</a>: <q class="in-proposal-card">The battery lasts 60 seconds</q></li>
-                        <li class="in-proposal-card"><a title="See side by side, where it says so" class="in-proposal-card" href="#">Shop</a>: <q class="in-proposal-card">The large battery lasts 50 seconds</q></li>
-                      </ul>
-                      <section class="change in-proposal-card" aria-label="Proposed change">
-                        <div class="versions in-proposal-card">
-                          <p role="status" class="in-proposal-card">Changed as you asked: "I want something other than seconds"</p>
-                          <span class="in-proposal-card"><button class="btn ghost icon in-proposal-card" aria-label="Previous version" title="Previous version"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button> Version 2 of 2 <button class="btn ghost icon in-proposal-card" aria-label="Next version" title="Next version" disabled=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></span>
-                        </div>
-                        <div class="diff in-diff">
-                          <div class="file in-diff"><a title="See side by side, where it changes" class="in-diff" href="#">economy/shop/shop.md</a></div>
-                          <div class="lines in-diff">
-                            <div class="del in-diff"><span class="in-diff" aria-label="Removed">−</span> The large battery lasts 50 seconds</div>
-                            <div class="add in-diff"><span class="in-diff" aria-label="Added">+</span> The quick recharge fills the battery in 2 seconds</div>
-                          </div>
-                        </div>
-                        <p class="build in-proposal-card"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path><path d="m18 15 4-4"></path><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"></path></svg> This only changes the document. What it says still has to be built.</p>
-                        <div class="decide in-proposal-card">
-                          <div class="in-proposal-card">
-                            <button class="btn primary in-proposal-card">Accept</button>
-                            <small class="in-proposal-card">Writes this change in Shop.</small>
-                          </div>
-                          <div class="in-proposal-card">
-                            <button class="btn in-proposal-card">Reject</button>
-                            <small class="in-proposal-card">It is not a problem. Everything stays as it is, and it does not come back while the text is the same.</small>
-                          </div>
-                          <div class="in-proposal-card">
-                            <button class="btn in-proposal-card">Decide later</button>
-                            <small class="in-proposal-card">Everything stays as it is for now. It goes to Questions, with answers to choose from.</small>
-                          </div>
-                        </div>
-                      </section>
-                      <section class="in-proposal-talk">
-                        <div class="in-proposal-talk">
-                          <h3 class="in-proposal-talk"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg> Want it another way?</h3>
-                          <p class="help in-proposal-talk">Tell the AI what to change: the new version appears above, to accept or reject it. You can also ask before deciding.</p>
-                        </div>
-                      </section>
-                    </article>
-                  </li>
-                </ul>
+                  <div style="padding: 9px 12px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius);">A quick recharge, in 2 seconds</div>
+                  <div style="padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius);">It lasts 90 seconds</div>
+                  <div style="display: flex; gap: 8px;">
+                    <button class="btn primary">Write this answer</button>
+                    <button class="btn">Ask the AI</button>
+                  </div>
+                </article>
+                <article class="panel" style="margin-top: 12px; padding: 14px 18px;">
+                  <h3 style="margin: 0; font-size: 16px;">Can a night be repeated?</h3>
+                </article>
               </div>
             </div>
           </section>
@@ -340,9 +267,6 @@
                 </button>
                 <button class="tool in-pane-frame" aria-label="Variables" title="Variables">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
-                </button>
-                <button class="tool in-pane-frame" aria-label="Review" title="Review">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
                 </button>
                 <button class="tool in-pane-frame" aria-label="Questions" title="Questions">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
@@ -503,9 +427,6 @@
                 </button>
                 <button class="tool in-pane-frame" aria-label="Variables" title="Variables" aria-current="page">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
-                </button>
-                <button class="tool in-pane-frame" aria-label="Review" title="Review">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
                 </button>
                 <button class="tool in-pane-frame" aria-label="Questions" title="Questions">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>

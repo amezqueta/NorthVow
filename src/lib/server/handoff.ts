@@ -118,7 +118,7 @@ export function compile(s: Sources): string {
 
 export async function findIssues(s: Sources): Promise<Issue[]> {
 	const issues: Issue[] = [];
-	const add = (check: IssueCheck, blocking: boolean, text: string, href: string) => issues.push({ check, blocking, text, href });
+	const add = (check: IssueCheck, blocking: boolean, text: string, href: string, finding?: Issue['finding']) => issues.push({ check, blocking, text, href, ...(finding ? { finding } : {}) });
 	const doc = pageOf;
 	const edit = '/project';
 	const { brief } = s;
@@ -128,7 +128,8 @@ export async function findIssues(s: Sources): Promise<Issue[]> {
 	if (!brief.done) add('Project defined', false, 'It is not said what "done" means.', edit);
 
 	for (const p of s.proposals) {
-		if (p.kind === 'conflict') add('Conflicts resolved', true, `Unresolved: ${p.title}`, `/review?quote=${p.id}`);
+		// The ones left for later are among the questions.
+		if (p.kind === 'conflict' && !p.later) add('Conflicts resolved', true, `Unresolved: ${p.title}`, '/', { id: p.id, session: p.session });
 	}
 	for (const q of s.questions) {
 		add('Questions resolved', q.blocks, `Unanswered: ${q.title}`, `/questions?quote=${encodeURIComponent(q.title)}`);

@@ -114,6 +114,8 @@ export interface Question {
 	talk?: string;
 	/** The design it was asked about, and what had been asked for: answering it redoes it. */
 	design?: { path: string; request: string };
+	/** Finding of a review it comes from: they are decided together. */
+	finding?: string;
 }
 
 export interface ValidationCheck {
@@ -160,39 +162,19 @@ export interface Proposal {
 	replaces?: string;
 	/** The person's change that caused it, or empty if it comes from a full review or the chat. */
 	cause: string;
-	/** Who raised it in a review. Without it, the general one. */
+	/** Who raised it in a review. Without it, it comes from a conversation. */
 	by?: Reviewer;
 	/** The change asks for something the product may not do yet: accepting it does not build it. Unknown if the AI did not say. */
 	builds?: boolean;
-	/** Chat conversation where it was proposed. */
+	/** Chat thread where it is decided. */
 	session: string | null;
-	/** What the person asked to decide. Goes with the proposal. */
-	talk?: ProposalAnswer[];
+	/** The person changed it by talking it over in its thread. */
+	talked?: boolean;
+	/** Left for later: it also waits in Questions. */
+	later?: boolean;
 	/** The text has changed since then: the change no longer fits, or the quoted phrase is gone. unread: it leans on code the AI no longer reads. */
 	stale?: 'change' | 'quote' | 'unread';
 }
-
-export interface ProposalAnswer {
-	id: string;
-	question: string;
-	answer: string;
-	/** Another solution that can be accepted instead of the initial one. */
-	edits: Edit[];
-	/** The proposed rule, worded another way. */
-	rule?: { title: string; fields: Record<string, string> };
-	/** It proposed a change that does not fit the documents. */
-	failed?: boolean;
-	/** It fit, but the text has changed since then. */
-	stale?: boolean;
-	/** Answers to choose from, if it ends by asking something. */
-	options?: string[];
-}
-
-/** SSE events of POST /api/proposals/ask. */
-export type AskEvent =
-	| { type: 'delta'; text: string }
-	| { type: 'done'; proposals: Proposal[] }
-	| { type: 'error'; message: string };
 
 export interface ReviewStep {
 	text: string;
@@ -216,6 +198,8 @@ export interface ReviewState {
 	error: string;
 	/** There are changes that have not been reviewed yet. */
 	waiting: boolean;
+	/** Chat thread with what the last review found. */
+	thread: string | null;
 }
 
 export interface ToolRun {
@@ -246,6 +230,8 @@ export interface ChatMessage {
 	options?: string[];
 	/** It speaks of proposing something, but it proposed nothing and nothing waits to be accepted. */
 	unproposed?: boolean;
+	/** Id of the finding it tells: it is decided inside this message. */
+	finding?: string;
 	error?: string;
 }
 
@@ -254,6 +240,8 @@ export interface ChatSessionMeta {
 	title: string;
 	/** Id of the personality it runs with. null: the standard one. */
 	personality: string | null;
+	/** Who reviewed, if the thread comes from a review: it runs with that reviewer. */
+	by: Reviewer | null;
 	/** If it is a subsection, id of the conversation it hangs from. */
 	parentId: string | null;
 	createdAt: string;
@@ -310,6 +298,8 @@ export interface Issue {
 	text: string;
 	/** App page where it is fixed. */
 	href: string;
+	/** It is decided in the chat, in the thread of this finding. */
+	finding?: Pick<Proposal, 'id' | 'session'>;
 }
 
 export interface Handoff {

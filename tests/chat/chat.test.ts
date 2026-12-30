@@ -77,6 +77,7 @@ after(async () => {
 	server.close();
 	await rm(root, { recursive: true, force: true });
 });
+const clear = async () => proposals.addFindings([], (await proposals.listProposals()).map((p) => p.id), '', async () => {});
 beforeEach(() => { replies = []; requests = []; closed = 0; });
 
 async function turn(id: string, text: string, signal = new AbortController().signal, onEvent?: (e: ChatEvent) => void) {
@@ -350,7 +351,7 @@ test('a change written in the answer instead of proposed becomes a proposal', as
 	// Explaining it again proposes nothing twice, and one that does not fit goes back to the model.
 	replies = [use('edit_file', { path: target, current_text: '- Other.', new_text: '- Other. More.', reason: 'r' }), say(`In ${target}\ncurrent_text: - Other.\nnew_text: - Other. More.\n\nThat is it.`)];
 	await turn(s.id, 'More');
-	assert.equal((await proposals.listProposals()).find((p) => p.id === change.id)!.edits.length, 2);
+	assert.equal((await proposals.listProposals()).find((p) => p.id === change.id)!.edits.map((e) => e.after).join(), '- Other. More.', 'a change on top of another is a single one');
 	assert.match((await last()).content, /^In vision\/vision\.md\n\nThat is it\.$/);
 	replies = [say(`In ${target}\ncurrent_text: not there\nnew_text: x`), say('It could not be done.')];
 	await turn(s.id, 'Again');
@@ -610,7 +611,13 @@ test('review: it starts by itself on each change, says what it does and does not
 	assert.equal(review.reviewState().status, 'idle');
 	assert.match(review.reviewState().thinking, /^Comparing the vision\.{5000}$/, 'all of it can still be read when it finishes');
 	assert.ok(review.reviewState().steps.every((s) => s.state === 'done'));
-	assert.deepEqual((await proposals.listProposals()).map((p) => p.title), [finding.title]);
+	const [told] = await proposals.listProposals();
+	assert.equal(told.title, finding.title);
+	// It arrives as a thread of its own, where it is decided.
+	const thread = await sessions.loadSession(review.reviewState().thread!);
+	assert.deepEqual([told.session, thread.title, thread.by?.name], [thread.id, 'Review: Vision', 'General']);
+	assert.deepEqual(thread.messages.map((m) => [m.role, m.finding]), [['assistant', told.id]]);
+	assert.match(thread.messages[0].content, /^\*\*The cloud clashes with the files\*\*\n\nm\n\n- \[vision\/vision\.md\]\(.*\): "The documents are stored/);
 	assert.match(requests[0].messages[1].content, /\+ - \*\*The documents are stored in the cloud\.\*\*/);
 	assert.match(requests[0].messages[1].content, /path="data\/data\.md"/);
 	await review.pokeReview();
@@ -623,6 +630,7 @@ test('review: it starts by itself on each change, says what it does and does not
 	await review.retryReview();
 	await review.reviewDone();
 	assert.deepEqual(await proposals.listProposals(), []);
+	assert.equal(review.reviewState().thread, thread.id, 'finding nothing opens no thread');
 });
 
 test('review: stop, and server down without losing what is pending', { timeout: 20_000 }, async () => {
@@ -657,7 +665,7 @@ test('review: stop, and server down without losing what is pending', { timeout: 
 /** After a review it looks for changes once more: writing meanwhile would start another one. */
 const settled = () => new Promise((r) => setTimeout(r, 150));
 
-test('reviewers: each one looks its own way and keeps only its own notes', { timeout: 20_000 }, async () => {
+test('reviewers: each one looks its own way and keeps only its own findings', { timeout: 20_000 }, async () => {
 	const { createFolder, writeProjectFile } = await import('#lib/server/files.ts');
 	await createFolder('personas', 'Nobody yet', '');
 	await createFolder('personas', 'Night Owl', 'Works at three in the morning');
@@ -679,8 +687,8 @@ test('reviewers: each one looks its own way and keeps only its own notes', { tim
 		await review.reviewDone();
 		return { name, system: requests[0].messages[0].content as string, user: requests[0].messages[1].content as string };
 	};
-	const notes = async () => (await proposals.listProposals()).filter((p) => !p.session).map((p) => [p.by?.name, p.title]);
-	await proposals.addFindings([], (await proposals.listProposals()).map((p) => p.id));
+	const notes = async () => (await proposals.listProposals()).filter((p) => p.by).map((p) => [p.by?.name, p.title]);
+	await clear();
 
 	const general = await run('general', 'One');
 	assert.deepEqual([general.name, /If there are personas, check it/.test(general.system)], ['', true]);
@@ -691,8 +699,11 @@ test('reviewers: each one looks its own way and keeps only its own notes', { tim
 	assert.match((await run('technical', 'Hard')).system, /experienced engineer/);
 	assert.match((await run('skeptic', 'Nobody asks for it')).system, /does not believe/);
 	assert.deepEqual(await notes(), [['General', 'One'], ['Night Owl', 'Too bright'], ['Technical', 'Hard'], ['Skeptic', 'Nobody asks for it']]);
+	const [{ id, session }] = (await proposals.listProposals()).filter((p) => p.by?.name === 'Night Owl');
 	await run('personas/night-owl', 'Still bright');
-	assert.deepEqual(await notes(), [['General', 'One'], ['Technical', 'Hard'], ['Skeptic', 'Nobody asks for it'], ['Night Owl', 'Still bright']]);
+	assert.deepEqual(await notes(), [['General', 'One'], ['Technical', 'Hard'], ['Skeptic', 'Nobody asks for it'], ['Night Owl', 'Too bright']]);
+	assert.ok((await proposals.listProposals()).some((p) => p.id === id && p.session === session), 'what is still true stays in the thread that told it');
+	assert.match(((await review.asReviewer({ id: 'personas/night-owl', name: 'Night Owl' }))!).prompt, /persona described[\s\S]*Hates bright screens/);
 
 	// What the technical one brings without a change to accept is a question, and it is not asked twice.
 	const { listQuestions, removeQuestion } = await import('#lib/server/questions.ts');
@@ -725,7 +736,7 @@ test('reviewers: each one looks its own way and keeps only its own notes', { tim
 	await review.reviewDone();
 	assert.equal(review.reviewState().status, 'idle');
 
-	await proposals.addFindings([], (await proposals.listProposals()).map((p) => p.id));
+	await clear();
 	const { removePath } = await import('#lib/server/files.ts');
 	await settled();
 	await removePath('personas/nobody-yet');
@@ -736,108 +747,64 @@ test('reviewers: each one looks its own way and keeps only its own notes', { tim
 	await settled();
 });
 
-test('asking about a warning: it answers, offers another solution and that one is accepted', async () => {
-	const discuss = await import('#lib/server/llm/discuss.ts');
+test('a finding is talked over in its thread, and what is agreed there is what gets accepted', async () => {
 	const target = 'vision/vision.md';
 	const original = await read(target);
-	const line = original.split('\n').find((l) => l && !l.includes(':') && !/^[-#]/.test(l) && original.split(l).length === 2)!;
-	const finding = { kind: 'friction' as const, title: 'Note', why: 'm', quotes: [{ path: target, text: line }], edits: [{ path: target, before: line, after: 'First.' }] };
-	await proposals.addFindings([finding], (await proposals.listProposals()).map((p) => p.id));
-	const { id } = (await proposals.listProposals())[0];
-	const ask = (q: string, onDelta = (_: string) => {}) => discuss.askAbout(id, q, new AbortController().signal, onDelta);
-	const block = (before: string, after: string) => '\n\n```json\n' + JSON.stringify([{ path: target, before, after }]) + '\n```';
+	const [line, other] = original.split('\n').filter((l) => l && !l.includes(':') && !/^[-#]/.test(l) && original.split(l).length === 2);
+	const finding = { kind: 'friction' as const, title: 'First note', why: 'm', by: { id: 'skeptic', name: 'Skeptic' }, quotes: [{ path: target, text: line }], edits: [{ path: target, before: line, after: 'First.' }] };
+	await clear();
+	const thread = crypto.randomUUID();
+	await proposals.addFindings([finding, { ...finding, title: 'Second note', kind: 'conflict', quotes: [], edits: [] }], [], thread, (fresh) => sessions.createThread(thread, 'Review', finding.by, fresh));
+	const [first, second] = await proposals.listProposals();
+	const say2 = async (text: string, about: string | null, ...answers: Reply[]) => {
+		replies = answers;
+		requests = [];
+		await (await agent.startTurn(thread, text, new AbortController().signal, [], [], about))(() => {});
+	};
 
-	replies = [say('I would leave it.'), say('Better this way.' + block(line, 'Second.')), say('Try this.' + block('not there', 'x')), say('Same.' + block(line, 'First.'))];
-	let streamed = '';
-	await ask(' Why? ', (t) => (streamed += t));
-	assert.equal(streamed, 'I would leave it.');
-	await ask('Give me another');
-	await ask('And another');
-	const talk = (await ask('And one more?'))[0].talk!;
-	assert.deepEqual(talk.map((t) => [t.question, t.answer, t.edits.map((e) => e.after), !!t.failed]), [
-		['Why?', 'I would leave it.', [], false], ['Give me another', 'Better this way.', ['Second.'], false],
-		['And another', 'Try this.', [], true], ['And one more?', 'Same.', [], false]
-	]);
-	assert.match(requests[1].messages[0].content, /Change already proposed: .*First/);
-	assert.deepEqual(requests[1].messages.slice(1).map((m) => m.content), ['Why?', 'I would leave it.', 'Give me another']);
-	assert.equal(await read(target), original, 'asking changes nothing');
+	// The review spoke first: what the model receives alternates all the same, with the reviewer that found it.
+	await say2('Why?', first.id, say('I would leave it.'));
+	assert.deepEqual(requests[0].messages.map((m) => m.role), ['system', 'user', 'assistant', 'user']);
+	assert.match(requests[0].messages[0].content, /In this conversation you are "Skeptic"[\s\S]*does not believe/);
+	assert.match(requests[0].messages.at(-1).content, /Finding \(friction\) "First note"[\s\S]*First\.[\s\S]*now talks about the finding "First note"/);
 
-	// With a question it offers answers; next to a change to accept they are not asked for.
-	replies = [say('Which one?\n```options\nThe first\nThe second\n```'), say('Which one?'), say('- A\n- B'), say('Better?' + block(line, 'Third.'))];
-	await ask('Q1');
-	await ask('Q2');
-	assert.deepEqual((await ask('Q3'))[0].talk!.slice(-3).map((t) => [t.answer, t.options]), [
-		['Which one?', ['The first', 'The second']], ['Which one?', ['A', 'B']], ['Better?', undefined]
-	]);
-	assert.match(requests.at(-1)!.messages.at(-4).content, /```options\nThe first/);
+	// Another solution changes that finding, on top of what it already said, and it is still a single change.
+	await say2('Another way', first.id, use('read_file', { path: target }), use('edit_file', { path: target, current_text: 'First.', new_text: 'Second.', reason: 'r' }), say('Below.'));
+	assert.match(requests[1].messages.at(-1).content, /First\./, 'it reads its change already made');
+	const now = async (id: string) => (await proposals.listProposals()).find((p) => p.id === id)!;
+	assert.deepEqual([(await now(first.id)).edits, (await now(first.id)).talked], [[{ path: target, before: line, after: 'Second.' }], true]);
 
-	// Another review that finds it again does not lose the conversation.
-	await proposals.addFindings([{ ...finding, title: 'The same note in other words' }], [id]);
-	assert.equal((await proposals.listProposals())[0].id, id);
+	// The other one knows nothing of it, and without saying which one it is a change apart.
+	assert.match(await proposals.draftText(target, thread, second.id), new RegExp(line.slice(0, 20).replace(/[^\w ]/g, '.')));
+	await say2('And this', null, use('edit_file', { path: target, current_text: other ?? line, new_text: 'Apart.', reason: 'r' }), say('Below.'));
+	assert.deepEqual([(await proposals.listProposals()).length, (await now(second.id)).edits], [3, []]);
 
-	await assert.rejects(ask('  '), /empty/);
-	await assert.rejects(discuss.askAbout('other', 'x', new AbortController().signal, () => {}), { status: 404 });
-	await assert.rejects(proposals.resolveProposal(id, true, talk[0].id), { status: 404 });
-	await proposals.resolveProposal(id, true, talk[1].id);
-	assert.equal(await read(target), original.replace(line, 'Second.'));
-	assert.deepEqual(await proposals.listProposals(), []);
+	// Another review that finds it again keeps what was agreed.
+	await proposals.addFindings([{ ...finding, title: 'In other words' }], [first.id], crypto.randomUUID(), async () => assert.fail('nothing new'));
+	assert.deepEqual((await now(first.id)).edits[0].after, 'Second.');
+	await proposals.resolveProposal(first.id, true);
+	assert.equal(await read(target), original.replace(line, () => 'Second.'));
+	assert.deepEqual(await proposals.listAccepted(), ['First note']);
+	await proposals.undoProposal(first.id);
+	await proposals.resolveProposal(first.id, false);
 
-	// Each version keeps what the earlier ones brought, also in other documents.
-	const [open, goal] = ['functions/functions.md', 'project.md'];
-	const [openWas, goalWas] = [await read(open), await read(goal)];
-	const say2 = (changes: object[]) => say('Done.\n\n```json\n' + JSON.stringify(changes) + '\n```');
-	await proposals.addFindings([{ ...finding, title: 'Several', quotes: [], edits: [] }], []);
-	const several = (await proposals.listProposals())[0].id;
-	const edits = async (q: string) => (await discuss.askAbout(several, q, new AbortController().signal, () => {}))[0].talk!.at(-1)!;
-	const files = (t: { edits: { path: string; after: string }[] }) => t.edits.map((e) => [e.path, e.after]);
-	const now = 'Second.';
-	replies = [
-		say2([{ path: target, before: now, after: 'Third.' }]),
-		say2([{ path: goal, before: '# ', after: '# x' }, { path: open, before: '# Functions', after: '# Functions\n\n- One.' }]),
-		say2([{ path: open, before: '# Functions', after: '# Functions\n\n- One.' }]),
-		say2([{ path: open, before: '# Functions', after: '# Functions\n\n- Two.' }]),
-		say2([{ path: target, drop: true }]),
-		say2([{ path: target, before: now, after: 'Fourth.' }])
-	];
-	assert.deepEqual(files(await edits('Give me another way to improve it')), [[target, 'Third.']]);
-	assert.equal((await edits('Badly aimed')).failed, true);
-	assert.deepEqual(files(await edits('And this too')), [[target, 'Third.'], [open, '# Functions\n\n- One.']]);
-	assert.deepEqual(files(await edits('Say two')), [[target, 'Third.'], [open, '# Functions\n\n- Two.']]);
-	assert.deepEqual(files(await edits('Leave the vision alone')), [[open, '# Functions\n\n- Two.']]);
-	assert.deepEqual(files(await edits('Give me another way to improve it')), [[target, 'Fourth.']]);
-	const saved = (await proposals.listProposals())[0].talk!;
-	await proposals.resolveProposal(several, true, saved[3].id);
-	assert.match(await read(target), /Third\./);
-	assert.match(await read(open), /# Functions\n\n- Two\./);
-	assert.equal(await read(goal), goalWas);
-	await proposals.undoProposal(several);
-	assert.equal(await read(open), openWas);
-	await proposals.resolveProposal(several, false);
-
-	// A rule is worded again whole; what the answer leaves out stays.
-	const rule = await proposals.proposeRule('Always save', { reason: 'nothing is lost', scope: 'src/**' });
-	replies = [say('Shorter.\n\n```json\n{"rule": "Save on closing", "reason": ""}\n```')];
-	const worded = (await discuss.askAbout(rule.id, 'Shorter', new AbortController().signal, () => {}))[0].talk![0];
-	assert.deepEqual([worded.answer, worded.rule], ['Shorter.', { title: 'Save on closing', fields: { reason: '', scope: 'src/**', check: '' } }]);
-	await proposals.resolveProposal(rule.id, true, worded.id);
-	assert.match(await read('rules.md'), /## Save on closing\n\n- Scope: `src\/\*\*`/);
-	await proposals.undoProposal(rule.id);
-	await proposals.resolveProposal(rule.id, false);
+	// Deleting the thread does not decide for the person: what waits moves to another one.
+	await sessions.removeSession(thread);
+	const home = (await sessions.listSessions()).find((s) => s.title === 'What still waits')!;
+	assert.deepEqual((await proposals.listProposals()).map((p) => p.session), [home.id, home.id]);
+	assert.equal((await sessions.loadSession(home.id)).messages.length, 2);
+	for (const p of await proposals.listProposals()) await proposals.resolveProposal(p.id, false);
 });
 
 test('language: the chosen one reaches chat, review and questions, and the documents stay in English', async () => {
-	const discuss = await import('#lib/server/llm/discuss.ts');
 	const prompts = async (title: string) => {
 		const s = await sessions.createSession(null);
-		await proposals.addFindings([{ kind: 'friction', title, why: 'w' }], []);
-		const note = (await proposals.listProposals()).find((p) => p.title === title)!;
-		replies = [say('Fine.'), say('Fine.'), say('[]')];
+		replies = [say('Fine.'), say('[]')];
 		requests = [];
-		await turn(s.id, 'Critique the project');
-		await discuss.askAbout(note.id, 'Why does it matter?', new AbortController().signal, () => {});
+		await turn(s.id, title);
 		await review.reviewAll();
 		await review.reviewDone();
-		assert.equal(requests.length, 3);
+		assert.equal(requests.length, 2);
 		return requests.map((r) => r.messages[0].content as string);
 	};
 	assert.deepEqual(await settings.readSettings(), { language: null, animations: 'system' });
@@ -904,7 +871,7 @@ test('reading the code: only what the person chose, never secrets, and the revie
 	const target = 'vision/vision.md';
 	const phrase = (await read(target)).split('\n').filter((l) => l && !/^(---|#|-|description)/.test(l))[0];
 	const note = (title: string, quote: string, changes: unknown[] = []) => ({ type: 'code', title, reason: 'r', quotes: [{ path: target, text: phrase }, { path: '../src/save.ts', text: quote }], changes });
-	await proposals.addFindings([], (await proposals.listProposals()).map((p) => p.id));
+	await clear();
 	requests = [];
 	replies = [say('[]'), say(JSON.stringify([note('The limit is 5', 'export const LIMIT = 5;', [{ path: '../src/save.ts', before: '5', after: '6' }]), note('Made up', 'const nothing = 1;')]))];
 	await review.reviewAll('general');
@@ -928,8 +895,7 @@ test('reading the code: only what the person chose, never secrets, and the revie
 	replies = [say('[]'), say('Fine.')];
 	await review.reviewAll('general');
 	await review.reviewDone();
-	const discuss = await import('#lib/server/llm/discuss.ts');
-	await discuss.askAbout(found.id, 'Why does it matter?', new AbortController().signal, () => {});
+	await (await agent.startTurn(found.session!, 'Why does it matter?', new AbortController().signal, [], [], found.id))(() => {});
 	assert.doesNotMatch(JSON.stringify(requests), /LIMIT = 5/);
 	assert.equal((await proposals.viewProposals()).length, 1);
 
@@ -1070,7 +1036,7 @@ test('design: the whole screen with its look, and then only the marked element',
 	await writeFile(at, '<!doctype html><html><head><meta name="projectbook-size" content="phone"></head><body><p>Hi</p></body></html>\n');
 	replies = [say('```html\n<!doctype html><html><head></head><body><p>Hello</p></body></html>\n```')];
 	await design.redoDesign(ask.path, { request: 'The map', question: 'Formal or close?', answer: 'Close' }, signal);
-	assert.match(requests.at(-1)!.messages[1].content, /390 pixels wide[\s\S]*You asked: Formal or close\?\nThe person answers: Close/);
+	assert.match(requests.at(-1)!.messages[1].content, /375 pixels wide[\s\S]*You asked: Formal or close\?\nThe person answers: Close/);
 	const [redone] = (await readDesign(ask.path)).drafts;
 	assert.deepEqual([redone.request, /content="phone".*<p>Hello/.test(redone.html), (await readFile(at, 'utf8')).includes('Hello')], ['The map', true, false], 'it waits as a proposal');
 	await dropDraft(ask.path, redone.id);

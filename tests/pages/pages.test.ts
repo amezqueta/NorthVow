@@ -12,6 +12,7 @@ import { citeValue, linkName, looseValues, mentionsOf, namesIn, valuesIn } from 
 import { optionsFor, replaced, typingAt } from '../../src/lib/complete.ts';
 import { cleanCss, dropSpot, freeDesign, hexColor, readAnswer, readTokens, relinkStyle, setToken, styleHref, visibleLines } from '../../src/lib/design.ts';
 import { claimsDone, mayClaim } from '../../src/lib/claims.ts';
+import { elementAt, linesOf, spansOf } from '../../src/lib/markup.ts';
 import { PERSONALITIES } from '../../src/lib/personalities.ts';
 import type { Doc, FolderNode, ProjectInfo, Proposal, Variable } from '../../src/lib/types.ts';
 
@@ -342,4 +343,32 @@ test('gallery: designs under their folders, with the proposed ones, and without 
 	const tree = designTree(folder('', [], [folder('a', ['a.md', 'a.png'], [folder('a/b', ['b.html', 'b.md'])]), folder('c', ['c.md']), folder('d', ['d.md'])]), ['d/d.html', 'a/b/b.html']);
 	assert.deepEqual(tree.children.map((f) => [f.path, f.count, f.designs]), [['a', 1, []], ['d', 1, ['d/d.html']]]);
 	assert.deepEqual(tree.children[0].children[0].designs, ['a/b/b.html']);
+});
+
+test('the code of a design leads to its elements and back', () => {
+	const html = [
+		'<!doctype html><html><head><style>b > i {}</style></head>',
+		'<body>',
+		'<!-- <p>not here</p> -->',
+		'<header title="a > b"><br><img src="x.png">',
+		'  <svg><path d="M1"/><g></g></svg>',
+		'  <h1>Shop</h1>',
+		'</header>',
+		'<main>',
+		'  <textarea><p>text</p></textarea>',
+		'  <p>One',
+		'</main>',
+		'</body></html>'
+	].join('\n');
+	assert.deepEqual(
+		spansOf(html).map((s) => [s.way.join(), html.slice(s.start, s.end).slice(0, 5)]),
+		[['0', '<head'], ['0,0', '<br>'], ['0,1', '<img '], ['0,2', '<svg>'], ['0,3', '<h1>S'], ['1', '<main'], ['1,0', '<text'], ['1,1', '<p>On']]
+	);
+	assert.deepEqual(linesOf(html, [0]), { from: 3, to: 6 });
+	assert.deepEqual(linesOf(html, [0, 3]), { from: 5, to: 5 });
+	assert.equal(linesOf(html, [7]), null);
+	assert.deepEqual(elementAt(html, html.indexOf('Shop')), [0, 3]);
+	// A line with nothing of its own belongs to the one around it.
+	assert.deepEqual(elementAt(html, html.indexOf('</header>')), [0]);
+	assert.equal(elementAt(html, 0), null);
 });

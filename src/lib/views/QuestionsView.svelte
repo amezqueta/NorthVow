@@ -9,6 +9,7 @@
 	import { appear } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { redoing } from '#lib/state/redoing.svelte.ts';
+	import { review } from '#lib/state/review.svelte.ts';
 	import type { Question } from '#lib/types.ts';
 
 	const here = getHere();
@@ -36,6 +37,8 @@
 		settled = { question, answer };
 		opened = undefined;
 		void project.refresh();
+		// A finding left for later goes with its question.
+		void review.load();
 		if (answer) redoing.start(question, answer);
 	}
 	async function undo() {
@@ -45,7 +48,7 @@
 			redoing.drop(settled.question.id);
 			opened = settled.question.id;
 			settled = null;
-			await project.refresh();
+			await Promise.all([project.refresh(), review.load()]);
 		} catch (e) {
 			if (settled) settled.error = errorMessage(e);
 		}

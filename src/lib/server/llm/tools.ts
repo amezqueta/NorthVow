@@ -85,7 +85,7 @@ function page(own: string, from: number): string {
 
 export interface ToolOutput {
 	result: string;
-	/** Has left something to accept in Review. */
+	/** Has left something to accept. */
 	proposed: boolean;
 	/** Path of the design it proposed, which is accepted in its editor. */
 	design?: string;
@@ -103,15 +103,16 @@ function str(args: Args, key: string, optional = false): string {
 const clean = (path: string) => posix.normalize(path.replace(/\\/g, '/')).replace(/^\/+/, '');
 
 /** What the file would say with what is already proposed in this conversation. Empty if it does not exist. */
-async function currentDraft(path: string, session: string | null): Promise<string> {
+async function currentDraft(path: string, session: string | null, about: string | null): Promise<string> {
 	// A wrong rule repeats in all work sessions: it goes through its own tool.
 	if (path.replace(/[. ]+$/, '').toLowerCase() === ENTRY_DOCS.rules.path) throw new Error('You cannot write to rules.md. Use propose_rule.');
 	if (!/\.(md|json)$/i.test(path)) throw new Error('You can only propose changes in .md files, .html designs and variables.json.');
 	await assertWritable(path);
-	return draftText(path, session);
+	return draftText(path, session, about);
 }
 
-export async function runTool(name: string, args: Args, session: string | null = null): Promise<ToolOutput> {
+/** about: finding of a review the person talks about. */
+export async function runTool(name: string, args: Args, session: string | null = null, about: string | null = null): Promise<ToolOutput> {
 	const read = (result: string): ToolOutput => ({ result, proposed: false });
 	const drawn = (path: string): ToolOutput => ({ result: `Proposed the design ${path}. It opens in the editor, where the person sees it drawn and accepts it.`, proposed: true, design: path });
 	const proposed = (result: string): ToolOutput => ({ result: `${result} The person still has to accept it.`, proposed: true });
@@ -124,7 +125,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 				const [{ html }, draft] = await Promise.all([readDesign(path), draftOf(path, session)]);
 				if (draft || html) return read(page((draft?.html ?? html)!, Math.max(1, Number(args.from_line) || 1)));
 			}
-			const draft = /\.md$/i.test(path) ? await draftText(path, session) : '';
+			const draft = /\.md$/i.test(path) ? await draftText(path, session, about) : '';
 			const file = await readProjectFile(path).catch((e) => {
 				// It may be a file it just proposed itself.
 				if (draft && e?.code === 'ENOENT') return null;
@@ -132,7 +133,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 			});
 			if (file?.type === 'image') return read('It is an image: there is no text to read.');
 			const from = Math.max(1, Number(args.from_line) || 1);
-			const own = draft || (file?.type === 'variables' ? await draftText(path, session) : file!.raw);
+			const own = draft || (file?.type === 'variables' ? await draftText(path, session, about) : file!.raw);
 			return read(page(own, from));
 		}
 		case 'write_file': {
@@ -142,9 +143,9 @@ export async function runTool(name: string, args: Args, session: string | null =
 				await proposeDesign(path, str(args, 'reason', true) || `Draw ${posix.basename(path)}`, session, () => after);
 				return drawn(path);
 			}
-			const current = await currentDraft(path, session);
+			const current = await currentDraft(path, session, about);
 			if (current === after) throw new Error('The file already says that.');
-			await proposeEdit(session, current ? `Rewrite ${path}` : `Create ${path}`, str(args, 'reason', true), { path, before: current || null, after });
+			await proposeEdit(session, current ? `Rewrite ${path}` : `Create ${path}`, str(args, 'reason', true), { path, before: current || null, after }, about);
 			return proposed(`Proposed ${path}.`);
 		}
 		case 'edit_file': {
@@ -164,18 +165,18 @@ export async function runTool(name: string, args: Args, session: string | null =
 				await proposeDesign(path, str(args, 'reason', true) || `Change ${posix.basename(path)}`, session, (now) => change(lf(now)));
 				return drawn(path);
 			}
-			change(await currentDraft(path, session));
-			await proposeEdit(session, `Change ${path}`, str(args, 'reason', true), { path, before, after });
+			change(await currentDraft(path, session, about));
+			await proposeEdit(session, `Change ${path}`, str(args, 'reason', true), { path, before, after }, about);
 			return proposed(`Proposed the change in ${path}.`);
 		}
 		case 'change_variable': {
 			const key = str(args, 'key').trim();
 			const { type: _, value } = parseValue(typeof args.value === 'string' ? args.value : JSON.stringify(args.value ?? ''));
-			const edit = variableEdit(await draftText(VARIABLES_PATH, session), key, {
+			const edit = variableEdit(await draftText(VARIABLES_PATH, session, about), key, {
 				value, unit: str(args, 'unit', true) || undefined, description: str(args, 'purpose', true) || undefined
 			});
 			if (!edit) throw new Error('The variable already has that value.');
-			await proposeEdit(session, `Change ${key}`, str(args, 'reason', true), edit);
+			await proposeEdit(session, `Change ${key}`, str(args, 'reason', true), edit, about);
 			return proposed(`Proposed ${key} = ${JSON.stringify(value)}.`);
 		}
 		case 'create_folder': {
@@ -183,11 +184,11 @@ export async function runTool(name: string, args: Args, session: string | null =
 			const name = slug(title);
 			if (!name) throw new Error('The name needs letters or numbers.');
 			const parent = clean(str(args, 'parent', true) || '.').replace(/^\.$/, '');
-			if (parent && !(await getProject()).paths.some((p) => p.startsWith(`${parent}/`)) && !(await draftText(`${parent}/${posix.basename(parent)}.md`, session))) {
+			if (parent && !(await getProject()).paths.some((p) => p.startsWith(`${parent}/`)) && !(await draftText(`${parent}/${posix.basename(parent)}.md`, session, about))) {
 				throw new Error(`The folder ${parent} does not exist.`);
 			}
 			const path = `${parent ? `${parent}/` : ''}${name}/${name}.md`;
-			if (await currentDraft(path, session)) throw new Error(`${path} already exists.`);
+			if (await currentDraft(path, session, about)) throw new Error(`${path} already exists.`);
 			const description = str(args, 'description');
 			await proposeEdit(session, `Create the folder «${title.trim()}»`, description, { path, before: null, after: newDoc(title, description) });
 			return proposed(`Proposed the folder ${path}.`);
