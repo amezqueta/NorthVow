@@ -3,6 +3,7 @@ import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import type { ChatEvent, ChatMessage, ToolRun } from '#lib/types.ts';
 import { personalityOf } from '#lib/personalities.ts';
+import { describeWhere } from '#lib/where.ts';
 import { listDrafts } from '#lib/server/design.ts';
 import { proposedIn } from '#lib/server/proposals.ts';
 import { answeredInChat } from '#lib/server/questions.ts';
@@ -24,8 +25,9 @@ type Emit = (event: ChatEvent) => void;
 /**
  * Prepares a turn. Whatever fails here (server down, conversation busy or too long) is returned as
  * an HTTP error and leaves no trace in the conversation. The returned function generates the answer and never throws.
+ * panes: what the person has in view, the pane used last first. It only counts for this turn, so it is not saved.
  */
-export async function startTurn(id: string, content: string, signal: AbortSignal): Promise<(emit: Emit) => Promise<void>> {
+export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = []): Promise<(emit: Emit) => Promise<void>> {
 	const release = await lockSession(id, signal);
 	try {
 		const session = await loadSession(id);
@@ -33,7 +35,8 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 		if (!session.messages.length) session.title = titleFrom(content);
 		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString() });
 		const tools = await toolsNow();
-		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), personalityOf(session.personality)), ...history(session, await proposalLog(session))];
+		const log = [describeWhere(panes), await proposalLog(session)].filter(Boolean).join('\n\n');
+		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), personalityOf(session.personality)), ...history(session, log)];
 		assertFits(messages, model, tools);
 		await saveSession(session);
 		await answeredInChat(id);

@@ -4,7 +4,9 @@ import { AppError, eventStream, readBody, route, text } from '#lib/server/http.t
 import { startTurn } from '#lib/server/llm/agent.ts';
 
 export const POST: RequestHandler = route(async ({ params, request }) => {
-	const content = text((await readBody(request)).content, 'content').trim();
+	const body = await readBody(request);
+	const content = text(body.content, 'content').trim();
 	if (!content) throw new AppError('The message is empty');
-	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal));
+	const panes = Array.isArray(body.panes) ? body.panes.filter((at) => typeof at === 'string') : [];
+	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes));
 });

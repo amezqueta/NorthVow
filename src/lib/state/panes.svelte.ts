@@ -14,6 +14,8 @@ class Panes {
 	/** The one the keyboard goes to: the last one touched. */
 	private touched = $state(1);
 	active = $derived((leaves(this.tree).find((l) => l.id === this.touched) ?? leaves(this.tree)[0]).id);
+	/** What is in view, the pane touched last first. */
+	inView = $derived(leaves(this.tree).toSorted((a, b) => Number(b.id === this.active) - Number(a.id === this.active)).map((l) => l.at));
 	/** The one that changes the left-hand menu. */
 	main = $derived(leaves(this.tree)[0]);
 	/** Increases when something is opened in a pane, to point at it again even if it was already there. */

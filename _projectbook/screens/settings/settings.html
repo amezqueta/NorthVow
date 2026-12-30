@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="projectbook-size" content="desktop">
+<title>Settings — Projectbook</title>
+<link rel="stylesheet" href="../../design.css">
+</head>
+<body>
+  <div style="max-width:720px; margin:0 auto; padding:28px 20px; display:flex; flex-direction:column; gap:22px;">
+
+    <h1 style="margin:0; font-size:22px;">Settings</h1>
+    <p class="muted" style="margin:0;">Saved on this computer, for this project.</p>
+
+    <!-- Language -->
+    <section class="card">
+      <h2 style="margin:0 0 6px; font-size:16px;">Language</h2>
+      <p class="muted" style="margin:0 0 12px;">The AI speaks to you in this language. Documents stay in English.</p>
+      <select class="input">
+        <option>Español</option>
+        <option>English</option>
+        <option>Português</option>
+      </select>
+    </section>
+
+    <!-- Server -->
+    <section class="card">
+      <h2 style="margin:0 0 6px; font-size:16px;">Server</h2>
+      <p class="muted" style="margin:0 0 14px;">Address, model and key. The key is stored in .cache and never shown again.</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <input class="input" placeholder="Server address">
+        <input class="input" placeholder="Model (first one is used if empty)">
+        <input class="input" type="password" placeholder="Key">
+      </div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="button" style="background:var(--accent); color:var(--on-accent); border-color:var(--accent);">Save</button>
+        <button class="button">Default server</button>
+      </div>
+    </section>
+
+    <!-- What the AI can read -->
+    <section class="card">
+      <h2 style="margin:0 0 6px; font-size:16px;">What the AI can read</h2>
+      <p class="muted" style="margin:0 0 14px;">It only reads the code, never changes it.</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <label style="display:flex; gap:10px; align-items:flex-start; padding:10px; border:1px solid var(--accent); border-radius:var(--radius-sm); background:var(--accent-soft);">
+          <input type="radio" name="read" checked="" style="margin-top:4px;">
+          <span><strong>Only the project book</strong><br><span class="muted">The documents of _projectbook. How every project starts.</span></span>
+        </label>
+        <label style="display:flex; gap:10px; align-items:flex-start; padding:10px; border:1px solid var(--border); border-radius:var(--radius-sm);">
+          <input type="radio" name="read" style="margin-top:4px;">
+          <span><strong>Also these folders</strong><br><span class="muted">The ones you choose, from the first two levels.</span></span>
+        </label>
+        <label style="display:flex; gap:10px; align-items:flex-start; padding:10px; border:1px solid var(--border); border-radius:var(--radius-sm);">
+          <input type="radio" name="read" style="margin-top:4px;">
+          <span><strong>The whole project</strong><br><span class="muted">Every folder.</span></span>
+        </label>
+      </div>
+    </section>
+
+  </div>
+</body></html>

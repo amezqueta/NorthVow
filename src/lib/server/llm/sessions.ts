@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ChatMessage, ChatSession, ChatSessionMeta } from '#lib/types.ts';
 import { cacheDir } from './cache.ts';
@@ -11,7 +11,7 @@ import { addQuestion, listQuestions } from '#lib/server/questions.ts';
 /**
  * A subsection stores in `inherited` a copy of the mother conversation (with whatever she had inherited)
  * as it was when it was created. The model receives it before the own messages; what is written afterwards
- * in the mother does not affect it, and resetting the subsection only erases its messages.
+ * in the mother does not affect it, nor does deleting her.
  */
 export interface StoredSession extends ChatSession {
 	inherited: ChatMessage[];
@@ -143,15 +143,13 @@ export async function leaveSession(id: string): Promise<void> {
 	}
 }
 
-export async function resetSession(id: string): Promise<StoredSession> {
+/** Deletes the whole conversation. What it proposed still waits in Review. */
+export async function removeSession(id: string): Promise<void> {
 	const release = await lockSession(id, new AbortController().signal);
 	try {
-		const session = await loadSession(id);
-		await keepQuestion(session);
-		session.messages = [];
-		session.title = emptyTitle(session.parentId);
-		await saveSession(session);
-		return session;
+		await keepQuestion(await loadSession(id));
+		// Windows rejects it while another process is reading the file; without recursive it would not try again.
+		await rm(await fileOf(id), { recursive: true, maxRetries: 5, retryDelay: 30 });
 	} finally {
 		release();
 	}

@@ -19,3 +19,4 @@ Dark interface with violet accents. The menu is on the left, the chat opens on t
 - [Panes](panes/panes.md): Several sections in view, arranged as the person wants
 - [Settings](settings/settings.md): Choose the language the AI talks in, its server and what it can read
 - [Projects](projects/projects.md): Go to another project without closing the open one
+- [Gallery](gallery/gallery.md): All the designs of the project in one place, as previews to open

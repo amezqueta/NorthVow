@@ -39,3 +39,7 @@ The address, the model and the key of the AI server are chosen here and saved on
 ## Acceptance criteria
 
 - A file out of what was chosen is not read even if the model asks for its exact path.
+
+## How it will look
+
+[Design of Settings](settings.html)

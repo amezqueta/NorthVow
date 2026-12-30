@@ -158,6 +158,39 @@ export function nameOf(el: Element): string {
 	return `${NAMES[el.localName] ?? 'Box'}${text && el.localName !== 'svg' ? ` "${text.length > 28 ? `${text.slice(0, 27)}…` : text}"` : ''}`;
 }
 
+/** A piece of the design in its hierarchy. */
+export interface Part {
+	way: number[];
+	name: string;
+	depth: number;
+}
+
+const ZONES = /^(?:header|nav|main|section|article|aside|footer|form|fieldset|ul|ol|table|figure)$/;
+const BLOCKS = /^(?:h[1-6]|p|img|textarea|pre|blockquote|li)$/;
+/** What goes inside a line of text or a button: too small for the hierarchy. */
+const INLINE = /^(?:a|b|strong|em|i|small|span|code|br|svg|button|input|select|label)$/;
+
+/** The sections and blocks of a design. Boxes that only wrap another one, or that are alone in theirs and read the same, are skipped, and what they hold takes their place. */
+export function outlineOf(frame: Document): Part[] {
+	const parts: Part[] = [];
+	const visit = (parent: Element, depth: number, above: string) => {
+		const alone = [...parent.children].filter((c) => !INLINE.test(c.localName) && c.getClientRects().length).length === 1;
+		for (const el of parent.children) {
+			if (/^(?:style|script|svg)$/.test(el.localName) || !el.getClientRects().length) continue;
+			const inside = [...el.children].filter((c) => c.getClientRects().length);
+			const box = !INLINE.test(el.localName) && (inside.length > 1 || (!inside.length && !!el.textContent?.trim()));
+			const name = nameOf(el);
+			const words = name.slice(name.indexOf('"'));
+			const listed = ZONES.test(el.localName) || BLOCKS.test(el.localName) || (box && !(alone && words === above));
+			if (listed) parts.push({ way: wayTo(el), name, depth });
+			// A block of text is the last step.
+			if (inside.some((c) => !INLINE.test(c.localName))) visit(el, depth + (listed ? 1 : 0), words);
+		}
+	};
+	visit(frame.body, 0, '');
+	return parts;
+}
+
 /** Its text can be written directly: it has nothing else inside. */
 export const plain = (el: Element) => !el.children.length && !/^(?:svg|img|input|textarea|select|hr|br)$/.test(el.localName) && !!el.textContent?.trim();
 

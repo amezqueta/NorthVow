@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { RotateCcw } from '@lucide/svelte';
+	import { Trash2 } from '@lucide/svelte';
 	import { personalityOf, STANDARD } from '#lib/personalities.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import { chat } from './chat.svelte.ts';
 
-	/** Thread whose messages are about to be deleted. */
+	/** Thread about to be deleted. */
 	let confirming = $state<string | null>(null);
 
 	const waiting = $derived(Map.groupBy([...review.proposals, ...review.designs].filter((p) => p.session), (p) => p.session!));
@@ -26,13 +26,13 @@
 			</button>
 			{#if answering}<span class="state" role="status">Answering…</span>
 			{:else if count}<span class="state">{count} waiting</span>{/if}
-			<button class="btn icon ghost" aria-label={`Restart "${s.title}"`} title="Restart this thread" disabled={answering} onclick={() => (confirming = s.id)}><RotateCcw size={15} /></button>
+			<button class="btn icon ghost delete" aria-label={`Delete "${s.title}"`} title="Delete this thread" disabled={answering} onclick={() => (confirming = s.id)}><Trash2 size={15} /></button>
 			{#if confirming === s.id}
-				<div class="confirm" role="alertdialog" tabindex="-1" aria-label="Restart this thread" onkeydown={(e) => { if (e.key === 'Escape') confirming = null; }}>
-					<p>Its messages will be deleted. This cannot be undone. Documents do not change.</p>
+				<div class="confirm" role="alertdialog" tabindex="-1" aria-label="Delete this thread" onkeydown={(e) => { if (e.key === 'Escape') confirming = null; }}>
+					<p>The whole conversation will be deleted. This cannot be undone. Documents do not change{count ? ', and what it proposed still waits' : ''}.</p>
 					<div>
 						<button class="btn" {@attach (node) => node.focus()} onclick={() => (confirming = null)}>Cancel</button>
-						<button class="btn danger" onclick={() => { confirming = null; void chat.reset(s.id); }}>Delete messages</button>
+						<button class="btn danger" onclick={() => { confirming = null; void chat.remove(s.id); }}>Delete thread</button>
 					</div>
 				</div>
 			{/if}
@@ -51,7 +51,8 @@
 	b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; }
 	small { font-size: 13px; color: var(--text-dim); }
 	.state { padding: 2px 9px; font-size: 12px; white-space: nowrap; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
-	li > .btn { margin-left: 4px; }
+	.delete { margin-left: 4px; color: var(--text-dim); }
+	.delete:hover:not(:disabled) { color: var(--danger); }
 	.confirm { flex: 1 0 100%; padding: 10px 6px 10px 14px; border-top: 1px solid var(--border); font-size: 13px; }
 	.confirm p { margin: 0 0 10px; }
 	.confirm div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

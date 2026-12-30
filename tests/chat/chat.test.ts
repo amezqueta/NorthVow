@@ -239,6 +239,17 @@ test('designs: the chat draws them, reads its own proposal and knows that it wai
 	assert.match(requests.at(-1)!.messages.at(-1).content, /list\.html: the person already decided it/);
 });
 
+test('each turn says where the person is, and it is not saved', async () => {
+	const s = await sessions.createSession(null);
+	replies = [say('A map.'), say('Nothing.')];
+	const run = await agent.startTurn(s.id, 'What is this?', new AbortController().signal, ['/design?path=functions%2Fchat%2Fchat.html', '/?open=screens%2Fmap', '/read#x', '//bad', '/nowhere']);
+	await run(() => {});
+	assert.equal(requests[0].messages.at(-1).content, '[Projectbook log about where the person is now]\n- Design editor, with functions/chat/chat.html (the pane they used last)\n- Map, with the folder screens/map open\n- Read everything\n\nWhat is this?');
+	assert.equal((await sessions.loadSession(s.id)).messages[0].content, 'What is this?');
+	await turn(s.id, 'And now?');
+	assert.ok(!requests[1].messages.some((m) => /where the person is now\]/.test(m.content)));
+});
+
 test('an answer that says it proposed without doing it is made to do it', async () => {
 	const s = await sessions.createSession(null);
 	const last = async () => (await sessions.loadSession(s.id)).messages.at(-1)!;
@@ -386,7 +397,7 @@ test('a connection cut off mid-way is marked as an error', async () => {
 	assert.ok(done.type === 'done' && done.message.content === 'Almost' && /cut off/.test(done.message.error!));
 });
 
-test('a subsection inherits the conversation, and reset clears only its own', async () => {
+test('a subsection inherits the conversation, and does not lose it when the other is deleted', async () => {
 	const parent = await sessions.createSession(null);
 	replies = [say('The color is violet.')];
 	await turn(parent.id, 'What color?');
@@ -399,8 +410,9 @@ test('a subsection inherits the conversation, and reset clears only its own', as
 	assert.deepEqual(sent, ['What color?', 'The color is violet.', 'Repeat it']);
 	const grandchild = await sessions.createSession(child.id);
 	assert.equal(grandchild.inherited.length, 4);
-	const reset = await sessions.resetSession(child.id);
-	assert.deepEqual([reset.messages.length, reset.inherited.length, reset.title], [0, 2, 'New subsection']);
+	await sessions.removeSession(parent.id);
+	await assert.rejects(sessions.loadSession(parent.id), { status: 404 });
+	assert.equal((await sessions.loadSession(child.id)).inherited.length, 2);
 	const meta = (await sessions.listSessions()).find((m) => m.id === child.id)!;
 	assert.equal(meta.parentId, parent.id);
 	assert.equal('inherited' in meta, false);
@@ -872,8 +884,12 @@ test('questions: what the chat leaves unanswered, with its suggestions', async (
 	await turn(s.id, 'Only me');
 	assert.deepEqual(await listQuestions(), []);
 
-	// Resetting also leaves it, and small talk does not stay.
-	await sessions.resetSession(s.id);
+	// Deleting also leaves it, and small talk does not stay.
+	const gone = await sessions.createSession(null);
+	replies = [say('Shall I propose it?\n```options\nYes\nNo\n```')];
+	await turn(gone.id, 'Only me');
+	await sessions.removeSession(gone.id);
+	assert.ok(!(await sessions.listSessions()).some((m) => m.id === gone.id));
 	const [talk] = await listQuestions();
 	assert.equal(talk.title, 'Shall I propose it?');
 	replies = [say('{"question": null}')];

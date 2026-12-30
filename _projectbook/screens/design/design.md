@@ -4,13 +4,13 @@ description: Draw a screen with the AI and arrange it by hand
 
 # Design
 
-Each folder can have several designs, one per view or state: a screen in HTML and CSS, seen as it will look and changed without writing code. They open beside the map from the folder card.
+Each folder can have several designs, one per view or state: a screen in HTML and CSS, seen as it will look and changed without writing code. They open beside the map from the folder card and from the [gallery](../gallery/gallery.md).
 
 - The person says what they want to see. The AI reads the project, the folders above and the folder of the design, and draws it.
 - What the AI draws is a proposal. It is compared with what there was, and nothing is saved until it is accepted. The proposal opens in the editor; if the editor is already open on the same design, the proposal replaces what it shows without opening another one. When accepted, the editor stays with the proposal applied, ready to polish by hand. Asking for something else continues from the proposal.
 - The [chat](../../functions/chat/chat.md) can also propose a design. It waits here to be compared and accepted, like the ones asked for in the editor.
 - With something chosen, the request changes only that. With nothing chosen, it changes the whole design.
-- A hierarchy panel lists the sections and blocks of the design; choosing one highlights it in the preview.
+- A hierarchy panel lists the sections and blocks of the design; choosing one highlights it in the preview. Boxes that only wrap another one are left out. In a narrow pane it starts closed, and a button opens it.
 - Dragging moves an element to another place among the others, and a line shows where it will land. With "Free" it stays exactly where it is dropped.
 - The size is changed from the edges, and the text with a double click. The arrows move what is chosen and `Del` removes it.
 - It is seen on a computer, a tablet or a phone.
@@ -23,3 +23,7 @@ Each folder can have several designs, one per view or state: a screen in HTML an
 - A proposal not decided yet is still there after closing the pane.
 - Opening a design and saving it without changes leaves it the same.
 - With the AI server off, designs open and are changed by hand.
+
+## How it will look
+
+[Design of Design](design.html)

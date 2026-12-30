@@ -166,6 +166,10 @@ test('panes: a link opens beside without covering what was visible', () => {
 	assert.deepEqual(ats(openFrom({ id: 1, at: '/' }, 1, '/?open=a', true, big).tree), ['/', '/?open=a'], 'beside even in the same section');
 	assert.deepEqual(ats(openFrom(one, 1, '/read', false, { w: 380, h: 500 }).tree), ['/read'], 'without room it does not split');
 	assert.equal((openFrom(one, 1, '/read', false, { w: 600, h: 900 }).tree as any).dir, 'column');
+	const drawing = '/design?path=a.html';
+	assert.deepEqual(ats(openFrom({ id: 1, at: drawing }, 1, drawing, true, big).tree), [drawing], 'what is already open is not opened twice');
+	const designs = split(split(one, 1, 'row', drawing).tree, 2, 'column', '/design?path=b.html', true).tree;
+	assert.deepEqual([openFrom(designs, 1, drawing, true, big).id, ats(openFrom(designs, 1, drawing, true, big).tree)], [2, ats(designs)]);
 	const mine = split(one, 1, 'row', '/search').tree;
 	assert.deepEqual(ats(openFrom(mine, 1, '/read', false, { w: 2000, h: 800 }).tree), ['/review', '/read', '/search'], 'it does not change a pane the person placed');
 });

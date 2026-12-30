@@ -113,13 +113,15 @@ const ROOM = { w: 860, h: 560 };
 
 /**
  * Opens a link without losing sight of the pane it is in. Inside the same section it stays there, unless beside.
- * If another pane already shows that section, it goes there; if not, the one another link opened; if there is none, it divides.
+ * If a pane already shows exactly that, it goes there; if not, the one that shows that section; if not, the one another link opened; if there is none, it divides.
  */
 export function openFrom(tree: Pane, from: number, at: string, beside: boolean, size: { w: number; h: number }): { tree: Pane; id: number } {
 	const all = place(tree).panes;
 	const here = all.find((p) => p.leaf.id === from) ?? all[0];
 	const go = (leaf: Leaf) => ({ tree: replace(tree, leaf.id, { ...leaf, at })!, id: leaf.id });
 	if (sectionOf(at) === sectionOf(here.leaf.at) && !beside) return go(here.leaf);
+	const exact = [here, ...all].find((p) => sameContent(p.leaf.at, at));
+	if (exact) return go(exact.leaf);
 	const others = all.map((p) => p.leaf).filter((l) => l.id !== here.leaf.id);
 	const same = others.filter((l) => sectionOf(l.at) === sectionOf(at));
 	const target = same.find((l) => l.linked) ?? same[0] ?? others.findLast((l) => l.linked);

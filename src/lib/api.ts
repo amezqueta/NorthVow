@@ -94,8 +94,8 @@ export const api = {
 	createChatSession: (parentId: string | null = null, personality: string | null = null) =>
 		request<ChatSession>('POST', '/api/chat/sessions', { parentId, personality }),
 	chatSession: (id: string) => request<ChatSession>('GET', `/api/chat/sessions/${q(id)}`),
-	/** Resets: empties the messages of the conversation. */
-	resetChatSession: (id: string) => request<ChatSession>('POST', `/api/chat/sessions/${q(id)}/reset`, {}),
+	/** Deletes the whole conversation. What the AI asked and was left unanswered goes to Questions. */
+	removeChatSession: (id: string) => request<Question[]>('DELETE', `/api/chat/sessions/${q(id)}`, {}),
 	/** What the AI asked and was left unanswered goes to Questions. */
 	leaveChatSession: (id: string) => request<Question[]>('POST', `/api/chat/sessions/${q(id)}/leave`, {}),
 	settings: () => request<Settings>('GET', '/api/settings'),

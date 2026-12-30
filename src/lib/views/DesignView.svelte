@@ -1,10 +1,10 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
 	import { onDestroy, tick, untrack } from 'svelte';
-	import { ChevronRight, Code, Copy, CornerLeftUp, Move, Palette, Redo2, Save, Sparkles, Trash2, Undo2, X } from '@lucide/svelte';
+	import { ChevronRight, Code, Copy, CornerLeftUp, ListTree, Move, Palette, Redo2, Save, Sparkles, Trash2, Undo2, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import DesignCanvas, { type Picked } from '#lib/components/design/DesignCanvas.svelte';
-	import { isBlank, markPart, replacePart, tidy, withSize } from '#lib/components/design/dom.ts';
+	import { isBlank, markPart, replacePart, tidy, withSize, type Part } from '#lib/components/design/dom.ts';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { docUrl, errorMessage, parentOf } from '#lib/components/pages/util.ts';
 	import { cleanCss, hexColor, readTokens, setToken, sizeOf, SIZES, STARTER_CSS, tokenLabel, type DesignDraft, type Look } from '#lib/design.ts';
@@ -47,6 +47,11 @@
 	let picked = $state<Picked | null>(null);
 	let canvas = $state<DesignCanvas>();
 	let styling = $state(false);
+	let width = $state(0);
+	let parts = $state.raw<Part[]>([]);
+	/** null: the person has not said, so it is there if it fits. */
+	let listing = $state<boolean | null>(null);
+	const listed = $derived(listing ?? width >= 760);
 	let saving = $state(false);
 	let asking = $state(false);
 	let request = $state('');
@@ -245,7 +250,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="design">
+<div class="design" bind:clientWidth={width}>
 	<header>
 		<nav aria-label="Location">
 			<a href={mapPage(parentOf(path))}>{title}</a><ChevronRight size={14} aria-hidden="true" /><span>{path.split('/').at(-1)}</span>
@@ -253,6 +258,7 @@
 		<div class="sizes" role="group" aria-label="Screen">
 			{#each SIZES as s (s.id)}<button class="btn ghost" aria-pressed={sizeId === s.id} disabled={!!proposal || asking} onclick={() => changeSize(s.id)}>{s.label}</button>{/each}
 		</div>
+		{#if shown}<button class="btn icon ghost" aria-label="Hierarchy" title="Hierarchy: the sections and blocks of the design" aria-pressed={listed} onclick={() => (listing = !listed)}><ListTree size={16} /></button>{/if}
 		{#if now}
 			<button class="btn icon ghost" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={at < 1 || !!proposal} onclick={undo}><Undo2 size={16} /></button>
 			<button class="btn icon ghost" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={at >= steps.length - 1 || !!proposal} onclick={redo}><Redo2 size={16} /></button>
@@ -297,8 +303,18 @@
 	{/if}
 
 	<div class="middle">
+		{#if shown && listed}
+			<aside class="parts" aria-label="Hierarchy">
+				<div class="side-head"><h2>Hierarchy</h2><button class="btn icon ghost" aria-label="Close" onclick={() => (listing = false)}><X size={16} /></button></div>
+				<ul>
+					{#each parts as part (part.way.join())}
+						<li><button style:padding-left={`${8 + part.depth * 12}px`} title={part.name} aria-current={picked?.way.join() === part.way.join() ? 'true' : undefined} onclick={() => canvas?.show(part.way)}>{part.name}</button></li>
+					{:else}<li>There is nothing in it yet.</li>{/each}
+				</ul>
+			</aside>
+		{/if}
 		{#if shown}
-			<DesignCanvas bind:this={canvas} look={shown} {path} {size} editable={!proposal && !asking} bind:picked onchange={(html) => now && step({ ...now, html })} ontext={editText} />
+			<DesignCanvas bind:this={canvas} look={shown} {path} {size} editable={!proposal && !asking} bind:picked bind:parts onchange={(html) => now && step({ ...now, html })} ontext={editText} />
 		{:else if loaded}
 			<div class="blank"><Sparkles size={26} aria-hidden="true" /><h1>Design {title}</h1><p>Say what you want to see. The AI already knows what the project and this folder say.</p></div>
 		{:else}<div class="blank">{#if !error}<p role="status">Loading…</p>{/if}</div>{/if}
@@ -358,6 +374,12 @@
 	aside label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; font-size: 14px; }
 	aside .input { width: 116px; min-height: 30px; padding: 3px 8px; font-size: 13px; }
 	aside input[type='color'] { width: 44px; height: 28px; padding: 2px; background: none; border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer; }
+	.parts { width: 220px; padding-inline: 8px; border-left: 0; border-right: 1px solid var(--border); }
+	.parts .side-head { padding-left: 8px; }
+	.parts ul { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+	.parts li button { display: block; width: 100%; min-height: 28px; padding: 3px 8px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+	.parts li button:hover { background: var(--bg-hover); }
+	.parts li button[aria-current] { color: var(--text); background: var(--accent-soft); }
 	form { border: 0; border-top: 1px solid var(--border); }
 	form textarea { flex: 1 1 200px; width: auto; min-height: 38px; resize: none; field-sizing: content; max-height: 140px; }
 	.only { display: inline-flex; align-items: center; gap: 4px; max-width: 240px; padding: 3px 4px 3px 10px; overflow: hidden; font-size: 13px; white-space: nowrap; background: var(--accent-soft); border-radius: 14px; }

@@ -10,7 +10,7 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - When it asks something, it offers two to five answers to choose from, with the one it recommends first and marked as such. They stay inside its message. Choosing one sends it, and the person can always write another.
 - The chat holds several threads and has two states: the thread list and the conversation. It opens in the list, the most recent first, with one entry per thread showing its title, personality, date and how many decisions wait, the ones with something to decide marked in violet. A new thread is created from there.
 - Choosing an entry opens the conversation. A back button returns to the list.
-- A thread is deleted from its entry in the list, with the whole conversation.
+- A thread is deleted from its entry in the list, with the whole conversation. It asks first, because it cannot be undone. What it proposed still waits.
 - Its header says which server and which model answer. In a conversation it also says its title and its personality.
 - Each thread keeps its own context and runs with one personality chosen from [Personalities](personalities/personalities.md).
 - If the person leaves or deletes a conversation without answering what the AI asked, the question goes to [Questions](../questions/questions.md). If they answer it later in the chat, it is removed from there.
@@ -21,7 +21,7 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - The chat does not write to the documents. It leaves proposals that the person accepts or rejects.
 - A proposal exists only when there is a change to accept. If an answer says it proposed something and did not, the AI is asked at once to propose it. If nothing is left to accept even so, the answer says it.
 - In each turn the AI knows which of its proposals still wait and which were accepted or rejected.
-- In each turn the app tells the AI where the person is: the current view, the open folder and the document or design open in a pane.
+- In each turn the app tells the AI where the person is: the current view, the open folder and the document or design open in a pane. Only their names and paths travel, and they are not stored in the conversation.
 - The changes of one conversation to the same file are decided together. Some depend on others.
 - It checks each decision against every persona of the project and says which one it fails.
 - A rule is proposed separately. If there is already one on the same topic, the new one replaces it. Proposing it again in the same thread, with another reason, changes the one that waits.

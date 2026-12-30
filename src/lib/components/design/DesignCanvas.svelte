@@ -2,7 +2,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Area, Look, Size } from '#lib/design.ts';
 	import {
-		areaOf, backToFlow, draw, follow, isFree, landing, moveTo, nameOf, pick, placeOf, plain, read, resizeTo, setFree, SHELL, wayTo, type Landing
+		areaOf, backToFlow, draw, follow, isFree, landing, moveTo, nameOf, outlineOf, pick, placeOf, plain, read, resizeTo, setFree, SHELL, wayTo, type Landing, type Part
 	} from './dom.ts';
 
 	export interface Picked {
@@ -15,13 +15,15 @@
 		nested: boolean;
 	}
 
-	let { look, path, size, editable, picked = $bindable(null), onchange, ontext }: {
+	let { look, path, size, editable, picked = $bindable(null), parts = $bindable([]), onchange, ontext }: {
 		look: Look;
 		path: string;
 		size: Size;
 		/** false: it is only looked at. */
 		editable: boolean;
 		picked?: Picked | null;
+		/** Its hierarchy, as it is drawn. */
+		parts?: Part[];
 		onchange: (html: string) => void;
 		/** Double click on a text. */
 		ontext: () => void;
@@ -54,6 +56,7 @@
 			drawn = next;
 			hover = line = null;
 			select(way && editable ? (follow(frame(), way) as HTMLElement | null) : null);
+			parts = outlineOf(frame());
 		});
 	});
 	$effect(() => {
@@ -88,6 +91,7 @@
 		measure();
 		const html = read(frame(), path);
 		if (html === look.html) return;
+		parts = outlineOf(frame());
 		drawn = { css: look.css, html };
 		onchange(html);
 	}
@@ -95,6 +99,14 @@
 	// --- Tools ---
 
 	export const clear = () => select(null);
+	/** Highlights a part and brings it into view. When it is only looked at, it is marked but not chosen. */
+	export function show(way: number[]) {
+		const part = follow(frame(), way) as HTMLElement | null;
+		if (!part) return;
+		part.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		hover = editable ? null : areaOf(part);
+		if (editable) select(part);
+	}
 	export const outer = () => select(el?.parentElement ?? null);
 	export function remove() {
 		if (!el) return;

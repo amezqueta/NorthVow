@@ -139,12 +139,11 @@ export class Chat {
 		this.failed = null;
 	}
 
-	reset = (id: string) =>
+	remove = (id: string) =>
 		this.guard(async () => {
-			const session = await api.resetChatSession(id);
-			if (this.current?.id === id) this.current = session;
-			void project.loadQuestions();
-			this.sessions = await api.chatSessions();
+			project.setQuestions(await api.removeChatSession(id));
+			if (this.current?.id === id) this.current = null;
+			this.sessions = this.sessions.filter((s) => s.id !== id);
 		});
 
 	stop() {
@@ -177,7 +176,7 @@ export class Chat {
 			const res = await fetch(`/api/chat/sessions/${running.sessionId}/messages`, {
 				method: 'POST', signal: controller.signal,
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ content: text })
+				body: JSON.stringify({ content: text, panes: panes.inView })
 			});
 			if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.message ?? `Error ${res.status}`);
 			accepted = true;
