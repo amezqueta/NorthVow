@@ -19,6 +19,6 @@ Dark interface with violet accents. The menu is on the left, the chat opens on t
 - [Variables](variables/variables.md): The data that repeats, in a compact table
 - [AI bar](status-bar/status-bar.md): What the AI is doing at each moment
 - [Panes](panes/panes.md): Several sections in view, arranged as the person wants
-- [Settings](settings/settings.md): Choose the language the AI talks in, its server and what it can read
+- [Settings](settings/settings.md): Choose the language the AI talks in, the animations, the AI server and what it can read
 - [Projects](projects/projects.md): Go to another project without closing the open one
 - [Gallery](gallery/gallery.md): All the designs of the project in one place, as previews to open

@@ -7,6 +7,7 @@
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import { renderMarkdown } from '#lib/markdown.ts';
 	import { resolveRefs } from '#lib/refs.ts';
+	import { shrink } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import type { Question } from '#lib/types.ts';
 	import { errorMessage } from './util.ts';
@@ -79,7 +80,7 @@
 	const setBlocks = () => act(async () => project.setQuestions(await api.changeQuestion(question.id, { blocks: !question.blocks })));
 </script>
 
-<li class={['panel', { open }]} data-point={question.title}>
+<li class={['panel', { open }]} data-point={question.title} out:shrink|global={() => !project.questions.some((q) => q.id === question.id)}>
 	<h3>
 		<button aria-expanded={open} aria-controls={`${id}-body`} onclick={toggle}>
 			<span class="title">{question.title}</span>
@@ -91,7 +92,7 @@
 	{#if open}
 		<div class="body" id={`${id}-body`}>
 			{#if !question.answers.length}
-				<p class="muted" role="status">
+				<p class={['muted', { flowing: !failed, wait: !failed }]} role="status">
 					{#if failed}The AI could not prepare answers: {failed} <button class="link" onclick={() => project.prepareAgain(question.id)}>Try again</button>
 					{:else}The AI is preparing answers to choose from…{/if}
 				</p>
@@ -155,6 +156,7 @@
 	.why { font-size: 14px; font-weight: 400; color: var(--text-dim); }
 	.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 2px 18px 18px; }
 	p { margin: 0; font-size: 14px; }
+	.wait { padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 	form { display: grid; gap: 8px; }
 	label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); cursor: pointer; }
 	label:hover { background: var(--bg-hover); }

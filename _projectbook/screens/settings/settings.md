@@ -1,5 +1,5 @@
 ---
-description: Choose the language the AI talks in, its server and what it can read
+description: Choose the language the AI talks in, the animations, the AI server and what it can read
 ---
 
 # Settings
@@ -16,7 +16,7 @@ The person chooses the language the AI talks to them in, from a list where each 
 
 ## Animations
 
-They follow reduced motion in the system. The person can turn them on or off here, and the choice overrides the system.
+They follow reduced motion in the system. The person can turn them on or off here, and the choice overrides the system. It is applied and saved on choosing it.
 
 ## Server
 

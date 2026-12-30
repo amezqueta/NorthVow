@@ -1,11 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { BRIEF_PATH } from '#lib/brief.ts';
-import { ASKED, readAnswer, readNote, sizeOf, STYLE_PATH, TARGET, type DesignAnswer, type Look } from '#lib/design.ts';
+import { ASKED, cleanCss, readAnswer, readNote, sizeOf, STARTER_CSS, STYLE_PATH, TARGET, type DesignAnswer, type Look } from '#lib/design.ts';
 import { spokenLanguage } from '#lib/server/settings.ts';
 import { OPTIONS } from './options.ts';
 import { INDEX, setSection, splitFront } from '#lib/doc.ts';
 import { readEntries } from '#lib/server/entries.ts';
-import { docOf } from '#lib/server/design.ts';
+import { docOf, readDesign, saveDraft } from '#lib/server/design.ts';
 import { readText } from '#lib/server/files.ts';
 import { AppError } from '#lib/server/http.ts';
 import { readVariables, resolveRefs } from '#lib/server/variables.ts';
@@ -29,7 +30,7 @@ const SAME_STYLE = `Only if the request is about the look of the whole project, 
 const PART = `Change only the element marked with ${TARGET}. Answer with only that element and what it contains, in one \`\`\`html block, without the rest of the page. Style it with the classes and variables that exist, or with style attributes.`;
 
 /** One question at most: it goes beside the proposal, which already stands without the answer. */
-const note = (language: string | null) => `Always deliver the design, with what you would choose. Only if the documents leave open something that would really change it, ask it after the blocks of code: one single question, short, in ${language ?? 'the language of the request'}, with two or three answers. If it is about a concrete element, mark that element in the design with ${ASKED}. If nothing is open, write nothing outside the blocks.
+const note = (language: string | null) => `Always deliver the design, with what you would choose. Only if the documents leave open something that would really change it, ask it after the blocks of code: one single question, short, in ${language ?? 'the language of the request'}. If it is about a concrete element, mark that element in the design with ${ASKED}. If nothing is open, write nothing outside the blocks.
 ${OPTIONS}`;
 
 /** The documents that speak about a design: the project, the folders above and its own, without their indexes. */
@@ -49,7 +50,8 @@ async function context(rel: string): Promise<string> {
 export interface DesignRequest extends Partial<Look> {
 	path: string;
 	request: string;
-	size: string;
+	/** Pixels: how wide the person sees it. */
+	width: number;
 	/** The design carries an element marked with TARGET: only that one changes. */
 	part: boolean;
 	/** The proposal it goes on from: what was asked for and, if the person answers it, what the AI asked. */
@@ -60,7 +62,6 @@ export async function askDesign(o: DesignRequest, signal: AbortSignal): Promise<
 	if (!o.request.trim()) throw new AppError('Say what you want to see');
 	const { html = '', css = '' } = o;
 	const part = o.part && html.includes(TARGET);
-	const size = sizeOf(o.size);
 	const { content } = await callModel({
 		model: await resolveModel(), signal, purpose: 'design',
 		messages: [
@@ -70,7 +71,7 @@ export async function askDesign(o: DesignRequest, signal: AbortSignal): Promise<
 					await context(o.path),
 					css && `<file path="${STYLE_PATH}">\n${css}\n</file>`,
 					html && `<file path="${o.path}">\n${html}\n</file>`,
-					`The screen is ${size.w} × ${size.h} pixels (${size.label.toLowerCase()}).`,
+					`The design is responsive: it has to work at any width, from a phone to a big screen. ${o.width ? `The person is looking at it at ${Math.round(o.width)} pixels wide.` : ''}`.trim(),
 					o.follows && `This design is your proposal for: ${o.follows.request}`,
 					o.follows?.question ? `You asked: ${o.follows.question}\nThe person answers: ${o.request.trim()}\nChange the design so it follows that answer, and do not ask the same again.` : `${html ? 'Change' : 'Design'}: ${o.request.trim()}`
 				].filter(Boolean).join('\n\n')
@@ -81,4 +82,19 @@ export async function askDesign(o: DesignRequest, signal: AbortSignal): Promise<
 	if (!answer) throw new AppError('The model did not return a design. Try describing it another way.', 502);
 	const asked = readNote(content);
 	return { ...answer, ...(part ? { css: null } : {}), ...(asked ? { note: asked } : {}) };
+}
+
+/** The person has answered in Questions what a proposal, already accepted, left in the air: it is proposed again with that answer. */
+export async function redoDesign(rel: string, o: { request: string; question: string; answer: string }, signal: AbortSignal): Promise<{ ok: true }> {
+	const { html, css } = await readDesign(rel);
+	if (!html) throw new AppError(`${rel} no longer exists`, 404);
+	const size = /projectbook-size"[^>]*content="([^"]*)"/i.exec(html)?.[1];
+	const made = await askDesign({ path: rel, html, css, width: sizeOf(size).w, part: false, request: o.answer, follows: { request: o.request, question: o.question } }, signal);
+	if (!/<body[\s>][\s\S]*<\/html>\s*$/i.test(made.html)) throw new AppError('The model did not return a design. Try it again.', 502);
+	signal.throwIfAborted();
+	const sized = size && !made.html.includes('projectbook-size') ? made.html.replace(/<head[^>]*>/i, (head) => `${head}<meta name="projectbook-size" content="${size}">`) : made.html;
+	return saveDraft(rel, {
+		id: randomUUID(), request: o.request, at: new Date().toISOString(), html: `${sized.replaceAll(new RegExp(` ${ASKED}(?:="[^"]*")?`, 'g'), '')}\n`,
+		css: cleanCss(made.css ?? (css || STARTER_CSS)), ...(made.note ? { note: made.note } : {})
+	});
 }

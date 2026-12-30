@@ -88,7 +88,7 @@
 						<p class="error-text" role="alert">{asking.error}</p>
 						<button class="btn" onclick={() => ask(asking.question)}>Ask again</button>
 					{:else}
-						<p class="note"><span class="dot"></span> {partial ? 'Writing' : 'Thinking'}… {seconds} s <button class="link" onclick={() => review.stopAsking(proposal.id)}>Stop</button></p>
+						<p class="note wait flowing"><span class="dot"></span> {partial ? 'Writing' : 'Thinking'}… {seconds} s <button class="link" onclick={() => review.stopAsking(proposal.id)}>Stop</button></p>
 					{/if}
 				</li>
 			{/if}
@@ -121,6 +121,7 @@ h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 1
 .answer :global(:is(p, ul, ol)) { margin: 6px 0; }
 .answer :global(:is(ul, ol)) { padding-left: 20px; }
 .note { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.wait { padding: 8px 12px; border: 1px solid var(--accent); border-radius: 10px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 .link { padding: 0; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; }

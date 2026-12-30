@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import type { Area, Look, Size } from '#lib/design.ts';
+	import { WIDTHS, type Area, type Look } from '#lib/design.ts';
 	import {
 		alignTo, areaOf, backToFlow, draw, follow, growText, isFree, landing, moveTo, nameOf, outlineOf, pick, placeOf, plain, read, resizeTo, setBold, setFree, setItalic, SHELL, textLook, toggleList, wayTo, type Align, type Landing, type TextLook, type Part
 	} from './dom.ts';
@@ -16,10 +16,11 @@
 		look: TextLook;
 	}
 
-	let { look, path, size, editable, picked = $bindable(null), marked = null, parts = $bindable([]), dragging = $bindable(false), onchange }: {
+	let { look, path, wide = $bindable(), editable, picked = $bindable(null), marked = null, parts = $bindable([]), dragging = $bindable(false), onchange }: {
 		look: Look;
 		path: string;
-		size: Size;
+		/** Pixels wide it is seen at. */
+		wide: number;
 		/** false: it is only looked at. */
 		editable: boolean;
 		picked?: Picked | null;
@@ -37,7 +38,11 @@
 	let width = $state(0);
 	let height = $state(0);
 	let ready = $state(false);
-	const scale = $derived(Math.max(0.05, Math.min(1, (width - 32) / size.w, (height - 32) / size.h)));
+	/** The scale stays while the edge is dragged: it has to follow the pointer. */
+	let held = $state<number | null>(null);
+	const scale = $derived(held ?? Math.max(0.05, Math.min(1, (width - 56) / wide)));
+	/** All the height there is: what does not fit is scrolled. */
+	const size = $derived({ w: wide, h: Math.max(240, Math.round((height - 32) / scale)) });
 
 	const frame = () => iframe.contentDocument!;
 	let el: HTMLElement | null = null;
@@ -180,6 +185,34 @@
 		} else if (dx + dy < 0) el.previousElementSibling?.before(el);
 		else el.nextElementSibling?.after(el);
 		done();
+	}
+
+	// --- Width ---
+
+	export const setWidth = (to: number) => (wide = Math.round(Math.min(WIDTHS.max, Math.max(WIDTHS.min, to))));
+	/** Drags the edge of the canvas. It is centered, so the other edge moves as much. */
+	export function dragWidth(e: PointerEvent) {
+		if (e.button) return;
+		e.preventDefault();
+		const grip = e.currentTarget as HTMLElement;
+		grip.setPointerCapture(e.pointerId);
+		const [from, start, by] = [e.clientX, wide, 2 / scale];
+		held = scale;
+		const move = (m: PointerEvent) => setWidth(start + (m.clientX - from) * by);
+		const end = () => {
+			held = null;
+			grip.removeEventListener('pointermove', move);
+			grip.removeEventListener('lostpointercapture', end);
+		};
+		grip.addEventListener('pointermove', move);
+		grip.addEventListener('lostpointercapture', end);
+	}
+	export function widthKey(e: KeyboardEvent) {
+		const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+		if (!by) return;
+		e.preventDefault();
+		e.stopPropagation();
+		setWidth(wide + by * (e.shiftKey ? 100 : 10));
 	}
 
 	// --- Mouse ---
@@ -344,6 +377,8 @@
 				/>
 			{/if}
 		</div>
+		<!-- svelte-ignore a11y_no_static_element_interactions (the width in the header does the same with the keyboard) -->
+		<div class={['edge', { held: held !== null }]} title="Drag to change the width" onpointerdown={dragWidth}></div>
 	</div>
 </div>
 
@@ -354,6 +389,9 @@
 	.glass { position: absolute; inset: 0; overflow: clip; overflow-clip-margin: 8px; touch-action: none; user-select: none; }
 	.glass.editable { cursor: default; }
 	.glass.dragging { cursor: grabbing; }
+	.edge { position: absolute; inset: 0 -20px 0 auto; width: 20px; cursor: ew-resize; touch-action: none; }
+	.edge::after { content: ''; position: absolute; top: 50%; left: 7px; width: 5px; height: 46px; margin-top: -23px; background: var(--border-strong); border-radius: 3px; }
+	.edge:hover::after, .edge.held::after { background: var(--accent); }
 	.mark { position: absolute; pointer-events: none; }
 	.hover { outline: 1px solid var(--accent); }
 	.asked { outline: 2px dashed var(--accent); outline-offset: 3px; background: rgb(139 124 246 / 0.12); }

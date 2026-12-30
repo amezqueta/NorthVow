@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shrink } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
@@ -36,7 +37,7 @@
 	}
 </script>
 
-<section class="proposal" aria-label={`Proposed change: ${proposal.title}`}>
+<section class="proposal" out:shrink|global={() => !review.proposals.some((p) => p.id === proposal.id)} aria-label={`Proposed change: ${proposal.title}`}>
 	{#if proposal.rule}
 		<div class="head"><code>rules</code> <span>{proposal.replaces ? `Replaces the rule "${proposal.replaces}"` : 'New rule'}</span></div>
 		<p class="line">{proposal.title}</p>

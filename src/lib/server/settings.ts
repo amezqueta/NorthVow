@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Reads, ReadScope, ReadsInfo } from '#lib/code.ts';
-import { languageName, type AiServer, type ServerInfo, type Settings } from '#lib/settings.ts';
+import { ANIMATIONS, languageName, type AiServer, type Animations, type ServerInfo, type Settings } from '#lib/settings.ts';
 import { cleanFolders, folderOptions, listCode } from './code.ts';
 import { exclusive, writeText } from './files.ts';
 import { AppError } from './http.ts';
@@ -21,6 +21,8 @@ interface Stored extends Settings {
 const SCOPES: ReadScope[] = ['book', 'folders', 'project'];
 const isScope = (v: unknown): v is ReadScope => SCOPES.includes(v as ReadScope);
 
+const isAnimations = (v: unknown): v is Animations => ANIMATIONS.includes(v as Animations);
+
 /** Whatever is not understood stays at its narrowest. */
 async function readStored(): Promise<Stored> {
 	let data;
@@ -33,6 +35,7 @@ async function readStored(): Promise<Stored> {
 	return {
 		server: savedServer(),
 		language: languageName(data?.language) ? data.language : null,
+		animations: isAnimations(data?.animations) ? data.animations : 'system',
 		reads: {
 			scope: isScope(reads?.scope) ? reads.scope : 'book',
 			folders: Array.isArray(reads?.folders) ? reads.folders.filter((f: unknown) => typeof f === 'string' && f) : [],
@@ -44,12 +47,21 @@ async function readStored(): Promise<Stored> {
 const save = (patch: Partial<Stored>) => exclusive(async () =>
 	writeText(await file(), `${JSON.stringify({ ...(await readStored()), ...patch }, null, '\t')}\n`));
 
-export const readSettings = async (): Promise<Settings> => ({ language: (await readStored()).language });
+export async function readSettings(): Promise<Settings> {
+	const { language, animations } = await readStored();
+	return { language, animations };
+}
 
 export async function saveSettings(language: unknown): Promise<Settings> {
 	if (language !== null && (typeof language !== 'string' || !languageName(language))) throw new AppError('That language is not in the list');
 	await save({ language });
-	return { language };
+	return readSettings();
+}
+
+export async function saveAnimations(animations: unknown): Promise<Settings> {
+	if (!isAnimations(animations)) throw new AppError('Choose whether changes are animated');
+	await save({ animations });
+	return readSettings();
 }
 
 /** Name of the chosen language, for the prompts. null: the one the person writes in. */

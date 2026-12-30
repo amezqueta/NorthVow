@@ -62,7 +62,7 @@
 			<textarea class="input" rows="2" bind:value={text} required autofocus placeholder="The game screen with the lighthouse, the energy bar and a boat"></textarea>
 		</label>
 		{#if svg}<img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt="Proposed sketch" />{/if}
-		{#if drawing}<p class="muted" role="status">Drawing… It may take a couple of minutes.</p>{/if}
+		{#if drawing}<p class="muted wait flowing" role="status">Drawing… It may take a couple of minutes.</p>{/if}
 		{#if error}<p class="error-text" role="alert">{error}</p>{/if}
 		<div class="pg-actions end">
 			<button type="button" class="btn" onclick={() => dialog.close()}>{svg ? 'Discard' : 'Cancel'}</button>
@@ -74,5 +74,6 @@
 
 <style>
 dialog { width: min(720px, calc(100vw - 32px)); }
+p.wait { padding: 28px 16px; text-align: center; border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 img { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
 </style>

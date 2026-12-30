@@ -112,6 +112,8 @@ export interface Question {
 	session?: string;
 	/** Conversation where the person asks the AI about it. */
 	talk?: string;
+	/** The design it was asked about, and what had been asked for: answering it redoes it. */
+	design?: { path: string; request: string };
 }
 
 export interface ValidationCheck {

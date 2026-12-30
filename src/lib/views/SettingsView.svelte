@@ -5,7 +5,8 @@
 	import ReadsSetting from '#lib/components/pages/ReadsSetting.svelte';
 	import ServerSetting from '#lib/components/pages/ServerSetting.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
-	import { LANGUAGES } from '#lib/settings.ts';
+	import { LANGUAGES, type Animations } from '#lib/settings.ts';
+	import { motion } from '#lib/state/motion.svelte.ts';
 
 	/** '' is the language the person writes in. null: not read yet. */
 	let language = $state<string | null>(null);
@@ -18,7 +19,9 @@
 	async function load() {
 		error = null;
 		try {
-			language = (await api.settings()).language ?? '';
+			const settings = await api.settings();
+			language = settings.language ?? '';
+			motion.choice = settings.animations;
 		} catch (e) {
 			error = `The settings could not be read: ${errorMessage(e)}`;
 		}
@@ -37,6 +40,20 @@
 			select.value = language ?? '';
 		}
 		saving = false;
+	}
+
+	let motionSaved = $state(false);
+	let motionError = $state<string | null>(null);
+	async function animate(select: HTMLSelectElement) {
+		motionSaved = false;
+		motionError = null;
+		try {
+			motion.choice = (await api.saveAnimations(select.value as Animations)).animations;
+			motionSaved = true;
+		} catch (e) {
+			motionError = `The choice was not saved: ${errorMessage(e)}`;
+			select.value = motion.choice;
+		}
 	}
 </script>
 
@@ -60,6 +77,19 @@
 			<p class="error-text" role="alert">{error}</p>
 			{#if language === null}<button class="btn" onclick={load}>Retry</button>{/if}
 		{/if}
+	</section>
+	<section class="panel">
+		<h2>Animations</h2>
+		<p class="help" id="motion-help">They follow reduced motion in your system by default.</p>
+		{#if language !== null}
+			<select class="input" value={motion.choice} aria-label="Animations" aria-describedby="motion-help" onchange={(e) => animate(e.currentTarget)}>
+				<option value="system">Follow the system</option>
+				<option value="on">On</option>
+				<option value="off">Off</option>
+			</select>
+		{/if}
+		<p class={{ saved: motionSaved }} role="status">{motionSaved ? 'Saved' : ''}</p>
+		{#if motionError}<p class="error-text" role="alert">{motionError}</p>{/if}
 	</section>
 	<section class="panel"><h2>Server</h2><ServerSetting onsaved={() => moved++} /></section>
 	<section class="panel"><h2>What the AI can read</h2>{#key moved}<ReadsSetting />{/key}</section>

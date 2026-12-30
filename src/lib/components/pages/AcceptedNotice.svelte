@@ -1,6 +1,7 @@
 <script lang="ts">
 	import './pages.css';
 	import { pointTo } from '#lib/doc.ts';
+	import { appear } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import { hasToBeBuilt } from './proposals.ts';
@@ -18,7 +19,7 @@
 <!-- Always present: a screen reader only announces what changes inside. -->
 <div role="status">
 	{#if review.accepted}
-		<div class={['pg-notice', error ? 'danger' : 'ok']}>
+		<div class={['pg-notice', error ? 'danger' : 'ok']} in:appear>
 			<p>
 				{#if error}It was not undone. {error}
 				{:else}

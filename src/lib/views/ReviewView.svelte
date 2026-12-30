@@ -7,6 +7,7 @@
 	import ReviewerDialog from '#lib/components/pages/ReviewerDialog.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
 	import { raisedBy, sources } from '#lib/reviewers.ts';
+	import { shrink } from '#lib/state/motion.svelte.ts';
 	import { getHere } from '#lib/state/panes.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 
@@ -58,14 +59,14 @@
 	{#if list.length}
 		<ul class="pg-list">
 			{#each list as p (p.id)}
-				<li data-point={p.id}>
+				<li data-point={p.id} out:shrink|global={() => !review.proposals.some((q) => q.id === p.id)}>
 					{#if p.cause}<p class="cause muted">Because of the change in {p.cause}</p>{/if}
 					<ProposalCard proposal={p} />
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<div class="panel pg-empty">
+		<div class={['panel pg-empty', { flowing: thinking }]}>
 			<h2>{thinking ? 'The AI is reviewing' : 'Nothing to review'}</h2>
 			<p>Every time you change something, the AI will look for what else would need changing and what conflicts. What it finds will appear here.</p>
 		</div>

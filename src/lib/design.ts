@@ -19,7 +19,12 @@ export const SIZES: Size[] = [
 	{ id: 'tablet', label: 'Tablet', w: 820, h: 1180 },
 	{ id: 'phone', label: 'Phone', w: 390, h: 844 }
 ];
+/** How wide each one starts. From there, the design is seen at any width. */
 export const sizeOf = (id: string | null | undefined): Size => SIZES.find((s) => s.id === id) ?? SIZES[0];
+
+export const WIDTHS = { min: 320, max: 2560 };
+/** The one a new design is kept with. */
+export const sizeFor = (width: number): Size => SIZES[width < 600 ? 2 : width < 1024 ? 1 : 0];
 
 /** What a design and the shared look say at a given moment. */
 export interface Look {
@@ -131,12 +136,10 @@ export const cleanCss = (css: string) => css
 
 const fence = (text: string, lang: string) => new RegExp('```' + lang + '[^\\n]*\\n([\\s\\S]*?)(?:```|$)', 'i').exec(text)?.[1].trim() ?? null;
 
-const MAX_ANSWERS = 3;
-
 /** The question that may come with a design, outside its blocks of code. */
 export function readNote(text: string): DesignNote | null {
 	const { text: rest, options } = splitOptions(text.replace(/```(?:html|css)\b[\s\S]*?(?:```|$)/gi, ''));
-	return /<\/html>/i.test(rest) || !endsAsking(rest) ? null : { question: questionOf(rest), answers: options.slice(0, MAX_ANSWERS) };
+	return /<\/html>/i.test(rest) || !endsAsking(rest) ? null : { question: questionOf(rest), answers: options };
 }
 
 /** Takes the design out of the model's answer, with or without code blocks. null if there is none. */

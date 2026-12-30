@@ -1,23 +1,21 @@
 <script lang="ts">
 	import { AppWindow } from '@lucide/svelte';
-	import { sizeOf, type Look } from '#lib/design.ts';
-	import { previewOf, tidy } from './dom.ts';
+	import type { Look } from '#lib/design.ts';
+	import { previewOf } from './dom.ts';
 
 	/** How the design would be with a proposal, in miniature. */
-	let { before, after, path }: { before: Look | null; after: Look; path: string } = $props();
+	let { before, after, wide }: { before: Look | null; after: Look; wide: number } = $props();
 
 	let width = $state(0);
-	const size = $derived(sizeOf(tidy(after.html, path).size));
 	const view = $derived(previewOf(before, after));
-	// A tall screen shows its top: whole, it could not be read.
-	const height = $derived(Math.min(size.h, size.w * 0.7));
-	const scale = $derived(width / size.w);
+	const height = $derived(Math.max(wide * 0.6, Math.min(700, wide * 0.8)));
+	const scale = $derived(width / wide);
 </script>
 
 <div class="preview">
-	<div class="top"><AppWindow size={13} aria-hidden="true" /> Preview if accepted <span>{size.label}</span></div>
+	<div class="top"><AppWindow size={13} aria-hidden="true" /> If accepted <span>{wide} px</span></div>
 	<div class="frame" bind:clientWidth={width} style:height={`${height * scale}px`} aria-hidden="true">
-		<iframe srcdoc={view.page} sandbox="" title="" tabindex="-1" style:width={`${size.w}px`} style:height={`${size.h}px`} style:transform={`scale(${scale})`}></iframe>
+		<iframe srcdoc={view.page} sandbox="" title="" tabindex="-1" style:width={`${wide}px`} style:height={`${height}px`} style:transform={`scale(${scale})`}></iframe>
 	</div>
 	{#if view.changed || view.removed}
 		<div class="key">{#if view.changed}<span><i></i> Changes</span>{/if}{#if view.removed}<span><i class="dashed"></i> Removed</span>{/if}</div>

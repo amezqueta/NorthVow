@@ -10,6 +10,7 @@
 	import { INDEX, splitFront, withoutSections } from '#lib/doc.ts';
 	import { renderMarkdown, type Together } from '#lib/markdown.ts';
 	import { resolveRefs } from '#lib/refs.ts';
+	import { motion } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 
 	let texts = $state.raw<Map<string, string> | null>(null);
@@ -113,7 +114,7 @@
 
 	/** Links the person left from, to go back to them. */
 	let left = $state.raw<{ link: Element; top: number }[]>([]);
-	const behavior = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
+	const behavior = () => (motion.on ? 'smooth' : 'instant');
 
 	async function jump(id: string) {
 		const path = id.replace(/^doc-/, '').split('#')[0];

@@ -282,7 +282,7 @@ export function outlineOf(frame: Document): Part[] {
 }
 
 /** What a proposal changes, in a few lines: the texts it adds and removes and, apart from them, whether the look changes. */
-export function changesOf(before: Look, after: Look): string[] {
+export function changesOf(before: Look, after: Look): { tag: 'Added' | 'Removed' | 'Look'; text: string }[] {
 	const texts = (doc: Document) => [...doc.querySelectorAll('body *')].filter((el) => el.localName !== 'style')
 		.flatMap((el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.replace(/\s+/g, ' ').trim())).filter(Boolean);
 	const styles = (doc: Document) => JSON.stringify([[...doc.querySelectorAll('style')].map((el) => el.textContent), [...doc.querySelectorAll('body *')].map((el) => [el.getAttribute('style'), el.getAttribute('class')]).filter(([s, c]) => s || c)]);
@@ -296,15 +296,15 @@ export function changesOf(before: Look, after: Look): string[] {
 			return at < 0;
 		});
 	};
-	const say = (what: string, list: string[]) => (list.length
-		? [`${what}: ${list.slice(0, 3).map((t) => `“${t.length > 60 ? `${t.slice(0, 59)}…` : t}”`).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`] : []);
+	const say = (list: string[]) => (list.length
+		? `${list.slice(0, 3).map((t) => `“${t.length > 60 ? `${t.slice(0, 59)}…` : t}”`).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}` : 'Nothing.');
 	const [added, removed] = [without(is, was), without(was, is)];
-	return [
-		...say('Added', added), ...say('Removed', removed),
-		...(!added.length && !removed.length && was.join('\n') !== is.join('\n') ? ['Order: the same texts, in other places'] : []),
-		...(styles(a) !== styles(b) ? ['Look: shapes, sizes or colors change'] : []),
-		...(before.css !== after.css ? ['Look: the shared one changes, which all the designs use'] : [])
+	const look = [
+		...(!added.length && !removed.length && was.join('\n') !== is.join('\n') ? ['The same texts, in other places.'] : []),
+		...(styles(a) !== styles(b) ? ['Shapes, sizes or colors change.'] : []),
+		...(before.css !== after.css ? ['The shared one changes, which all the designs use.'] : [])
 	];
+	return [{ tag: 'Added', text: say(added) }, { tag: 'Removed', text: say(removed) }, { tag: 'Look', text: look.join(' ') || 'Nothing.' }];
 }
 
 /** Its text can be written directly: it has nothing else inside. */

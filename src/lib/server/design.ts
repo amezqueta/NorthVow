@@ -120,13 +120,13 @@ export async function saveDesign(rel: string, look: Look, accepted?: string): Pr
 		await linkDesign(rel);
 		if (draft) await putDrafts(rel, (list) => list.filter((d) => d.id !== draft.id));
 	});
-	if (draft?.note) await keepNote(rel, draft.note);
+	if (draft?.note) await keepNote(rel, draft.note, draft.request);
 	return readDesign(rel);
 }
 
-async function keepNote(rel: string, note: DesignNote): Promise<void> {
+async function keepNote(rel: string, note: DesignNote, request: string): Promise<void> {
 	const offered = note.answers.length ? `\n\nAnswers offered:\n${note.answers.map((a) => `- ${a}`).join('\n')}` : '';
-	await addQuestion({ title: note.question, body: `About the design [${rel}](${pageOf(rel)}).${offered}`, from: 'design', target: docOf(rel), session: undefined }).catch((e) => {
+	await addQuestion({ title: note.question, body: `About the design [${rel}](${pageOf(rel)}).${offered}`, from: 'design', target: docOf(rel), design: { path: rel, request } }).catch((e) => {
 		// It was already there.
 		if (!(e instanceof AppError && e.status === 409)) throw e;
 	});

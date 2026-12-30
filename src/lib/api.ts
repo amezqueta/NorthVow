@@ -2,7 +2,7 @@ import type { Brief } from './brief.ts';
 import type { Reads, ReadsInfo } from './code.ts';
 import type { DesignAnswer, DesignDraft, DesignFile, DesignWaiting, Look } from './design.ts';
 import type { FolderList, Projects } from './projects.ts';
-import type { ServerInfo, Settings } from './settings.ts';
+import type { Animations, ServerInfo, Settings } from './settings.ts';
 import type { Entry, EntryKind } from './entries.ts';
 import type {
 	ChatSession, ChatSessionMeta, DebugRecord, FileContent, Handoff, ProjectInfo, Proposal, Question,
@@ -63,8 +63,10 @@ export const api = {
 	design: (path: string) => request<DesignFile>('GET', `/api/design?path=${q(path)}`),
 	designsWaiting: () => request<DesignWaiting[]>('GET', '/api/design'),
 	/** part: the design carries a marked element and only that one is returned. */
-	askDesign: (path: string, body: Look & { request: string; size: string; part: boolean; follows?: { request: string; question?: string } }, signal: AbortSignal) =>
+	askDesign: (path: string, body: Look & { request: string; width: number; part: boolean; follows?: { request: string; question?: string } }, signal: AbortSignal) =>
 		request<DesignAnswer>('POST', '/api/design', { path, ...body }, signal),
+	/** Makes a new proposal from the design as it is, with the answer to what had been left in Questions. */
+	redoDesign: (path: string, redo: { request: string; question: string; answer: string }, signal: AbortSignal) => request<{ ok: true }>('POST', '/api/design/redo', { path, ...redo }, signal),
 	/** accepted: the proposal that is decided with this. */
 	saveDesign: (path: string, look: Look, accepted?: string) => request<DesignFile>('PUT', '/api/design', { path, ...look, accepted }),
 	saveDesignDraft: (path: string, draft: DesignDraft) => request<{ ok: true }>('PATCH', '/api/design', { path, draft }),
@@ -105,6 +107,7 @@ export const api = {
 	leaveChatSession: (id: string) => request<Question[]>('POST', `/api/chat/sessions/${q(id)}/leave`, {}),
 	settings: () => request<Settings>('GET', '/api/settings'),
 	saveSettings: (language: string | null) => request<Settings>('PUT', '/api/settings', { language }),
+	saveAnimations: (animations: Animations) => request<Settings>('PUT', '/api/settings', { animations }),
 	server: () => request<ServerInfo>('GET', '/api/settings/server'),
 	/** Without key, the one there is stays; empty, it is removed. Without url, back to the usual server. */
 	saveServer: (server: { url: string; model?: string; key?: string }) => request<ServerInfo>('PUT', '/api/settings/server', server),

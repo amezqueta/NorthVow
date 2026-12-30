@@ -554,6 +554,7 @@ test('design: a proposal stays outside the project; saving links it, moving fixe
 	assert.deepEqual(await saveDesign(at, look, 'd1'), { html, css: `${look.css}\n`, drafts: [{ ...other, request: 'Another way' }] });
 	const asked = (await listQuestions()).find((x) => x.title === draft.note.question)!;
 	assert.deepEqual([asked.from, asked.target, /- One\n- Two$/.test(asked.body)], ['design', 'screens/map/map.md', true], 'what was not answered goes to Questions');
+	assert.deepEqual(asked.design, { path: at, request: 'The map' }, 'answering it there redoes the design');
 	await removeQuestion(asked.id);
 	await dropDraft(at, 'd2');
 	assert.match(await disk('screens/map/map.md'), /## How it will look\n[\s\S]*\n\[Design of [^\]]+\]\(map\.html\)\n/);

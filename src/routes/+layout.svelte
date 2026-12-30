@@ -9,6 +9,9 @@
 	import StatusBar from '#lib/components/StatusBar.svelte';
 	import { api } from '#lib/api.ts';
 	import { sectionOf } from '#lib/panes.ts';
+	import { motion } from '#lib/state/motion.svelte.ts';
+	import { redoing } from '#lib/state/redoing.svelte.ts';
+	import { sketching } from '#lib/state/sketch.svelte.ts';
 	import { panes } from '#lib/state/panes.svelte.ts';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -24,6 +27,10 @@
 	$effect(() => {
 		if (project.revision) void review.load();
 	});
+
+	$effect(() => { document.documentElement.dataset.motion = motion.on ? 'on' : 'off'; });
+	// A design that waits its turn to be redone.
+	$effect(() => { if (!sketching.since) void redoing.next(); });
 
 	// --- Width of the chat, remembered in this browser ---
 
@@ -56,6 +63,7 @@
 		} catch {
 			// The usual width.
 		}
+		void motion.load();
 		const disconnect = review.connect();
 		project.refresh();
 		// Picks up what was edited outside (editor, Git) when returning to the window.

@@ -10,6 +10,7 @@ The AI writes every question. It comes from a [review](../review/review.md) note
 
 - They are seen as a list of cards, one open at a time. Each one says what depends on it and shows its answers in full view, and below them what the chosen one changes in its document.
 - Answering writes the text in the document the AI chose, in the place of the phrase that was in doubt if there is one, and the question disappears. If writing fails, it stays in the list. Answering a question from a design proposal redoes that proposal.
+- The design is redone from how it is now, and the result waits in its editor as one more proposal. It waits its turn if the AI is busy. Questions shows it while it is prepared, links to it when it is ready and, if it fails, lets the person try again. Taking the answer back stops it.
 - The person can write their own answer: as in the chat, the AI words it for the document. If the AI is off, the person writes it in English.
 - "Ask the AI" opens a conversation about that question in the chat, where the AI explains each answer. Going back to it continues the same conversation. If the person accepts there what the AI proposes, the question is answered.
 - The AI says whether a question blocks the start: only when building without the answer would mean redoing work or going against the documents. The person changes it with one click. The ones that block go first, and [Hand off to the AI](../handoff/handoff.md) says so.

@@ -4,9 +4,11 @@
 	import { chat, interview } from '#lib/components/chat/chat.svelte.ts';
 	import QuestionCard from '#lib/components/pages/QuestionCard.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
-	import { pointTo } from '#lib/doc.ts';
+	import { pageOf, pointTo } from '#lib/doc.ts';
 	import { getHere } from '#lib/state/panes.svelte.ts';
+	import { appear } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
+	import { redoing } from '#lib/state/redoing.svelte.ts';
 	import type { Question } from '#lib/types.ts';
 
 	const here = getHere();
@@ -34,11 +36,13 @@
 		settled = { question, answer };
 		opened = undefined;
 		void project.refresh();
+		if (answer) redoing.start(question, answer);
 	}
 	async function undo() {
 		if (!settled) return;
 		try {
 			await api.undoQuestion(settled.question.id);
+			redoing.drop(settled.question.id);
 			opened = settled.question.id;
 			settled = null;
 			await project.refresh();
@@ -57,9 +61,9 @@
 		<button class="btn" disabled={!!chat.running} title="The AI asks you in the chat about what is missing" onclick={interview}>Interview me</button>
 	</header>
 
-	<div role="status">
+	<div role="status" class="notices">
 		{#if settled}
-			<div class="pg-notice ok">
+			<div class="pg-notice ok" in:appear>
 				<p>
 					{#if settled.error}{settled.error}
 					{:else if settled.answer}Written in <a href={pointTo(settled.question.target, settled.answer)}>{project.titleOf(settled.question.target)}</a>: "{settled.question.title}"
@@ -71,6 +75,20 @@
 				</div>
 			</div>
 		{/if}
+		{#each redoing.list as r (r.id)}
+			{const name = $derived(r.path.split('/').at(-1))}
+			<div class={['pg-notice', { flowing: r.state === 'working', danger: r.state === 'failed', ok: r.state === 'done' }]} in:appear>
+				<p>
+					{#if r.state === 'failed'}{name} was not redone with your answer. {r.error}
+					{:else if r.state === 'done'}<a href={pageOf(r.path)} data-beside>{name}</a> has a new proposal with your answer.
+					{:else}{r.state === 'working' ? 'Redoing' : 'When the AI is free, it redoes'} {name} with your answer: "{r.question}"{/if}
+				</p>
+				<div class="pg-actions">
+					{#if r.state === 'failed'}<button class="btn" onclick={() => redoing.retry(r.id)}>Try again</button>{/if}
+					<button class="btn ghost" onclick={() => redoing.drop(r.id)}>{r.state === 'working' || r.state === 'waiting' ? 'Stop' : 'Close'}</button>
+				</div>
+			</div>
+		{/each}
 	</div>
 	{#if project.questionsError}
 		<div class="pg-notice danger" role="alert">
@@ -102,6 +120,8 @@
 <style>
 	.page > * { max-width: 780px; margin-inline: auto; }
 	.pg-head { margin-bottom: 20px; }
+	/* In sight wherever the question answered was. */
+	.notices { position: sticky; top: 0; z-index: 2; }
 	.page-head { margin: 0; }
 	.pg-section > h2 { margin-bottom: 2px; }
 	h2 span { font-size: 15px; font-weight: 400; color: var(--text-dim); }

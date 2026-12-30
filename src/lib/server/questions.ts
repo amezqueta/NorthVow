@@ -48,7 +48,7 @@ async function save(list: Question[]): Promise<Question[]> {
 
 export const listQuestions = (): Promise<Question[]> => load();
 
-export function addQuestion(q: Pick<Question, 'title' | 'body' | 'from' | 'target' | 'session'>): Promise<Question> {
+export function addQuestion(q: Pick<Question, 'title' | 'body' | 'from' | 'target' | 'session' | 'design'>): Promise<Question> {
 	return change(async () => {
 		const title = q.title.replace(/\s+/g, ' ').trim();
 		if (!title) throw new AppError('The question is empty');

@@ -2,7 +2,12 @@
 export interface Settings {
 	/** Code of the language the AI talks in. null: the one the person writes in. */
 	language: string | null;
+	animations: Animations;
 }
+
+/** system: they follow what the system says about reduced motion. */
+export const ANIMATIONS = ['system', 'on', 'off'] as const;
+export type Animations = (typeof ANIMATIONS)[number];
 
 /** An OpenAI-compatible server. Without a model, the first one it offers; without a key, none is sent. */
 export interface AiServer {

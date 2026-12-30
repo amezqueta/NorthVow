@@ -79,6 +79,17 @@ tr[data-here] { outline-offset: -2px; }
 
 @container panel (max-width: 620px) { .page { padding: 20px 18px 36px; } }
 
+/* The AI is preparing what goes here. It stops when it arrives. */
+:root .flowing.flowing {
+	background: linear-gradient(120deg, var(--bg-raised) 0%, var(--accent-soft) 25%, var(--bg-raised) 50%, var(--accent-soft) 75%, var(--bg-raised) 100%) 0 0 / 300% 300%;
+	animation: flow 7s linear infinite;
+}
+@keyframes flow { from { background-position: 100% 100%; } to { background-position: 0 0; } }
+
+/* data-motion: what Settings and the system say together. Until it is known, the system. */
+:root[data-motion='off'] *, :root[data-motion='off'] *::before, :root[data-motion='off'] *::after {
+	animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
+}
 @media (prefers-reduced-motion: reduce) {
-	*, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+	:root:not([data-motion]) *, :root:not([data-motion]) *::before, :root:not([data-motion]) *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

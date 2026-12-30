@@ -35,7 +35,7 @@
 	</article>
 {:else}
 	<article class="assistant" aria-label="AI answer">
-		<div class="bubble" title={time}>
+		<div class={['bubble', { flowing: doing }]} title={time}>
 			{#if tools.length}
 				<details class="activity">
 					<summary><Wrench size={13} aria-hidden="true" /> <span>{label(tools[tools.length - 1])}{tools.length > 1 ? ` and ${tools.length - 1} more` : ''}</span></summary>

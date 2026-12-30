@@ -22,7 +22,7 @@ export const POST: RequestHandler = route(async ({ request }) => {
 	const b = await readBody(request);
 	const f = fields(b.follows);
 	return askDesign({
-		path: text(b.path, 'path'), request: text(b.request, 'request'), size: text(b.size, 'size'),
+		path: text(b.path, 'path'), request: text(b.request, 'request'), width: Number(b.width) || 0,
 		html: text(b.html, 'html'), css: text(b.css, 'css'), part: b.part === true,
 		...(f ? { follows: { request: text(f.request, 'request'), ...(typeof f.question === 'string' ? { question: f.question } : {}) } } : {})
 	}, request.signal);
