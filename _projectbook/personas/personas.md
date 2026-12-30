@@ -9,6 +9,8 @@ People who create games, websites or tools with the help of AI and have no place
 - One person uses it on their computer. A team shares the folder with Git.
 - A persona has its own folder only if Projectbook would do something different for them. Making a game, a website or a tool is not enough: all three need the same from it.
 
+When two personas need opposite things, the solo maker comes first.
+
 ## Index
 
 - [Solo maker](solo-maker/solo-maker.md): Makes their project alone, with AI

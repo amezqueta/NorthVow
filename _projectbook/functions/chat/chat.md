@@ -9,16 +9,17 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - It answers in the language chosen in [Settings](../../screens/settings/settings.md) or, if none is chosen, in the one the person writes in. What it proposes for the documents is in English.
 - When it asks something, it offers {{question.answers}} answers to choose from, with the one it recommends first and marked as such. They stay inside its message. Choosing one sends it, and the person can always write another.
 - While the AI answers, the conversation is busy: the composer shows a loading icon in place of Send and a button to stop it, matching the state of the [AI bar](../../screens/status-bar/status-bar.md). The text already written stays editable.
-- The chat holds several threads and has two states: the thread list and the conversation. It opens in the list, the most recent first, with one entry per thread showing its title, personality, date and how many decisions wait, the ones with something to decide marked in violet. A new thread is created from there.
-- Choosing an entry opens the conversation. A back button returns to the list.
+- The chat holds several threads. It opens in the thread list, the most recent first, with one entry per thread showing its title, personality, date and how many decisions wait, the ones with something to decide marked in violet. A new thread is created from there.
+- Choosing an entry opens it as a tab. Tabs sit at the top of the conversation and switch between the open threads; a back button returns to the list. Up to five tabs stay open, and opening a sixth closes the least recent one. Only the active tab talks to the model.
 - A thread is deleted from its entry in the list, with the whole conversation. It asks first, because it cannot be undone. What it proposed still waits.
 - Its header says which server and which model answer. In a conversation it also says its title and its personality.
 - Each thread keeps its own context and runs with one personality chosen from [Personalities](personalities/personalities.md).
+- A [change review](../review/review.md) arrives as a thread of its own, opened in the background and marked until its findings are decided; it never takes over the thread being written in.
 - If the person leaves or deletes a conversation without answering what the AI asked, the question goes to [Questions](../questions/questions.md). If they answer it later in the chat, it is removed from there.
 - A question from [Questions](../questions/questions.md) can be talked over here. Accepting what the AI proposes in that conversation answers it.
-- It only proposes inside `_projectbook`. It reads the code only if the person allows it in [Settings](../../screens/settings/settings.md), and never changes it. Each proposal is shown inside the message that made it, with the file it changes and what it will say. It is accepted there or in Review, and the chat says how many decisions are waiting.
+- It only proposes inside `_projectbook`. It reads the code only if the person allows it in [Settings](../../screens/settings/settings.md), and never changes it. Each proposal is shown inside the message that made it, with the file it changes and what it will say. It is accepted there, and the chat says how many decisions are waiting.
 - It also draws and changes [designs](../../screens/design/design.md). A design it proposes opens in its editor beside, with the changes in view, and is accepted there. With something unsaved in a pane it does not open by itself: its message leads to it.
-- The person attaches images by pasting or picking them, and the images of the folder open in a pane can be sent with a message. A message carries up to six, which are reduced if they are large. They travel to the model with it and stay with the conversation in `_projectbook/.cache/`; deleting the thread deletes them. They are not written into the documents: what an image becomes is a proposal like any other.
+- The person attaches images by pasting or picking them, and the images of the folder open in a pane can be sent with a message. A message carries up to six, which are reduced if they are large. They travel to the model with it and stay with the conversation in `_projectbook/.cache/`; deleting the thread deletes them. The person can ask that an attached image become a design: the AI proposes it in the design editor. Images are not written into the documents: only what the image becomes is proposed.
 - It stores the conversations in `_projectbook/.cache/`.
 - The chat does not write to the documents. It leaves proposals that the person accepts or rejects.
 - A proposal exists only when there is a change to accept. If an answer says it proposed something and did not, the AI is asked at once to propose it. A change written in the answer instead of proposed is taken out of it and proposed, so it is always seen with its comparison. If nothing is left to accept even so, the answer says it.
@@ -28,6 +29,8 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - It checks each decision against every persona of the project and says which one it fails.
 - A rule is proposed separately. If there is already one on the same topic, the new one replaces it. Proposing it again in the same thread, with another reason, changes the one that waits.
 - What it proposes says only what the product is like. Opinions and explanations stay in the chat.
+
+- The prepared **Critique** message opens a new thread that runs with [Critic](personalities/critic.md).
 
 ## Acceptance criteria
 

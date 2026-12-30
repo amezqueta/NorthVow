@@ -32,6 +32,11 @@
   .chat-head .spacer { flex: 1; }
   .note { font-size: 12px; color: var(--text-dim); }
 
+  .tabs { display: flex; gap: 6px; padding: 8px 20px 0; border-bottom: 1px solid var(--border); background: var(--bg-raised); }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 7px 12px; font-size: 13px; color: var(--text-dim); border: 1px solid var(--border); border-bottom: none; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--bg); }
+  .tab.on { color: var(--text); background: var(--surface); border-color: var(--accent); }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
   .messages {
     display: flex;
     flex-direction: column;
@@ -133,6 +138,12 @@
   
 </span></header>
 
+    <div class="tabs">
+      <div class="tab on">What a proposal contains <span class="close" title="Close tab">×</span></div>
+      <div class="tab">Map: sections at a glance <span class="dot" title="1 decision waiting"></span> <span class="close" title="Close tab">×</span></div>
+      <div class="tab">Retry with the server down <span class="close" title="Close tab">×</span></div>
+    </div>
+
     <div class="messages">
       <div class="row">
         <div class="bubble">
@@ -191,7 +202,7 @@
     <div class="composer">
       <div class="composer-bar">
         <span>3 decisions waiting</span>
-        <span>Accepted here or in Review</span>
+        <span>Accepted here</span>
         <span class="spacer"></span>
         
       </div>

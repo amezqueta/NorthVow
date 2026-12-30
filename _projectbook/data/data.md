@@ -18,7 +18,7 @@ Everything is files inside `_projectbook`:
 
 The underscore puts the folder at the top of the project and, unlike a dot, does not hide it. A project that still has `.northvow`, the old name, opens the same and keeps it until the person renames it. If both exist, `_projectbook` is used.
 
-The only file outside is `projects.json`, the list of recent projects with their path, name and port. It belongs to the person and not to a project, so it lives in `%APPDATA%\Projectbook` on Windows and in `~/.config/projectbook` elsewhere.
+`AGENTS.md` is generated in the folder of the project, beside `_projectbook`. `projects.json` is the list of recent projects with their path, name and port. It belongs to the person and not to a project, so it lives in `%APPDATA%\Projectbook` on Windows and in `~/.config/projectbook` elsewhere.
 
 When they are written:
 

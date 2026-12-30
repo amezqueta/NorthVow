@@ -6,7 +6,7 @@ description: The doubts the AI has, outside the documents, each with suggested a
 
 A doubt is not part of the project, so it is stored in `_projectbook/.cache/` and reaches neither the documents nor `AGENTS.md`.
 
-The AI writes every question. It comes from a [review](../review/review.md) note the person does not know how to resolve yet, from a [chat](../chat/chat.md) question they left unanswered, or from what it asked about a proposal of a [design](../../screens/design/design.md) that was accepted without answering. Each one carries {{question.answers}} suggested answers, with the one it recommends first.
+The AI writes every question. It comes from a finding of a [review](../review/review.md) the person does not know how to resolve yet, from a [chat](../chat/chat.md) question they left unanswered, or from what it asked about a proposal of a [design](../../screens/design/design.md) that was accepted without answering. Each one carries {{question.answers}} suggested answers, with the one it recommends first.
 
 - They are seen as a list of cards, one open at a time. Each one says what depends on it and shows its answers in full view, and below them what the chosen one changes in its document.
 - Answering writes the text in the document the AI chose, in the place of the phrase that was in doubt if there is one, and the question disappears. If writing fails, it stays in the list. Answering a question from a design proposal redoes that proposal.
@@ -14,7 +14,7 @@ The AI writes every question. It comes from a [review](../review/review.md) note
 - The person can write their own answer: as in the chat, the AI words it for the document. If the AI is off, the person writes it in English.
 - "Ask the AI" opens a conversation about that question in the chat, where the AI explains each answer. Going back to it continues the same conversation. If the person accepts there what the AI proposes, the question is answered.
 - The AI says whether a question blocks the start: only when building without the answer would mean redoing work or going against the documents. The person changes it with one click. The ones that block go first, and [Hand off to the AI](../handoff/handoff.md) says so.
-- A question that comes from a review note resolves with it: accepting the note writes its change and answers the question, rejecting it removes the question without answering.
+- A question that comes from a review finding resolves with it: accepting the finding writes its change and answers the question, rejecting it removes the question without answering.
 - A question can be removed without answering. The last answer or removal can be undone while its document stays the same.
 - The question and its answers are in the language chosen in [Settings](../../screens/settings/settings.md). What gets written is in English and is seen before writing it.
 - What the AI asks in the chat only to go on talking does not stay as a question.

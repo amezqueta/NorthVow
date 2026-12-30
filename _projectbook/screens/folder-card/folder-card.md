@@ -4,7 +4,7 @@ description: Everything in a folder, without leaving the map
 
 # Folder card
 
-It shows, in this order, its designs, its images, its text and what it contains. Of what the AI has proposed about it, only an excerpt appears at the top. Clicking it opens the review in a pane beside, right at that note.
+It shows, in this order, its designs, its images, its text and what it contains. Of what the AI has proposed about it, only an excerpt appears at the top. Clicking it opens its thread in the chat, right at that finding.
 
 - When editing, only the description and the text are visible. Projectbook writes the metadata and the index.
 - If the file changes on disk while it is being edited, it asks before saving.
