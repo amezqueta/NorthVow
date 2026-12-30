@@ -1,13 +1,30 @@
+<div align="center">
+
 # Projectbook
 
-[![CI](https://github.com/amezqueta/NorthVow/actions/workflows/ci.yml/badge.svg)](https://github.com/amezqueta/NorthVow/actions/workflows/ci.yml)
+### Your AI builds fast. It also forgets everything.
+
+Projectbook asks the questions you skipped, remembers what you decided, and tells your coding AI.
+
+[![CI](https://github.com/amezqueta/_projectbook/actions/workflows/ci.yml/badge.svg)](https://github.com/amezqueta/_projectbook/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-Local web app where everything about a game, a website or a tool lives in a single place before you build it. You see it on a map, a critical AI helps you define it, and the AI that builds it reads it from a short `AGENTS.md`.
+[Get started](#getting-started) · [See it](#what-it-does) · [Connect an AI](#the-ai) · [Questions](#frequently-asked-questions)
 
-![The whole project on a map, with the state of each folder](docs/map.png)
+![A game on the map: its folders, its designs and two documents that contradict each other](docs/map.png)
 
-It is all plain files inside a `_projectbook` folder in your project, so it travels with Git and you can edit it by hand.
+</div>
+
+## Why
+
+You decide something in a chat, change your mind in another one, and your coding AI builds the version nobody wanted. The decisions are there, but in no place where you can see them together.
+
+Projectbook is a local web app where everything about a **game, a website or a tool** lives in a single place before you build it:
+
+- **You see it.** The whole project is a map, and what is empty or contradicts itself stands out.
+- **It pushes back.** The AI questions your decisions and proposes changes. You accept or reject each one.
+- **Your coding AI reads it.** A short `AGENTS.md` tells it what you decided and where the rest is.
+- **It is yours.** Plain files in a `_projectbook` folder of your project. No account and no database: it travels with Git and you can edit it by hand.
 
 ## Getting started
 
@@ -16,8 +33,8 @@ It is all plain files inside a `_projectbook` folder in your project, so it trav
 **With a terminal,** on any system, with [Node](https://nodejs.org) 22.17 or later and Git:
 
 ```sh
-git clone https://github.com/amezqueta/NorthVow.git
-cd NorthVow
+git clone https://github.com/amezqueta/_projectbook.git projectbook
+cd projectbook
 npm install
 npm run dev
 ```
@@ -31,6 +48,36 @@ To open your project, click the name at the top left and choose **Open folder…
 To start always with your project, copy [.env.example](.env.example) as `.env` and set `PROJECTBOOK_ROOT` to its folder.
 
 For the compiled version: `npm run build` and then `npm start`.
+
+## What it does
+
+### Think it through with an AI that does not just agree
+
+Ask, and it answers with your own documents in hand. When something is yours to decide, it gives you the answers to choose from, the recommended one first. What it proposes is accepted in the conversation itself, and can be undone there.
+
+![A question in the chat, with a change to accept and three answers to choose from](docs/chat.png)
+
+### Find out what clashes before it gets built
+
+Every change you make is reviewed. The AI warns about what contradicts something else, or proposes what would also have to change, with the exact phrases it leans on. You can also have the whole project reviewed by one of your personas, an engineer or a skeptic. Nothing changes until you accept it.
+
+![A conflict between two documents, open in its thread of the chat](docs/review.png)
+
+### Design the screens beside the decisions
+
+Say how a screen should look and the AI draws it as a real page. Drag and resize things by hand, see it at any width and height, or choose one part and ask for a change in the chat. Each proposal shows what it adds and what it removes.
+
+![A design with a proposal of the AI waiting to be accepted](docs/design.png)
+
+### Keep one look
+
+**Style** gathers all the designs with the colors and type they share. Change a color there and it changes in all of them. A design that goes its own way is marked.
+
+![All the designs of the project, with the colors and type they share](docs/style.png)
+
+### And then, hand it off
+
+**Hand off to the AI** writes `AGENTS.md` at the root of your project: the goal, the rules, the look and where each thing is explained. Claude Code, Codex, Cursor and other coding agents can read it.
 
 ## The AI
 
@@ -57,17 +104,14 @@ The AI reviews your changes on its own a few seconds after you make them, so a p
 
 The app is in English, but the AI answers in the language you write in. In **Settings** you can choose another one. The documents it writes are always in English.
 
-## Usage
+## Finding your way around
 
-1. **Create the project:** pick game, web or tool and start with its folders. You can change them whenever you want.
-2. **Map:** drag it to move around and use the wheel to zoom. Click a card to read and edit everything in it. `Ctrl+F` searches the whole project.
-3. **Read everything, Variables and Questions:** the full text of the project, the data that repeats, and the doubts the AI has, each with answers to choose from.
-4. **Panes:** the two buttons at the top right of each section split it in two. Links open beside, at the exact spot.
-5. **Design:** from the card of a folder, say how a screen should look and the AI draws it. Drag and resize things by hand, or choose one and ask for a change in the chat.
-6. **Review:** the AI looks at each change and proposes what else would have to change, or warns about what clashes. Everything that waits is listed there, and each one opens in the chat, where you can talk it over before deciding. You can also have the whole project reviewed by one of your personas, an engineer or a skeptic. Nothing changes until you accept it.
-7. **Hand off to the AI:** generates `AGENTS.md` at the root of your project.
-
-![Everything that waits for a decision, and one conflict open in its thread of the chat](docs/review.png)
+- **Create the project:** pick game, web or tool and start with its folders. You can change them whenever you want.
+- **Map:** drag it to move around and use the wheel to zoom. Click a card to read and edit everything in it. `Ctrl+F` searches the whole project.
+- **Read everything and Variables:** the full text of the project, and the data that repeats, written only once.
+- **Questions:** the doubts the AI has, each with answers to choose from.
+- **Chat:** each subject has its own thread. If the AI fails, retry without writing the message again.
+- **Panes:** the two buttons at the top right of each section split it in two. Links open beside, at the exact spot.
 
 ## Frequently asked questions
 

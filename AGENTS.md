@@ -72,6 +72,42 @@ Before changing anything, read the document of its folder; its index leads to th
 ## Key values
 
 - `{{llm.url}}` = `http://127.0.0.1:8080/v1`
+- `{{question.answers}}` = `two to five`
+
+## Colors and type
+
+The interface uses these values, from `:root` in `_projectbook/design.css`. Do not invent others.
+
+```css
+--bg: #0b0b18;
+--bg-panel: #10101f;
+--bg-raised: #181829;
+--bg-hover: #21203a;
+--border: #2a2942;
+--border-strong: #4a4670;
+--text: #f1effa;
+--text-dim: #b3afcb;
+--text-faint: #938fb0;
+--accent: #a56bff;
+--accent-hover: #8a4fe0;
+--accent-strong: #7a3fd1;
+--accent-soft: #35205f;
+--accent-text: #cdb0ff;
+--on-accent: #0b0b18;
+--ok: #4fd08a;
+--ok-soft: #15301f;
+--warn: #f2b84b;
+--danger: #ff7a86;
+--danger-soft: #321a26;
+--mark: #6b4a12;
+--shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+--radius: 10px;
+--radius-sm: 7px;
+--surface: var(--bg-panel);
+--font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+--display: var(--font);
+--mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
+```
 
 ## Environment variables
 
