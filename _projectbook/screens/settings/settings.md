@@ -14,6 +14,10 @@ The person chooses the language the AI talks to them in, from a list where each 
 - It does not change the documents, which are always written in English, nor the interface.
 - It is saved on choosing it and applies from the next answer on. What was already said stays as it is.
 
+## Animations
+
+They follow reduced motion in the system. The person can turn them on or off here, and the choice overrides the system.
+
 ## Server
 
 The address, the model and the key of the AI server are chosen here and saved on this computer for each project. The key is stored in `.cache`, outside Git, and is never shown again.

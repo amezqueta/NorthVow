@@ -4,6 +4,7 @@
     {"id": "v3", "key": "PROJECTBOOK_ROOT", "value": null, "type": "env", "description": "project folder that is opened"},
     {"id": "v4", "key": "PROJECTBOOK_LLM_URL", "value": null, "type": "env", "description": "another AI server"},
     {"id": "v5", "key": "PROJECTBOOK_LLM_MODEL", "value": null, "type": "env", "description": "model to use, required with a key"},
-    {"id": "v6", "key": "PROJECTBOOK_LLM_KEY", "value": null, "type": "env", "description": "key of the AI server, if it asks for one"}
+    {"id": "v6", "key": "PROJECTBOOK_LLM_KEY", "value": null, "type": "env", "description": "key of the AI server, if it asks for one"},
+    {"id": "v7", "key": "question.answers", "value": "two to five", "type": "string", "description": "Answers offered to choose from in a question"}
   ]
 }

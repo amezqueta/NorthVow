@@ -7,7 +7,7 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - It uses an OpenAI-compatible server: by default {{llm.url}} with the first model it offers. Another server and another model can be chosen in [Settings](../../screens/settings/settings.md).
 - A server that asks for a key also needs the model to be chosen. It is never replaced by another one, because each call may cost money.
 - It answers in the language chosen in [Settings](../../screens/settings/settings.md) or, if none is chosen, in the one the person writes in. What it proposes for the documents is in English.
-- When it asks something, it offers two to five answers to choose from, with the one it recommends first and marked as such. They stay inside its message. Choosing one sends it, and the person can always write another.
+- When it asks something, it offers {{question.answers}} answers to choose from, with the one it recommends first and marked as such. They stay inside its message. Choosing one sends it, and the person can always write another.
 - While the AI answers, the conversation is busy: the composer shows a loading icon in place of Send and a button to stop it, matching the state of the [AI bar](../../screens/status-bar/status-bar.md). The text already written stays editable.
 - The chat holds several threads and has two states: the thread list and the conversation. It opens in the list, the most recent first, with one entry per thread showing its title, personality, date and how many decisions wait, the ones with something to decide marked in violet. A new thread is created from there.
 - Choosing an entry opens the conversation. A back button returns to the list.
