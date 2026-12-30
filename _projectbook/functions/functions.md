@@ -10,7 +10,7 @@ description: What the tool does and how it behaves
 ## Index
 
 - [Open Projectbook](open/open.md): Start it with a double click, without a terminal
-- [Change review](review/review.md): The AI reviews each change in the background, and what waits for a decision is seen in one list
+- [Review](review/review.md): The AI reviews each change and the whole project, and what waits for a decision is seen in one list
 - [AI chat](chat/chat.md): Talk with the AI: it critiques, interviews and proposes changes
 - [Questions](questions/questions.md): The doubts the AI has, outside the documents, each with suggested answers
 - [Search](search/search.md): Find folders, documents and text

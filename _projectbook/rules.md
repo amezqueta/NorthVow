@@ -72,3 +72,7 @@ description: What holds across the whole project
 ## Keep what is between `<!--prompt-->` and `<!--/prompt-->` word for word
 
 - Reason: a reworded prompt changes how the AI behaves.
+
+## When reviewing code, point out which of the found things can be configured in Settings and link to that screen; the person changes them there by hand
+
+- Reason: The chat can only propose inside `_projectbook`, so offering Settings changes has nowhere to apply.

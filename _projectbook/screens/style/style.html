@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="projectbook-size" content="desktop">
+<title>Style — Projectbook</title>
+<link rel="stylesheet" href="../../design.css">
+<style>
+  .page { padding: 28px 32px; max-width: 1200px; }
+  h1 { margin: 0; font-size: 26px; }
+  .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .head p { margin: 4px 0 0; }
+
+  .look { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 16px; margin-bottom: 26px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .swatches { display: flex; gap: 16px; flex-wrap: wrap; }
+  .swatch { display: grid; gap: 4px; }
+  .swatch i { display: block; width: 46px; height: 26px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .swatch b { font-size: 12px; font-weight: 500; color: var(--text-dim); }
+  .swatch span { font-family: var(--mono); font-size: 12px; }
+  .sw-bg i { background: var(--bg); } .sw-panel i { background: var(--bg-panel); }
+  .sw-accent i { background: var(--accent); } .sw-text i { background: var(--text); }
+  .sw-dim i { background: var(--text-dim); } .sw-ok i { background: var(--ok); }
+
+  .section { margin-bottom: 28px; }
+  .section > header { display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .section > header b { font-size: 16px; }
+  .section > header span { font-size: 13px; color: var(--text-faint); }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .tile { overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .tile:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+  .tile.own { border-color: var(--danger); }
+  .thumb { display: grid; align-content: start; gap: 6px; height: 124px; padding: 12px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .thumb i { display: block; height: 12px; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 4px; }
+  .thumb .bar { height: 8px; background: var(--border-strong); }
+  .thumb .on { border-color: var(--accent); }
+  .thumb .half { width: 55%; }
+  .thumb .tall { height: 40px; }
+  .thumb .row { display: flex; gap: 8px; }
+  .thumb .box { flex: 1; height: 42px; }
+  .thumb .mid { width: 32%; margin: 0 auto; border-color: var(--accent); }
+  .thumb .off { background: #7a4a2f; border-color: #a96a45; }
+  .foot { display: grid; gap: 6px; padding: 10px 12px; }
+  .foot b { font-size: 14px; font-weight: 500; }
+  .foot small { font-size: 12px; color: var(--text-faint); font-family: var(--mono); }
+  .states { display: flex; gap: 6px; flex-wrap: wrap; }
+  .state { padding: 2px 9px; font-size: 12px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-dim); }
+  .state.wait { color: var(--accent-text); border-color: var(--accent-strong); }
+  .state.off { color: var(--danger); border-color: var(--danger); }
+
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) {
+    .page { padding: 20px 16px; }
+    .grid { grid-template-columns: 1fr; }
+    .head { flex-direction: column; align-items: stretch; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="head">
+    <div>
+      <h1>Style</h1>
+      <p class="muted">All the designs of the project. Open one to change it.</p>
+    </div>
+  </div>
+
+  <div class="look">
+    <div class="swatches">
+      <div class="swatch sw-bg"><i></i><b>Background</b><span>#0b0b18</span></div>
+      <div class="swatch sw-panel"><i></i><b>Surface</b><span>#10101f</span></div>
+      <div class="swatch sw-accent"><i></i><b>Accent</b><span>#a56bff</span></div>
+      <div class="swatch sw-text"><i></i><b>Text</b><span>#f1effa</span></div>
+      <div class="swatch sw-dim"><i></i><b>Dim text</b><span>#b3afcb</span></div>
+      <div class="swatch sw-ok"><i></i><b>Ok</b><span>#4fd08a</span></div>
+    </div>
+    <button class="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><path d="M5 8h14"></path><path d="M7 16h10"></path></svg> Colors and type</button>
+  </div>
+
+  <section class="section">
+    <header><b>Functions</b><span>3 designs</span></header>
+    <div class="grid">
+      <div class="tile">
+        <div class="thumb"><i class="bar"></i><i class="half"></i><i class="half on"></i><i class="tall"></i></div>
+        <div class="foot"><b>chat.html</b><small>functions/chat</small></div>
+      </div>
+      <div class="tile">
+        <div class="thumb"><i class="bar"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        <div class="foot"><b>threads.html</b><small>functions/chat</small><div class="states"><span class="state wait">Proposal waiting</span></div></div>
+      </div>
+      <div class="tile">
+        <div class="thumb"><i class="bar"></i><i class="tall"></i><i class="half"></i></div>
+        <div class="foot"><b>review.html</b><small>functions/review</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <header><b>Screens</b><span>9 designs</span></header>
+    <div class="grid">
+      <div class="tile">
+        <div class="thumb"><i class="box mid"></i><div class="row"><i class="box"></i><i class="box"></i><i class="box"></i></div></div>
+        <div class="foot"><b>map.html</b><small>screens/map</small></div>
+      </div>
+      <div class="tile">
+        <div class="thumb"><i class="bar"></i><i class="tall"></i><i class="half"></i></div>
+        <div class="foot"><b>panes.html</b><small>screens/panes</small></div>
+      </div>
+      <div class="tile own">
+        <div class="thumb"><i class="bar off"></i><i class="off"></i><i class="off half"></i><i class="off"></i></div>
+        <div class="foot"><b>settings.html</b><small>screens/settings</small><div class="states"><span class="state off">Off-look</span></div></div>
+      </div>
+      <div class="tile">
+        <div class="thumb"><i class="bar half"></i><i class="on"></i><i class="tall"></i></div>
+        <div class="foot"><b>style.html</b><small>screens/style</small></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body></html>

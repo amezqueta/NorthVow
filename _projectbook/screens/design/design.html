@@ -33,10 +33,11 @@
     .button.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
     .button.sm { padding:6px 11px; font-size:13px; }
 
-    /* The canvas width: drag anywhere to resize, click the number to type it */
+    /* The canvas width and height: drag anywhere to resize, click the number to type it */
     .width { position:relative; display:inline-flex; align-items:center; gap:8px; padding:5px 6px 5px 11px;
       border:1px solid var(--border); border-radius:var(--radius); background:var(--surface);
       font-family:var(--mono); font-size:12px; color:var(--text); cursor:ew-resize; }
+    .width.vert { cursor:ns-resize; }
     .width svg { width:14px; height:14px; color:var(--text-faint); }
     .width .caret svg { width:10px; }
     .width .menu { position:absolute; top:calc(100% + 6px); right:0; z-index:5; min-width:180px;
@@ -54,16 +55,8 @@
 
     .body { display:flex; flex:1; min-height:0; }
 
-    /* Hierarchy */
-    .hierarchy { width:222px; flex:none; border-right:1px solid var(--border);
-      background:var(--bg-panel); padding:12px 10px; overflow:auto; display:grid;
-      gap:10px; align-content:start; }
     .panel-title { margin:0; font-size:11px; letter-spacing:.07em; text-transform:uppercase;
       color:var(--text-faint); }
-    .h-head { display:flex; align-items:center; gap:7px; }
-    .fold.box { width:22px; height:22px; border:1px solid var(--border); border-radius:var(--radius-sm);
-      background:var(--surface); color:var(--text-dim); }
-    .fold.box:hover { border-color:var(--border-strong); color:var(--text); }
 
     .fold { display:inline-flex; align-items:center; justify-content:center;
       width:16px; height:16px; flex:none; padding:0; border:0; border-radius:var(--radius-sm);
@@ -72,16 +65,7 @@
     .fold svg { width:11px; height:11px; }
     .fold[aria-expanded="false"] svg { transform:rotate(-90deg); }
 
-    .h-row { display:flex; align-items:center; gap:6px; padding:5px 7px;
-      border-radius:var(--radius-sm); font-size:13px; color:var(--text-dim); }
-    .h-row svg { width:13px; height:13px; flex:none; opacity:.85; }
-    .h-row.is-selected { background:var(--accent-soft); color:var(--accent-text);
-      box-shadow:inset 2px 0 0 var(--accent); }
-    .h-row.is-dragged { border:1px dashed var(--border-strong); color:var(--text-faint); }
-    .h-kids { display:grid; gap:2px; margin-left:12px; padding-left:8px;
-      border-left:1px solid var(--border); }
-    .h-badge { margin-left:auto; font-family:var(--mono); font-size:11px; color:var(--text-faint);
-      border:1px solid var(--border); border-radius:999px; padding:0 6px; }
+
 
     /* Stage */
     .stage { flex:1; min-width:0; position:relative; display:flex; flex-direction:column;
@@ -170,10 +154,13 @@
     .center { flex:1; min-width:0; display:flex; flex-direction:column; }
     .stage { flex:1; }
 
-    .drawer { flex:none; border-top:1px solid var(--border-strong);
+    .drawer { position:relative; flex:none; border-top:1px solid var(--border-strong);
       background:var(--bg-panel); display:flex; flex-direction:column; height:224px; }
     .drawer-head { display:flex; align-items:center; gap:8px; padding:7px 14px;
       border-bottom:1px solid var(--border); font-family:var(--mono); font-size:12px; color:var(--text-dim); }
+    .grip { position:absolute; top:-3px; left:0; right:0; height:6px; cursor:ns-resize; }
+    .grip::after { content:""; position:absolute; top:2px; left:calc(50% - 24px); width:48px;
+      height:2px; border-radius:2px; background:var(--border-strong); }
     .tabs { display:flex; gap:4px; }
     .tab { padding:3px 11px; border:1px solid var(--border); border-radius:999px;
       background:transparent; color:var(--text-dim); font:inherit; font-size:12px; cursor:pointer; }
@@ -257,6 +244,9 @@
       border-left:2px solid var(--warn); border-radius:var(--radius-sm); }
     .note svg { width:14px; height:14px; flex:none; margin-top:2px; }
 
+    .chat-open { display:flex; align-items:center; justify-content:center; gap:7px; }
+    .chat-open svg { width:14px; height:14px; flex:none; }
+
   </style>
 </head>
 <body>
@@ -281,10 +271,18 @@
         </div>
       </div>
 
-      <button class="btn">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12M4 8h8M6 13h4"></path></svg>
-        Hierarchy
-      </button>
+      <div class="width vert" title="Drag to change the height of the canvas · click the number to type a height">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v12M5 5l3-3 3 3M5 11l3 3 3-3"></path></svg>
+        900 px
+        <span class="caret"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10l4-4 4 4"></path></svg></span>
+        <div class="menu">
+          <div>Short <span>640</span></div>
+          <div>Medium <span>800</span></div>
+          <div class="on">Standard <span>900</span></div>
+          <div>Full <span>auto</span></div>
+        </div>
+      </div>
+
       <button class="btn">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4"></path></svg>
         Code
@@ -312,46 +310,6 @@
     </div>
 
     <div class="body">
-
-      <!-- Hierarchy -->
-      <aside class="hierarchy">
-        <div class="h-head">
-          <button class="fold box" aria-expanded="true" aria-label="Fold the hierarchy panel">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"></path></svg>
-          </button>
-          <p class="panel-title">Hierarchy</p>
-        </div>
-
-        <div class="h-row">
-          <button class="fold" aria-expanded="false" aria-label="Fold Header">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"></path></svg>
-          </button>
-          Header
-          <span class="h-badge">2</span>
-        </div>
-
-        <div class="h-row">
-          <button class="fold" aria-expanded="true" aria-label="Fold Cards">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"></path></svg>
-          </button>
-          Cards
-        </div>
-        <div class="h-kids">
-          <div class="h-row is-dragged">
-            <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="6" cy="4" r="1"></circle><circle cx="10" cy="4" r="1"></circle><circle cx="6" cy="8" r="1"></circle><circle cx="10" cy="8" r="1"></circle><circle cx="6" cy="12" r="1"></circle><circle cx="10" cy="12" r="1"></circle></svg>
-            Card: Folder
-          </div>
-          <div class="h-row is-selected">Card: Index</div>
-        </div>
-
-        <div class="h-row">
-          <button class="fold" aria-expanded="false" aria-label="Fold Drop line">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"></path></svg>
-          </button>
-          Drop line
-          <span class="h-badge">1</span>
-        </div>
-      </aside>
 
       <div class="center">
       <!-- Preview -->
@@ -432,6 +390,7 @@
 
       <!-- Code, like developer tools -->
       <section class="drawer">
+        <span class="grip" title="Drag to change the height of the code bar"></span>
         <div class="drawer-head">
           <button class="fold" aria-expanded="true" aria-label="Fold the code bar">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10l4-4 4 4"></path></svg>
@@ -614,8 +573,8 @@
           <span>folder-card.html brings 2 scripts. They are removed before saving.</span>
         </div>
 
-        <button class="button" style="display: flex; align-items: center; justify-content: center; gap: 7px;">
-          <svg style="width: 14px; height: 14px; flex: none;" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H6l-3 3v-3H2z"></path></svg>
+        <button class="button chat-open">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H6l-3 3v-3H2z"></path></svg>
           Ask for a change in the chat
         </button>
       </aside>

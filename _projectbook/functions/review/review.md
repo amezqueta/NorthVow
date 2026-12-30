@@ -1,8 +1,8 @@
 ---
-description: The AI reviews each change in the background, and what waits for a decision is seen in one list
+description: The AI reviews each change and the whole project, and what waits for a decision is seen in one list
 ---
 
-# Change review
+# Review
 
 Four seconds after the last change, the AI compares what is new with the rest of the project. It starts with the documents that cite the changed variable and the linked ones, and goes on with the others. What it finds is a conflict, something that would also have to change, or a point of friction.
 
@@ -28,7 +28,7 @@ Four seconds after the last change, the AI compares what is new with the rest of
   - It makes at most 12 calls for the code, starting with what the documents mention. The AI bar says how many files it read.
 - Only the general review counts a change as reviewed: the others do not look for what it leaves behind.
 - Retrying a whole-project review repeats it with the same reviewer, in its own thread.
-- What the person accepts is not raised again by a later review; the AI already took it into account. Taking back an accepted change brings its finding back to what waits.
+- What the person accepts is not raised again by a later review; the AI already took it into account. Taking back an accepted change brings its finding back to what waits, and the review that follows does not raise it again.
 
 ## Acceptance criteria
 
