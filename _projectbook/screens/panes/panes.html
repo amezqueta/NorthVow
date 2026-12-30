@@ -152,11 +152,9 @@
   .content.in-pane-frame { flex: 1 1 0%; min-height: 0px; container: panel / size; }
   .workspace.in-workspace { position: relative; height: 100%; overflow: clip; }
   section.in-workspace { position: absolute; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
-  section.left.in-workspace { border-left: 1px solid var(--border-strong); }
-  section.top.in-workspace { border-top: 1px solid var(--border-strong); }
   .divider.in-workspace { position: absolute; z-index: 5; }
-  .divider.row.in-workspace { width: 9px; margin-left: -4px; }
-  .divider.column.in-workspace { height: 9px; margin-top: -4px; }
+  .divider.row.in-workspace { width: 9px; margin-left: -4px; background: linear-gradient(to right, transparent 0px 3.5px, var(--border-strong) 3.5px 5.5px, transparent 5.5px 9px); }
+  .divider.column.in-workspace { height: 9px; margin-top: -4px; background: linear-gradient(to bottom, transparent 0px 3.5px, var(--border-strong) 3.5px 5.5px, transparent 5.5px 9px); }
   .quoted { background: var(--mark); color: var(--text); }
 </style>
 </head>

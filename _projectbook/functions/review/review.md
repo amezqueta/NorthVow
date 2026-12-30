@@ -28,7 +28,7 @@ Four seconds after the last change, the AI compares what is new with the rest of
   - It makes at most 12 calls for the code, starting with what the documents mention. The AI bar says how many files it read.
 - Only the general review counts a change as reviewed: the others do not look for what it leaves behind.
 - Retrying a whole-project review repeats it with the same reviewer, in its own thread.
-- What the person accepts is not raised again by a later review; the AI already took it into account.
+- What the person accepts is not raised again by a later review; the AI already took it into account. Taking back an accepted change brings its finding back to what waits.
 
 ## Acceptance criteria
 
