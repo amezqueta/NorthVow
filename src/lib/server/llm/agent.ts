@@ -1,15 +1,22 @@
 import { randomUUID } from 'node:crypto';
+import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import type { ChatEvent, ChatMessage, ToolRun } from '#lib/types.ts';
+import { personalityOf } from '#lib/personalities.ts';
+import { proposedIn } from '#lib/server/proposals.ts';
 import { answeredInChat } from '#lib/server/questions.ts';
 import { assertFits, callModel, resolveModel, type LlmMessage, type Model, type ToolCall } from './client.ts';
 import { messageOf } from './errors.ts';
 import { askOptions } from './options.ts';
-import { history, systemPrompt } from './prompt.ts';
+import { history, proposalLog, systemPrompt } from './prompt.ts';
 import { loadSession, lockSession, saveSession, titleFrom, type StoredSession } from './sessions.ts';
-import { runTool, TOOLS } from './tools.ts';
+import { runTool, toolsNow } from './tools.ts';
 
 const MAX_ROUNDS = 25;
+
+/** Goes after an answer that speaks of proposing and proposed nothing. */
+const NOTHING_PROPOSED = `[Projectbook] In this answer you called no tool that proposes, so nothing has been proposed: the person sees no change to accept. Writing that something is proposed, redone or fixed does not do it.
+If your answer says or announces it, call the tool now, reading the file first if you need its exact text. If you only asked, gave your opinion or spoke of what already waits, write only NONE.`;
 
 type Emit = (event: ChatEvent) => void;
 
@@ -24,13 +31,14 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 		const model = await resolveModel();
 		if (!session.messages.length) session.title = titleFrom(content);
 		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString() });
-		const messages = [await systemPrompt(), ...history(session)];
-		assertFits(messages, model, TOOLS);
+		const tools = await toolsNow();
+		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), personalityOf(session.personality)), ...history(session, await proposalLog(session))];
+		assertFits(messages, model, tools);
 		await saveSession(session);
 		await answeredInChat(id);
 		return async (emit) => {
 			try {
-				const message = await answer(session, model, messages, signal, emit);
+				const message = await answer(session, model, messages, tools, signal, emit);
 				session.messages.push(message);
 				await saveSession(session);
 				emit({ type: 'done', message });
@@ -47,26 +55,43 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 	}
 }
 
-async function answer(session: StoredSession, model: Model, messages: LlmMessage[], signal: AbortSignal, emit: Emit): Promise<ChatMessage> {
+async function answer(session: StoredSession, model: Model, messages: LlmMessage[], tools: unknown[], signal: AbortSignal, emit: Emit): Promise<ChatMessage> {
 	const message: ChatMessage = { id: randomUUID(), role: 'assistant', content: '', at: '', tools: [] };
 	const write = (text: string) => {
 		message.content += text;
 		emit({ type: 'delta', text });
 	};
+	let proposed = false;
+	let checked = false;
 	try {
 		for (let round = 1; ; round++) {
 			if (round > MAX_ROUNDS) {
 				throw new Error(`The AI reached the limit of ${MAX_ROUNDS} steps in one turn. The changes made are kept; write "continue" to make it go on.`);
 			}
 			let first = true;
-			const reply = await callModel({
-				model, messages, tools: TOOLS, signal, purpose: 'chat', sessionId: session.id,
+			let reply = await callModel({
+				model, messages, tools, signal, purpose: 'chat', sessionId: session.id,
 				onDelta: (text) => {
 					if (first && message.content) write('\n\n');
 					first = false;
 					write(text);
 				}
 			});
+			if (!reply.toolCalls.length && !proposed && !checked && mayClaim(splitOptions(reply.content).text)) {
+				checked = true;
+				emit({ type: 'checking' });
+				const asked: LlmMessage[] = [{ role: 'assistant', content: reply.content }, { role: 'user', content: NOTHING_PROPOSED }];
+				const second = await callModel({ model, messages: [...messages, ...asked], tools, signal, purpose: 'chat', sessionId: session.id })
+					// The answer already stands: without this check it is only left with its notice.
+					.catch(() => null);
+				signal.throwIfAborted();
+				if (second?.toolCalls.length) {
+					messages.push(...asked);
+					message.content = splitOptions(message.content).text;
+					// What it says next to the tool answers this check, not the person.
+					reply = { ...second, content: '' };
+				}
+			}
 			if (!reply.toolCalls.length) {
 				// What it asked before using a tool no longer waits for an answer: only the last options count.
 				let { options } = splitOptions(reply.content);
@@ -74,11 +99,12 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 				if (!message.content.trim()) throw new Error('The model finished without writing an answer. Try asking it another way.');
 				if (!options.length) {
 					options = await askOptions({
-						model, messages, answer: splitOptions(reply.content).text, tools: TOOLS, signal, purpose: 'chat', sessionId: session.id,
+						model, messages, answer: splitOptions(reply.content).text, tools, signal, purpose: 'chat', sessionId: session.id,
 						onStart: () => emit({ type: 'options' })
 					});
 				}
 				if (options.length) message.options = options;
+				if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length) message.unproposed = true;
 				break;
 			}
 			const parsed = reply.toolCalls.map((call) => ({ call, args: parseArgs(call) }));
@@ -90,7 +116,10 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 			});
 			for (const { call, args } of parsed) {
 				signal.throwIfAborted();
-				const run = await execute(call, args, session.id, emit);
+				const run = await execute(call, args, session.id, (e) => {
+					proposed ||= e.type === 'proposed';
+					emit(e);
+				});
 				message.tools!.push(run);
 				messages.push({ role: 'tool', tool_call_id: call.id, content: run.ok ? run.result : `Error: ${run.result}` });
 			}

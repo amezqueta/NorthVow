@@ -13,13 +13,13 @@
 	const s = $derived(review.state);
 	const asking = $derived(Object.entries(review.asking).find(([, a]) => !a.error));
 	const ALL = 'the whole project';
-	const subject = $derived(!s?.subject || s.subject === ALL ? (s?.subject ?? '') : `the change in ${s.subject}`);
+	const subject = $derived(!s?.subject ? '' : s.subject === ALL ? `${ALL}${s.by ? ` (${s.by})` : ''}` : `the change in ${s.subject}`);
 	/** The AI does one thing at a time: first, what the person is waiting for. */
 	const busy = $derived(
 		chat.running ? { doing: `${chat.running.doing ?? 'Writing'}, in the chat`, since: chat.running.startedAt, review: false }
 		: asking ? { doing: `Answering "${review.proposals.find((p) => p.id === asking[0])?.title ?? 'a proposal'}"`, since: asking[1].since, review: false }
 		: sketching.since ? { doing: sketching.doing, since: sketching.since, review: false }
-		: s?.status === 'thinking' ? { doing: `${s.doing}${s.subject !== ALL && !s.doing.includes(s.subject) ? ` for ${subject}` : ''}`, since: s.startedAt ?? now, review: true }
+		: s?.status === 'thinking' ? { doing: `${s.doing}${s.subject !== ALL && !s.doing.includes(s.subject) ? ` for ${subject}` : ''}${s.by ? ` (${s.by})` : ''}`, since: s.startedAt ?? now, review: true }
 		: null
 	);
 	const seconds = $derived(busy ? Math.max(0, Math.floor((now - busy.since) / 1000)) : 0);

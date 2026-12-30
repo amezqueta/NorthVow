@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ListTree, Plus, RotateCcw, SendHorizontal, Sparkles, Square } from '@lucide/svelte';
+	import { SendHorizontal, Sparkles, Square } from '@lucide/svelte';
+	import { PERSONALITIES, personalityOf, STANDARD } from '#lib/personalities.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import { chat } from './chat/chat.svelte.ts';
-	import Options from './chat/Options.svelte';
 	import Message from './chat/Message.svelte';
+	import Proposed from './chat/Proposed.svelte';
+	import Threads from './chat/Threads.svelte';
 	import AcceptedNotice from './pages/AcceptedNotice.svelte';
-	import ProposalCard from './pages/ProposalCard.svelte';
 
 	const starters = [
 		'Interview me to complete what is missing from the project.',
@@ -18,14 +19,21 @@
 	let list: HTMLDivElement;
 	let input: HTMLTextAreaElement;
 	let atBottom = true;
-	let confirming = $state(false);
+	let width = $state(0);
+	/** The titles of the threads are in view. With little room they go over the conversation. */
+	let threads = $state(false);
+	const narrow = $derived(width < 620);
 	let seconds = $state(0);
 
 	const messages = $derived(chat.current?.messages ?? []);
-	const parent = $derived(chat.sessions.find((s) => s.id === chat.current?.parentId));
 	const proposals = $derived(chat.current ? review.proposals.filter((p) => p.session === chat.current!.id) : []);
+	/** Each proposal goes with the answer that made it: the first one finished after it. */
+	const placed = $derived(Map.groupBy(proposals, (p) => messages.find((m) => m.role === 'assistant' && m.at >= p.at)?.id ?? ''));
+	/** The ones of the answer in progress wait for it to finish. */
+	const loose = $derived(chat.runningHere || chat.loading ? [] : (placed.get('') ?? []));
 	/** Only the last question is still waiting for an answer. */
-	const options = $derived(chat.loading || chat.runningHere ? [] : (messages.at(-1)?.options ?? []));
+	const asking = $derived(!chat.loading && !chat.runningHere && !!messages.at(-1)?.options?.length);
+	const personality = $derived(personalityOf(chat.current ? chat.current.personality : chat.personality) ?? STANDARD);
 	const empty = $derived(!chat.loading && !messages.length && !chat.runningHere);
 
 	const measure = () => (atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40);
@@ -63,7 +71,7 @@
 	}
 
 	function show(action: () => unknown) {
-		confirming = false;
+		if (narrow) threads = false;
 		pin();
 		void action();
 	}
@@ -75,42 +83,13 @@
 	}
 </script>
 
-<section class="chat">
+<section class={['chat', { narrow }]} bind:clientWidth={width}>
+	<Threads bind:open={threads} go={show} create={() => show(() => { chat.startNew(); input.focus(); })} />
 	<header>
-		<div class="title">
-			<Sparkles size={20} color="var(--accent)" aria-hidden="true" />
-			<h2>Chat with AI</h2>
-			{#if chat.model}<span class="model" title={`Model: ${chat.model}`}>{chat.model}</span>{/if}
-		</div>
-		<div class="tools">
-			<select
-				class="input" aria-label="Conversation" value={chat.current?.id ?? ''}
-				onchange={(e) => { const id = e.currentTarget.value; show(() => (id ? chat.open(id) : chat.startNew())); }}
-			>
-				{#if !chat.current}<option value="">New conversation</option>{/if}
-				{#each chat.tree as { session, depth } (session.id)}
-					<option value={session.id}>{'\u00a0\u00a0\u00a0'.repeat(depth)}{depth ? '↳ ' : ''}{session.title}</option>
-				{/each}
-			</select>
-			<button class="btn icon ghost" aria-label="New conversation" title="New conversation" disabled={!chat.current} onclick={() => show(() => { chat.startNew(); input.focus(); })}><Plus size={18} /></button>
-			<button class="btn icon ghost" aria-label="New subsection" title="New subsection: continues apart with what has been talked about so far" disabled={!messages.length || chat.runningHere} onclick={() => show(chat.startSubsection)}><ListTree size={18} /></button>
-			<button class="btn icon ghost" aria-label="Reset conversation" title="Reset conversation" disabled={!messages.length || chat.runningHere} onclick={() => (confirming = true)}><RotateCcw size={17} /></button>
-		</div>
-		{#if confirming}
-			<div class="confirm" role="alertdialog" tabindex="-1" aria-label="Reset conversation" onkeydown={(e) => { if (e.key === 'Escape') confirming = false; }}>
-				<p>The messages of this conversation will be deleted. This cannot be undone. Documents do not change.</p>
-				<div>
-					<button class="btn" {@attach (node) => node.focus()} onclick={() => (confirming = false)}>Cancel</button>
-					<button class="btn danger" onclick={() => show(chat.reset)}>Delete messages</button>
-				</div>
-			</div>
-		{/if}
-		{#if chat.current?.parentId}
-			<p class="origin">
-				Subsection: the AI starts from what was talked about before creating it{#if parent}{' '}in
-					<button title={parent.title} onclick={() => show(() => chat.open(parent.id))}>{parent.title}</button>{/if}
-			</p>
-		{/if}
+		<Sparkles size={20} color="var(--accent)" aria-hidden="true" />
+		<h2>AI chat</h2>
+		{#if chat.current && personality !== STANDARD}<span class="personality" title="Personality of this thread">{personality.name}</span>{/if}
+		{#if chat.url}{const server = $derived(`${chat.url}${chat.model ? ` · ${chat.model}` : ''}`)}<span class="server" title={server}>{server}</span>{/if}
 	</header>
 
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -122,22 +101,28 @@
 			<p class="muted">Loading conversations…</p>
 		{:else if empty}
 			<div class="empty">
+				{#if !chat.current}
+					<fieldset>
+						<legend>Personality of this thread</legend>
+						{#each [{ id: null, ...STANDARD }, ...PERSONALITIES] as p (p.id)}
+							<label><input type="radio" name="personality" value={p.id} bind:group={chat.personality} /> <span><b>{p.name}</b> <small>{p.description}</small></span></label>
+						{/each}
+					</fieldset>
+				{/if}
 				<p>Ask, request changes, or let it challenge your ideas. Nothing changes in {project.info?.name ?? 'the project'} until you accept it.</p>
 				{#each starters as text (text)}
 					<button class="starter" disabled={!!chat.running} onclick={() => send(text)}>{text}</button>
 				{/each}
 			</div>
 		{/if}
-		{#each messages as message (message.id)}<Message {message} />{/each}
+		{#each messages as message, i (message.id)}
+			<Message {message} proposals={placed.get(message.id)} busy={!!chat.running} choose={asking && i === messages.length - 1 ? send : undefined} />
+		{/each}
 		{#if chat.running && chat.runningHere}
 			<Message message={chat.running.message} doing={chat.running.doing} {seconds} />
 		{/if}
+		{#each loose as p (p.id)}<Proposed proposal={p} disabled={!!chat.running} />{/each}
 		{#if review.accepted?.inChat && review.accepted.proposal.session === chat.current?.id}<AcceptedNotice />{/if}
-		{#if proposals.length && !chat.runningHere}
-			<section class="proposals" aria-label="Proposed changes">
-				{#each proposals as p (p.id)}<ProposalCard proposal={p} compact talk={false} />{/each}
-			</section>
-		{/if}
 	</div>
 
 	{#if chat.error}
@@ -150,11 +135,11 @@
 		<p class="busy" role="status">The AI is answering in another conversation. <button onclick={() => show(() => chat.open(chat.running!.sessionId))}>Go to it</button></p>
 	{/if}
 
-	{#if options.length}
-		<div class="answers"><Options {options} disabled={!!chat.running} choose={send} /></div>
-	{/if}
 	<form onsubmit={(e) => { e.preventDefault(); send(chat.draft); }}>
-		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} rows="1" placeholder={options.length ? 'Or write your own answer…' : 'Write a message…'} aria-label="Message"></textarea>
+		{#if proposals.length}
+			<p class="waiting"><span role="status">{proposals.length} {proposals.length === 1 ? 'decision' : 'decisions'} waiting</span> <span>Accepted here or in <a href="/review">Review</a></span></p>
+		{/if}
+		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} rows="1" placeholder={asking ? 'Write another answer…' : 'Write a message…'} aria-label="Message"></textarea>
 		{#if chat.running}
 			<button type="button" class="btn icon" aria-label="Stop answer" title="Stop answer" onclick={() => chat.stop()}><Square size={15} fill="currentColor" /></button>
 		{:else}
@@ -164,40 +149,47 @@
 </section>
 
 <style>
-	.chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-	header { padding: 14px 14px 10px; border-bottom: 1px solid var(--border); }
-	.title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-	h2 { margin: 0; font-size: 18px; white-space: nowrap; }
-	.model { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-faint); }
-	.tools { display: flex; align-items: center; gap: 2px; margin-top: 10px; }
-	select { flex: 1; min-width: 0; margin-right: 4px; padding-block: 5px; font-size: 14px; text-overflow: ellipsis; }
-	.confirm { margin-top: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: 14px; }
-	.confirm p { margin: 0 0 10px; }
-	.confirm div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-	.danger { color: var(--danger); border-color: var(--danger); }
-	.origin { margin: 10px 0 0; font-size: 13px; color: var(--text-dim); }
-	.origin button, .busy button { padding: 0; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; text-align: left; }
-	.origin button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.messages { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 16px; }
+	.chat {
+		container: chat / inline-size; position: relative; display: grid; height: 100%; min-height: 0; background: var(--bg);
+		grid-template: auto minmax(0, 1fr) auto auto auto / auto minmax(0, 1fr);
+		grid-template-areas: 'threads head' 'threads messages' 'threads failure' 'threads busy' 'threads form';
+	}
+	/* Over the conversation, whose place does not change. */
+	.narrow { grid-template-columns: 56px minmax(0, 1fr); }
+	.narrow > :global(nav.open) { grid-area: 1 / 1 / -1 / -1; position: absolute; inset: 0 auto 0 0; z-index: 4; width: min(280px, 100%); box-shadow: 12px 0 32px rgb(0 0 0 / 0.5); }
+	header { grid-area: head; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 49px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+	header :global(svg) { flex: none; }
+	h2 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
+	.personality { padding: 1px 8px; font-size: 12px; white-space: nowrap; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
+	.server { min-width: 0; margin-left: auto; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
+	small { font-size: 13px; color: var(--text-dim); }
+	fieldset { display: grid; gap: 8px; min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
+	legend { margin-bottom: 8px; padding: 0; font-size: 13px; color: var(--text-dim); }
+	fieldset label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+	fieldset input { accent-color: var(--accent); }
+	fieldset small { display: block; }
+	.busy button { padding: 0; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; text-align: left; }
+	.messages { grid-area: messages; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+	.narrow .messages { padding-inline: 14px; }
 	.messages:focus-visible { outline-offset: -2px; }
 	.empty { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
 	.empty p { margin: 0 0 6px; color: var(--text-dim); }
 	.starter { padding: 10px 12px; text-align: left; cursor: pointer; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); }
 	.starter:hover:not(:disabled) { background: var(--bg-hover); }
 	.starter:disabled { opacity: 0.5; cursor: default; }
-	.failure { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--danger); font-size: 13px; }
+	.failure { grid-area: failure; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--danger); font-size: 13px; }
 	.failure p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-	.proposals { display: grid; gap: 10px; }
-	.busy { margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); }
-	.answers { flex: none; max-height: 40%; overflow-y: auto; padding: 10px 12px; border-top: 1px solid var(--border); }
-	form {
-		display: flex; align-items: flex-end; gap: 8px; margin: 0 12px 12px; padding: 7px;
-		background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
-	}
-	form:focus-within { border-color: var(--accent); }
+	.busy { grid-area: busy; margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); }
+	form { grid-area: form; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 10px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
+	.narrow form { padding: 10px 14px 14px; }
+	.waiting { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12px; color: var(--text-dim); }
 	textarea {
-		flex: 1; min-width: 0; field-sizing: content; min-height: 36px; max-height: 180px; padding: 6px 6px; resize: none;
-		border: 0; background: none; outline: none; font-size: 14px;
+		min-width: 0; field-sizing: content; min-height: 62px; max-height: 180px; padding: 10px 12px; resize: none;
+		background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); outline: none; font-size: 15px;
 	}
+	textarea:focus { border-color: var(--accent); }
+	form .btn { width: 45px; min-height: 38px; border-radius: var(--radius); }
+	form .primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+	form .primary:hover:not(:disabled) { background: var(--accent-text); }
 	textarea::placeholder { color: var(--text-faint); }
 </style>

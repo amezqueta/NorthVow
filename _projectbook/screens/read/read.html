@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en"><head>
+<meta name="projectbook-size" content="desktop">
+<meta charset="utf-8">
+<title>Projectbook — Read everything</title>
+<link rel="stylesheet" href="../../design.css">
+<style>
+  *, ::before, ::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0px; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+  h2 { line-height: 1.25; text-wrap: balance; }
+  a { color: var(--accent-text); }
+  button, input { font: inherit; color: inherit; }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px;  text-decoration: none; white-space: nowrap; background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .btn.icon { width: 36px; padding: 0px; }
+  .btn.ghost { background: none; border-color: transparent; }
+  .input { width: 100%; min-height: 38px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .input::placeholder { color: var(--text-faint); }
+  .page { height: 100%; overflow-y: auto; padding: 28px 32px 48px; }
+  .page > * { max-width: 920px; }
+  .prose { overflow-wrap: anywhere; }
+  .prose > :first-child { margin-top: 0px; }
+  .prose > :last-child { margin-bottom: 0px; }
+  @container panel (max-width: 620px) {
+    .page { padding: 20px 18px 36px; }
+  }
+  .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; margin-left: -8px; padding: 0px 8px;  background: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  .name.in-project-menu strong:where(.in-project-menu) { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name.in-project-menu > svg { flex: 0 0 auto; color: var(--text-dim); }
+  .wrap.in-status-bar { position: relative; min-width: 0px; }
+  footer.in-status-bar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0px 16px; font-size: 13px; white-space: nowrap; color: var(--text-dim); background: var(--bg-panel); border-top: 1px solid var(--border); }
+  .state.in-status-bar { display: flex; align-items: center; gap: 12px; min-width: 0px; }
+  b.in-status-bar { color: var(--text); font-weight: 600; }
+  .text.in-status-bar { min-width: 0px; overflow: hidden; text-overflow: ellipsis; }
+  .right.in-status-bar { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+  .right.in-status-bar a.bad:where(.in-status-bar) { color: var(--warn); }
+  .dot.in-status-bar { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .app.in-app-frame { display: grid; height: 800px; overflow: hidden; grid-template: "head head" 52px "nav main" minmax(0px, 1fr) "status status" / 208px minmax(0px, 1fr); }
+  header.in-app-frame { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0px 16px; border-bottom: 1px solid var(--border); }
+  .brand.in-app-frame { display: flex; }
+  .meta.in-app-frame { color: var(--text-dim); font-size: 14px; white-space: nowrap; }
+  .toggle.in-app-frame { margin-left: auto; }
+  nav.in-app-frame { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; overflow-y: auto; border-right: 1px solid var(--border); }
+  nav.in-app-frame a:where(.in-app-frame) { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0px 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  nav.in-app-frame a:where(.in-app-frame) > svg { flex: 0 0 auto; }
+  nav.in-app-frame a[aria-current]:where(.in-app-frame) { background: var(--accent-soft); border-color: var(--accent-strong); }
+  nav.in-app-frame b:where(.in-app-frame) { min-width: 20px; margin-left: auto; padding: 0px 5px; font-size: 12px; line-height: 20px; text-align: center; background: var(--border-strong); border-radius: 10px; }
+  nav.in-app-frame b.strong:where(.in-app-frame) { background: var(--warn); color: var(--bg); }
+  nav.in-app-frame hr:where(.in-app-frame) { flex: 0 0 auto; width: calc(100% - 16px); margin: auto 8px 8px; border-right: 0px; border-bottom: 0px; border-left: 0px; border-image: none; border-top: 1px solid var(--border); }
+  nav.in-app-frame .minor:where(.in-app-frame) { min-height: 36px; font-size: 14px; color: var(--text-dim); }
+  .status.in-app-frame { grid-area: status; min-width: 0px; }
+  .sr.in-app-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  main.in-app-frame { grid-area: main; display: flex; flex-direction: column; min-width: 0px; min-height: 0px; }
+  .content.in-app-frame { flex: 1 1 0%; min-height: 0px; }
+  .map.in-minimap { position: relative; flex: 0 0 auto; width: 116px; height: 100%; border-left: 1px solid var(--border); background: var(--bg-panel);  touch-action: none; }
+  .lens.in-minimap { position: absolute; inset-inline: 0px; background: color-mix(in srgb, var(--accent) 13%, transparent); border-block: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+  @container panel (max-width: 620px) {
+    .map.in-minimap { display: none; }
+  }
+  .read.in-read-view { position: relative; display: flex; height: 100%; }
+  .page.in-read-view { flex: 1 1 0%; min-width: 0px; }
+  .page.in-read-view > :where(.in-read-view) { max-width: 1320px; margin-inline: auto; }
+  .cols.in-read-view { display: grid; grid-template-columns: 210px minmax(0px, 1fr); gap: 56px; align-items: start; }
+  nav.in-read-view { position: sticky; top: 0px; display: flex; flex-direction: column; max-height: calc(100cqh - 40px); }
+  ul.in-read-view { margin: 10px 0px 0px; padding: 0px; overflow-y: auto; list-style: none; }
+  nav.in-read-view a:where(.in-read-view) { display: block; padding: 4px 8px; font-size: 14px; color: var(--text-dim); text-decoration: none; border-radius: 6px; overflow-wrap: anywhere; }
+  nav.in-read-view a.top:where(.in-read-view) { font-weight: 600; color: var(--text); }
+  nav.in-read-view a[aria-current]:where(.in-read-view) { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .docs.in-read-view { --step: 36px; max-width: 110ch; padding-bottom: 30cqh; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
+  article.in-read-view { margin-left: calc(var(--level) * var(--step)); }
+  .prose.in-read-view > h2, .prose.in-read-view > h2 ~ * { margin-left: var(--step); }
+  article.in-read-view + article:where(.in-read-view) { margin-top: 56px; }
+  article.in-read-view + article:where(.in-read-view):not(.sub) { margin-top: 72px; padding-top: 56px; border-top: 1px solid var(--border-strong); }
+  .trail.in-read-view { margin: 0px 0px 4px; font-size: 13px; line-height: 1.4; color: var(--text-faint); }
+  .head.in-read-view { display: flex; align-items: center; gap: 4px; }
+  h2.in-read-view { margin: 0px auto 0px 0px; font: 650 34px/1.2 'Segoe UI Variable Display', var(--font); letter-spacing: -0.015em; border-radius: 6px; }
+  .lead.in-read-view { margin: 8px 0px 0px; font-size: 19px; line-height: 1.5; color: var(--text-dim); text-wrap: pretty; }
+  .prose.in-read-view { margin-top: 22px; color: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+  .prose.in-read-view :is(p, ul, ol, blockquote, pre, table) { margin-block: 0px 1em; margin-right: 0px; }
+  .prose.in-read-view p { text-wrap: pretty; }
+  .prose.in-read-view :is(h2, h3, h4) { margin-block: 1.9em 0.5em; color: var(--text); font-weight: 650; border-radius: 6px; }
+  .prose.in-read-view h2 { font-size: 20px; }
+  .prose.in-read-view > :first-child { margin-top: 0px; }
+  .prose.in-read-view :is(ul, ol) { padding-left: 1.4em; }
+  .prose.in-read-view li + li { margin-top: 0.4em; }
+  .prose.in-read-view li::marker { color: var(--accent); }
+  .prose.in-read-view a { text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent); text-underline-offset: 3px; }
+  .prose.in-read-view .var { padding: 1px 6px; font-family: var(--mono); font-size: 0.86em; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 5px; text-decoration: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  @container panel (max-width: 900px) {
+    .cols.in-read-view { grid-template-columns: 170px minmax(0px, 1fr); gap: 32px; }
+  }
+  @container panel (max-width: 720px) {
+    .cols.in-read-view { grid-template-columns: minmax(0px, 1fr); gap: 20px; }
+    nav.in-read-view { position: static; }
+    ul.in-read-view { display: none; }
+    .docs.in-read-view { --step: 14px; font-size: 16px; }
+    h2.in-read-view { font-size: 28px; }
+  }
+  .strip.in-pane-frame { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0px 6px 0px 14px; border-bottom: 1px solid var(--border); background: var(--bg-panel); }
+  .label.in-pane-frame { flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-dim); }
+  .tool.in-pane-frame { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 28px; padding: 0px; color: var(--text-dim); background: none; border: 1px solid transparent; border-radius: 6px; }
+  .content.in-pane-frame { flex: 1 1 0%; min-height: 0px; container: panel / size; }
+  .workspace.in-workspace { position: relative; height: 100%; overflow: clip; }
+  section.in-workspace { position: absolute; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
+</style>
+</head>
+<body>
+  <div class="app in-app-frame" style="--chat: 480px;">
+    <header class="in-app-frame">
+      <a class="brand in-app-frame" href="#" aria-label="Go to the map">
+        <svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><rect width="32" height="32" rx="8" style="fill: var(--accent-strong);"></rect><path d="M7 22c3 0 3.5-12 6.500-12s3 12 6 12S22.500 10 26 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path></svg>
+      </a>
+      <button class="name in-project-menu" title="Open another project">
+        <strong class="in-project-menu">Last Light</strong>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+      <span class="meta in-app-frame">Game</span>
+      <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat</button>
+    </header>
+    <nav aria-label="Main" class="in-app-frame">
+      <a class="in-app-frame" href="#" title="Map">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>
+        <span class="in-app-frame">Map</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Read everything" aria-current="page">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>
+        <span class="in-app-frame">Read everything</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Variables">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
+        <span class="in-app-frame">Variables</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Review">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+        <span class="in-app-frame">Review</span>
+        <b class="strong in-app-frame">2<span class="sr in-app-frame">pending</span></b>
+      </a>
+      <a class="in-app-frame" href="#" title="Questions">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
+        <span class="in-app-frame">Questions</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+        <span class="in-app-frame">Search</span>
+      </a>
+      <hr class="in-app-frame">
+      <a class="minor in-app-frame" href="#" title="Hand off to the AI">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+        <span class="in-app-frame">Hand off to the AI</span>
+      </a>
+      <a class="minor in-app-frame" href="#" title="Debug">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>
+        <span class="in-app-frame">Debug</span>
+      </a>
+      <a class="minor in-app-frame" href="#" title="Settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        <span class="in-app-frame">Settings</span>
+      </a>
+    </nav>
+    <main class="in-app-frame">
+      <div class="content in-app-frame">
+        <div class="workspace in-workspace">
+          <section class="in-workspace" aria-label="Pane 1" style="left: 0%; top: 0%; width: 100%; height: 100%;">
+            <div class="strip in-pane-frame">
+              <span class="label in-pane-frame">Read everything</span>
+              <button class="tool in-pane-frame" aria-label="Split side by side" title="Split side by side">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Split top and bottom" title="Split top and bottom">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 12h18"></path></svg>
+              </button>
+            </div>
+            <div class="content in-pane-frame">
+              <div class="read in-read-view">
+                <div class="page in-read-view">
+                  <div class="cols in-read-view">
+                    <nav aria-label="Content" class="in-read-view">
+                      <input class="input in-read-view" type="search" placeholder="Filter" aria-label="Filter documents by text" value="">
+                      <ul class="in-read-view">
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Last Light</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Vision</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Personas</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Night player</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Player</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#" aria-current="location">Mechanics</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Sea</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Fog</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Economy</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Coins</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Shop</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Upgrades</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Look</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Technology</a></li>
+                        <li class="in-read-view" style="padding-left: 0px;"><a class="top in-read-view" href="#">Lighthouse</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Beam</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Energy</a></li>
+                        <li class="in-read-view" style="padding-left: 14px;"><a class="in-read-view" href="#">Repairs</a></li>
+                      </ul>
+                    </nav>
+                    <div class="docs in-read-view" style="margin-top: 31.91px;">
+                      <article class="in-read-view" style="--level: 0; margin: 0px; padding: 0px; border: 0px;">
+                        <div class="head in-read-view">
+                          <h2 class="in-read-view">Mechanics</h2>
+                          <a class="btn icon ghost in-read-view" title="View on the map" href="#" aria-label="View Mechanics on the map">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>
+                          </a>
+                        </div>
+                        <p class="lead in-read-view">What the player can do and under which rules</p>
+                        <div class="prose in-read-view">
+                          <p>The <a href="#">beam</a> is aimed at a ship until it finds the port. While it lights one, the others sail in the dark.</p>
+                          <ul>
+                            <li>Lighting a ship for 3 seconds is enough to guide it.</li>
+                            <li>The <a href="#">battery</a> lasts <a class="var" href="#" title="Variable lighthouse.battery: how long a full battery lasts">60</a> seconds and fills up at dawn.</li>
+                          </ul>
+                          <h2>When a night ends</h2>
+                          <ul>
+                            <li>When the last ship reaches the port or sinks.</li>
+                            <li>Never because of the clock.</li>
+                          </ul>
+                        </div>
+                      </article>
+                      <article class="in-read-view" style="--level: 0;">
+                        <div class="head in-read-view">
+                          <h2 class="in-read-view">Sea</h2>
+                          <a class="btn icon ghost in-read-view" title="View on the map" href="#" aria-label="View Sea on the map">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>
+                          </a>
+                        </div>
+                        <p class="lead in-read-view">What surrounds the lighthouse</p>
+                      </article>
+                      <article class="sub in-read-view" style="--level: 1;">
+                        <p class="trail in-read-view">Sea</p>
+                      </article>
+                    </div>
+                  </div>
+                </div>
+                <div aria-hidden="true" class="map in-minimap">
+                  <svg class="in-minimap miniature" width="115" height="672"><image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMjAgMTgwIj48cmVjdCB3aWR0aD0iMzIwIiBoZWlnaHQ9IjE4MCIgZmlsbD0iIzEwMWMzZiIvPjxwYXRoIGQ9Ik0xMDIgNjJMMzIwIDEwVjEyMFoiIGZpbGw9IiNiMDlhNTYiLz48cmVjdCB5PSIxMzUiIHdpZHRoPSIzMjAiIGhlaWdodD0iNDUiIGZpbGw9IiMwZDJhNWMiLz48cGF0aCBkPSJNNzYgMTM1TDgyIDcwaDE2bDYgNjV6IiBmaWxsPSIjZjRmNGY0Ii8+PHJlY3QgeD0iODAiIHk9IjU0IiB3aWR0aD0iMjAiIGhlaWdodD0iMTYiIGZpbGw9IiNmZmU5YTgiLz48cGF0aCBkPSJNNzcgNTRMOTAgNDNsMTMgMTF6IiBmaWxsPSIjZDhkOGU0Ii8+PC9zdmc+" x="15.5" y="532.2" width="89.5" height="50.5" opacity="0.75"></image><image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMjAgMTgwIj48cmVjdCB3aWR0aD0iMzIwIiBoZWlnaHQ9IjE4MCIgZmlsbD0iIzEwMWMzZiIvPjxwYXRoIGQ9Ik03MiA2MkwzMjAgMTBWOTVaIiBmaWxsPSIjYjA5YTU2Ii8+PHJlY3QgeT0iMTM1IiB3aWR0aD0iMzIwIiBoZWlnaHQ9IjQ1IiBmaWxsPSIjMGQyYTVjIi8+PHBhdGggZD0iTTQ2IDEzNUw1MiA3MGgxNmw2IDY1eiIgZmlsbD0iI2Y0ZjRmNCIvPjxyZWN0IHg9IjUwIiB5PSI1NCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjE2IiBmaWxsPSIjZmZlOWE4Ii8+PHBhdGggZD0iTTQ3IDU0TDYwIDQzbDEzIDExeiIgZmlsbD0iI2Q4ZDhlNCIvPjwvc3ZnPg==" x="20.9" y="624.4" width="84.1" height="47.4" opacity="0.75"></image><path style="fill: var(--accent)" opacity="1" d="M2 171.1h2v65.7h-2z"></path><path style="fill: var(--text-dim)" opacity="0.5" d="M10 -17.9h82.1v1.7h-82.1zM15.5 -4.7h7.1v1.5h-7.1zM10 26.4h86.2v1.7h-86.2zM10 34.3h90.1v1.5h-90.1zM10 38.7h25v1.5h-25zM45.1 38.7h9v1.5h-9zM19.1 54.1h52.3v1.5h-52.3zM19.1 59.5h75.1v1.5h-75.1zM10 90.7h45.6v1.7h-45.6zM15.5 103.1h8.7v1.2h-8.7zM15.5 113.6h50.6v1.7h-50.6zM15.5 121.4h86.7v1.5h-86.7zM15.5 125.8h32.4v1.5h-32.4zM10 157h75.2v1.7h-75.2zM10 188.3h62.6v1.7h-62.6zM10 196.2h4.7v1.5h-4.7zM23 196.2h74.7v1.5h-74.7zM10 200.6h26.9v1.5h-26.9zM13.6 207.5h61.5v1.5h-61.5zM13.6 212.9h4.7v1.5h-4.7zM28.4 212.9h5.6v1.5h-5.6zM40.2 212.9h35.5v1.5h-35.5zM19.1 228.4h54.3v1.5h-54.3zM19.1 233.8h34.3v1.5h-34.3zM10 265h41.8v1.7h-41.8zM15.5 277.4h3.5v1.2h-3.5zM15.5 287.9h56.3v1.7h-56.3zM10 319.2h83.1v1.7h-83.1zM15.5 331.6h8.7v1.2h-8.7zM15.5 342h37.3v1.7h-37.3zM15.5 349.9h56v1.5h-56zM15.5 362.2h8.7v1.2h-8.7zM15.5 372.6h49.3v1.7h-49.3zM19.1 380.5h54.8v1.5h-54.8zM80.1 380.5h7.3v1.5h-7.3zM19.1 385.9h30.8v1.5h-30.8zM15.5 398.2h8.7v1.2h-8.7zM15.5 408.6h51.1v1.7h-51.1zM15.5 416.5h48v1.5h-48zM10 447.7h42.4v1.7h-42.4zM10 479h74.6v1.7h-74.6zM10 510.3h45.6v1.7h-45.6zM10 518.1h88.1v1.5h-88.1zM15.5 592h10.3v1.2h-10.3zM15.5 602.4h30.1v1.7h-30.1zM15.5 610.3h76.5v1.5h-76.5z"></path><path style="fill: var(--text)" opacity="0.9" d="M15.5 -10.9h7.4v2.5h-7.4zM10 18.6h15.5v4.4h-15.5zM15.5 48h26.2v2.5h-26.2zM10 82.9h23v4.4h-23zM15.5 106.9h21.9v3.2h-21.9zM10 149.2h15.4v4.4h-15.4zM10 180.5h27v4.4h-27zM15.5 222.3h27.6v2.5h-27.6zM10 257.2h9.3v4.4h-9.3zM15.5 281.1h6.7v3.2h-6.7zM10 311.4h22.9v4.4h-22.9zM15.5 335.3h10.4v3.2h-10.4zM15.5 365.9h9.3v3.2h-9.3zM15.5 401.9h17.6v3.2h-17.6zM10 439.9h11.9v4.4h-11.9zM10 471.2h28.9v4.4h-28.9zM10 502.5h27.5v4.4h-27.5zM15.5 527.5h22.1v2.5h-22.1zM15.5 595.7h10.2v3.2h-10.2zM20.9 619.6h22.1v2.5h-22.1z"></path><path style="fill: var(--accent)" opacity="0.9" d="M35.8 38.7h8.6v1.5h-8.6zM15.4 196.2h6.8v1.5h-6.8zM19 212.9h8.6v1.5h-8.6zM35.8 213.1h2.7v1.3h-2.7zM75.6 380.7h2.7v1.3h-2.7z"></path></svg>
+                  <div class="lens in-minimap" style="top: 170.643px; height: 101.981px;"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <div class="status in-app-frame">
+      <div class="wrap in-status-bar">
+        <footer aria-label="AI state" class="in-status-bar">
+          <div class="state in-status-bar" role="status">
+            <span class="dot in-status-bar"></span>
+            <b class="in-status-bar">AI idle</b>
+            <span class="text in-status-bar">It will review every change you make</span>
+          </div>
+          <div class="right in-status-bar">
+            <a href="#" class="bad in-status-bar">1 conflict and 1 proposal to review</a>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </div>
+  <div style="position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); clip-path: inset(50%); overflow: hidden; white-space: nowrap; width: 1px; height: 1px"></div>
+</body></html>

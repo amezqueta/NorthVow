@@ -1,3 +1,5 @@
 # Same line endings on every system: the tests compare exact text.
 * text=auto eol=lf
+# Windows needs its own in these.
+*.bat text eol=crlf
 *.png binary

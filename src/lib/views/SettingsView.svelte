@@ -2,6 +2,8 @@
 	import '#lib/components/pages/pages.css';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.ts';
+	import ReadsSetting from '#lib/components/pages/ReadsSetting.svelte';
+	import ServerSetting from '#lib/components/pages/ServerSetting.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
 	import { LANGUAGES } from '#lib/settings.ts';
 
@@ -9,6 +11,8 @@
 	let language = $state<string | null>(null);
 	let saved = $state(false);
 	let saving = $state(false);
+	/** What the AI reads depends on where it is: it is read again. */
+	let moved = $state(0);
 	let error = $state<string | null>(null);
 
 	async function load() {
@@ -60,6 +64,8 @@
 			{#if language === null}<button class="btn" onclick={load}>Retry</button>{/if}
 		{/if}
 	</section>
+	<section class="pg-section"><h2>AI server</h2><ServerSetting onsaved={() => moved++} /></section>
+	<section class="pg-section"><h2>Your code</h2>{#key moved}<ReadsSetting />{/key}</section>
 </div>
 
 <style>

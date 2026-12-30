@@ -13,9 +13,9 @@ Dark interface with violet accents. The menu is on the left, the chat opens on t
 - [Project map](map/map.md): The whole project as a mind map that is explored freely
 - [Folder card](folder-card/folder-card.md): Everything in a folder, without leaving the map
 - [Design](design/design.md): Draw a screen with the AI and arrange it by hand
-- [Read everything](read/read.md): All documents one after another, in the order of the map
+- [Read everything](read/read.md): All documents one after another, in the order of the project index
 - [Variables](variables/variables.md): The data that repeats, in a compact table
 - [AI bar](status-bar/status-bar.md): What the AI is doing at each moment
 - [Panes](panes/panes.md): Several sections in view, arranged as the person wants
-- [Settings](settings/settings.md): Choose the language the AI talks in
+- [Settings](settings/settings.md): Choose the language the AI talks in, its server and what it can read
 - [Projects](projects/projects.md): Go to another project without closing the open one

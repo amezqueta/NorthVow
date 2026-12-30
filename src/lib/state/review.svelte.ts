@@ -109,7 +109,7 @@ class Review {
 		delete this.asking[id];
 	}
 
-	run(action: 'retry' | 'all' | 'stop') {
+	run(action: 'retry' | 'stop') {
 		return api.review(action);
 	}
 

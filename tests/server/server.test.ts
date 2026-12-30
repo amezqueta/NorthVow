@@ -261,7 +261,7 @@ test('new project: deduced draft, template and creation from scratch', async () 
 	await createProject('Last Light', 'A game: with a lighthouse', 'Game');
 	const p = await files.getProject();
 	assert.deepEqual([p.name, p.type, p.root.description], ['Last Light', 'Game', 'A game: with a lighthouse']);
-	assert.deepEqual(p.root.children.map((c) => c.title), ['Vision', 'Player', 'Mechanics', 'World', 'Economy', 'Mine', 'Technology']);
+	assert.deepEqual(p.root.children.map((c) => c.title), ['Vision', 'Personas', 'Player', 'Mechanics', 'World', 'Economy', 'Mine', 'Technology']);
 	assert.match(await disk('README.md'), /^# What is this folder\?/);
 	assert.ok(!p.paths.includes('README.md'), 'it explains the folder, it is not part of the project');
 	assert.match(await disk('project.md'), /## Commands\n\n- Tests: `npm run test`/);

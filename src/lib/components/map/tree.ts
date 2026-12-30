@@ -1,3 +1,4 @@
+import { isCode } from '#lib/code.ts';
 import { mapPage } from '#lib/doc.ts';
 import { isDesign } from '#lib/design.ts';
 import type { Doc, FileEntry, FolderNode, ProjectInfo, Proposal } from '#lib/types.ts';
@@ -56,7 +57,7 @@ export function flatten(root: MapNode): MapNode[] {
 }
 
 /** Documents a proposal relies on. */
-export const pathsOf = (p: Proposal) => [...new Set([...p.quotes, ...p.edits].map((x) => x.path))];
+export const pathsOf = (p: Proposal) => [...new Set([...p.quotes, ...p.edits].map((x) => x.path))].filter((x) => !isCode(x));
 
 /** Node that shows a file or a folder: its own or the folder that contains it. */
 export function nodeFor(nodes: MapNode[], path: string): MapNode | null {

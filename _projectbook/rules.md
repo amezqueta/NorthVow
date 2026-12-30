@@ -28,6 +28,10 @@ description: What holds across the whole project
 
 - Reason: away from its context, nobody knows what it is for.
 
+## A design always says the same as its documents: whoever changes a screen or a decision updates the designs that show it in the same change
+
+- Reason: what is built is copied from the designs, and an old one contradicts what was decided.
+
 ## In Projectbook's own chat and review, the AI proposes the changes; the person accepts or rejects them
 
 - Reason: the person decides what is true in the project.
@@ -36,9 +40,9 @@ description: What holds across the whole project
 
 - Reason: the goal is a good product, not agreement.
 
-## Each link leads to the exact spot and opens beside what was being looked at
+## A link leads to the exact spot: in another document it opens beside what was being looked at, except in Read everything, where it goes to its part of the same page
 
-- Reason: jumping from one place to another loses the thread.
+- Reason: jumping loses the thread, and Read everything is one long page where the reading continues.
 
 ## `AGENTS.md` carries the minimum and says where the rest is
 
@@ -64,3 +68,7 @@ description: What holds across the whole project
 
 - Reason: the chat, the editor and Git write to the same files.
 - Scope: `src/**`
+
+## Keep what is between `<!--prompt-->` and `<!--/prompt-->` word for word
+
+- Reason: a reworded prompt changes how the AI behaves.

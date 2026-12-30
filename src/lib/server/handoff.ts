@@ -7,7 +7,7 @@ import type { Doc, FileEntry, FolderNode, Handoff, Issue, IssueCheck, Proposal, 
 import { readPackage, readRoot } from './detect.ts';
 import { readEntries } from './entries.ts';
 import { exclusive, getProject, readMarkdown, readText, writeText } from './files.ts';
-import { linksIn, withoutCode } from '#lib/markdown.ts';
+import { linksIn, unclosedTags, withoutCode } from '#lib/markdown.ts';
 import { looseValues } from '#lib/mentions.ts';
 import { AppError } from './http.ts';
 import { BOOK_NAME, PROJECT_ROOT } from './paths.ts';
@@ -179,6 +179,7 @@ export async function findIssues(s: Sources): Promise<Issue[]> {
 	const linked = new Set(s.docs.flatMap((d) => d.links));
 	for (const d of s.docs) {
 		const { meta } = splitFront(d.text);
+		for (const tag of unclosedTags(d.text)) add('Format', false, `${d.path} opens or closes <!--${tag}--> without its pair, so nobody knows where the block ends.`, doc(d.path));
 		if (!meta.description) add('Metadata', false, `${d.path} has no "description": the map and the index use its first paragraph.`, doc(d.path));
 		if (meta.cover && !files.has(posix.normalize(posix.join(posix.dirname(d.path), meta.cover)))) {
 			add('Metadata', false, `The cover of ${d.path}, ${meta.cover}, does not exist.`, doc(d.path));

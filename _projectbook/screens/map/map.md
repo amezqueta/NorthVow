@@ -8,7 +8,7 @@ It is the main page and everything is reached from it. The project is at the top
 
 - It is dragged in any direction, also from a card. The wheel zooms in and out; on a touchpad, two fingers move and a pinch zooms.
 - When it opens, the whole project is visible. After that it stays as the person left it.
-- From afar only the titles are readable, larger. Up close the image and the description appear.
+- From afar each card keeps its image, its title, larger, and its state. Up close the description appears.
 - Each card says whether it is written, empty or in conflict. A folder without its own text says how many it has inside.
 - Next to the search box and the list is the count of written, empty, conflicts and questions. Clicking one shows only that and dims the rest.
 - Clicking a card opens it on the right with its images and all its text. Right there it is edited, images are added and folders are created. It can be expanded to the full width.
@@ -20,4 +20,4 @@ It is the main page and everything is reached from it. The project is at the top
 
 ## How it will look
 
-![The whole project and the state of each folder](map.png)
+[Design of Project map](map.html)

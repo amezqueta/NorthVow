@@ -1,11 +1,16 @@
 <script lang="ts">
-	import { Check, Sparkles, TriangleAlert, Wrench } from '@lucide/svelte';
+	import { Check, TriangleAlert, Wrench } from '@lucide/svelte';
 	import { renderAnswer } from '#lib/markdown.ts';
 	import { withoutOptions } from '#lib/options.ts';
-	import type { ChatMessage } from '#lib/types.ts';
+	import type { ChatMessage, Proposal } from '#lib/types.ts';
 	import { describeTool } from './activity.ts';
+	import Options from './Options.svelte';
+	import Proposed from './Proposed.svelte';
 
-	let { message, doing = null, seconds = 0 }: { message: ChatMessage; doing?: string | null; seconds?: number } = $props();
+	/** choose: its answers still wait for one. */
+	let { message, doing = null, seconds = 0, proposals = [], busy = false, choose }: {
+		message: ChatMessage; doing?: string | null; seconds?: number; proposals?: Proposal[]; busy?: boolean; choose?: (option: string) => void;
+	} = $props();
 
 	/** While it is being written it may carry the options, which are shown apart. */
 	const content = $derived(message.role === 'user' ? message.content : withoutOptions(message.content));
@@ -17,13 +22,11 @@
 
 {#if message.role === 'user'}
 	<article class="user" aria-label="Your message">
-		<div class="bubble">{message.content}</div>
-		<time datetime={message.at}>{time}</time>
+		<div class="bubble" title={time}>{message.content}</div>
 	</article>
 {:else}
 	<article class="assistant" aria-label="AI answer">
-		<span class="avatar" aria-hidden="true"><Sparkles size={15} /></span>
-		<div class="body">
+		<div class="bubble" title={time}>
 			{#if tools.length}
 				<details class="activity">
 					<summary><Wrench size={13} aria-hidden="true" /> <span>{label(tools[tools.length - 1])}{tools.length > 1 ? ` and ${tools.length - 1} more` : ''}</span></summary>
@@ -43,7 +46,7 @@
 				</details>
 			{/if}
 			{#if content}
-				<div class="bubble prose">{@html html}</div>
+				<div class="prose">{@html html}</div>
 			{/if}
 			{#if doing}
 				<p class="doing"><span class="dot" aria-hidden="true"></span> {doing}… <span aria-hidden="true">{seconds} s</span></p>
@@ -51,33 +54,29 @@
 					<p class="hint">The model may take a minute or more to start if it is busy.</p>
 				{/if}
 			{/if}
+			{#if message.unproposed}<p class="problem">This answer left no change to accept. If you expected one, ask for it again.</p>{/if}
 			{#if message.error}<p class="problem">{message.error}</p>{/if}
-			{#if time}<time datetime={message.at}>{time}</time>{/if}
+			{#if message.options?.length && !doing}<Options options={message.options} disabled={busy} {choose} />{/if}
+			{#each proposals as p (p.id)}<Proposed proposal={p} disabled={busy} />{/each}
 		</div>
 	</article>
 {/if}
 
 <style>
 	article { display: flex; }
-	.user { flex-direction: column; align-items: flex-end; }
-	.user .bubble { max-width: 86%; background: var(--accent-soft); border-color: var(--accent-strong); white-space: pre-wrap; }
-	.assistant { gap: 10px; }
-	.avatar {
-		flex: none; display: grid; place-items: center; width: 28px; height: 28px;
-		border-radius: 50%; background: var(--accent-soft); color: var(--accent-text);
-	}
-	.body { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+	.user { justify-content: flex-end; }
 	.bubble {
-		max-width: 100%; padding: 9px 12px; font-size: 14px; overflow-wrap: anywhere;
-		background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius);
+		display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 74%; padding: 12px 14px; overflow-wrap: anywhere;
+		background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
 	}
+	.user .bubble { border-color: var(--accent); white-space: pre-wrap; }
+	/* In a narrow chat the text needs the width more than the margin. */
+	@container chat (max-width: 620px) { .bubble { max-width: 94%; } }
 	.prose :global(:is(h1, h2, h3, h4)) { margin: 14px 0 6px; font-size: 15px; }
 	.prose :global(:is(p, ul, ol, pre)) { margin: 8px 0; }
 	.prose :global(:is(ul, ol)) { padding-left: 20px; }
 	.prose > :global(:first-child) { margin-top: 0; }
 	.prose > :global(:last-child) { margin-bottom: 0; }
-	time { font-size: 12px; color: var(--text-faint); margin-top: 3px; }
-	.body time { margin-top: 0; align-self: flex-end; }
 	.activity { max-width: 100%; font-size: 13px; color: var(--text-dim); }
 	summary { display: flex; align-items: center; gap: 7px; min-height: 26px; cursor: pointer; border-radius: 4px; }
 	summary :global(svg) { flex: none; }

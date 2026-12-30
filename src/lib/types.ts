@@ -132,7 +132,15 @@ export interface Edit {
 	after: string;
 }
 
-export type ProposalKind = 'conflict' | 'change' | 'friction' | 'rule';
+/** Who looks at the project: 'general', 'technical', 'skeptic' or the folder of a persona. */
+export interface Reviewer {
+	id: string;
+	/** As it was when it reviewed: a persona can be renamed or removed later. */
+	name: string;
+}
+
+/** code: the documents and the code do not say the same. */
+export type ProposalKind = 'conflict' | 'code' | 'change' | 'friction' | 'rule';
 
 /** Something the AI proposes. Nothing reaches the documents until the person accepts it. */
 export interface Proposal {
@@ -141,7 +149,7 @@ export interface Proposal {
 	kind: ProposalKind;
 	title: string;
 	why: string;
-	/** Documents it affects, with the literal phrase it leans on. */
+	/** Documents it affects, with the literal phrase it leans on. The code goes with "../" in front. */
 	quotes: { path: string; text: string }[];
 	edits: Edit[];
 	/** Rule fields, if it proposes one. */
@@ -150,14 +158,16 @@ export interface Proposal {
 	replaces?: string;
 	/** The person's change that caused it, or empty if it comes from a full review or the chat. */
 	cause: string;
+	/** Who raised it in a review. Without it, the general one. */
+	by?: Reviewer;
 	/** The change asks for something the product may not do yet: accepting it does not build it. Unknown if the AI did not say. */
 	builds?: boolean;
 	/** Chat conversation where it was proposed. */
 	session: string | null;
 	/** What the person asked to decide. Goes with the proposal. */
 	talk?: ProposalAnswer[];
-	/** The text has changed since then: the change no longer fits, or the quoted phrase is gone. */
-	stale?: 'change' | 'quote';
+	/** The text has changed since then: the change no longer fits, or the quoted phrase is gone. unread: it leans on code the AI no longer reads. */
+	stale?: 'change' | 'quote' | 'unread';
 }
 
 export interface ProposalAnswer {
@@ -192,6 +202,8 @@ export interface ReviewState {
 	status: 'idle' | 'thinking' | 'offline' | 'stopped' | 'error';
 	/** What is being reviewed or was reviewed last. */
 	subject: string;
+	/** Name of who reviews the whole project, if it is not the general one. */
+	by: string;
 	/** What it is doing right now. */
 	doing: string;
 	steps: ReviewStep[];
@@ -221,12 +233,16 @@ export interface ChatMessage {
 	tools?: ToolRun[];
 	/** Answers to choose from, if it ends by asking something. */
 	options?: string[];
+	/** It speaks of proposing something, but it proposed nothing and nothing waits to be accepted. */
+	unproposed?: boolean;
 	error?: string;
 }
 
 export interface ChatSessionMeta {
 	id: string;
 	title: string;
+	/** Id of the personality it runs with. null: the standard one. */
+	personality: string | null;
 	/** If it is a subsection, id of the conversation it hangs from. */
 	parentId: string | null;
 	createdAt: string;
@@ -243,6 +259,8 @@ export type ChatEvent =
 	| { type: 'tool-start'; id: string; name: string; args: Record<string, unknown> }
 	| { type: 'tool-end'; run: ToolRun }
 	| { type: 'proposed' }
+	/** It said it proposed something without doing it: it is asked to do it. */
+	| { type: 'checking' }
 	/** The answer is complete; only the answers to choose from are missing. */
 	| { type: 'options' }
 	| { type: 'done'; message: ChatMessage }

@@ -13,6 +13,7 @@ The AI writes every question. It comes from a [review](../review/review.md) note
 - The person can write their own answer: as in the chat, the AI words it for the document. If the AI is off, the person writes it in English.
 - "Ask the AI" opens a conversation about that question in the chat, where the AI explains each answer. Going back to it continues the same conversation. If the person accepts there what the AI proposes, the question is answered.
 - The AI says whether a question blocks the start: only when building without the answer would mean redoing work or going against the documents. The person changes it with one click. The ones that block go first, and [Hand off to the AI](../handoff/handoff.md) says so.
+- A question that comes from a review note resolves with it: accepting the note writes its change and answers the question, rejecting it removes the question without answering.
 - A question can be removed without answering. The last answer or removal can be undone while its document stays the same.
 - The question and its answers are in the language chosen in [Settings](../../screens/settings/settings.md). What gets written is in English and is seen before writing it.
 - What the AI asks in the chat only to go on talking does not stay as a question.

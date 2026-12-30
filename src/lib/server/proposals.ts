@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { aboutCode, inProject, isCode } from '#lib/code.ts';
 import { pointTo } from '#lib/doc.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
 import type { Edit, Proposal, ProposalAnswer, ProposalKind, Question } from '#lib/types.ts';
+import { codeInScope, codeText } from './code.ts';
 import { addRule, readEntries } from './entries.ts';
 import { change, getProject, readText, removeNow, writeNow } from './files.ts';
 import { applyEdit } from './edits.ts';
@@ -16,6 +18,15 @@ interface Store {
 	list: Proposal[];
 	/** What was rejected, so the AI does not insist. */
 	rejected: Rejected[];
+	/** What became of what the chat proposed, so the AI knows it in its conversation. */
+	decided?: Decided[];
+}
+
+export interface Decided {
+	id: string;
+	session: string;
+	title: string;
+	how: 'accepted' | 'rejected' | 'moved to Questions';
 }
 
 /** With its quotes it is recognized even if the AI counts it in other words. */
@@ -26,6 +37,7 @@ export interface Rejected {
 }
 
 const KEEP_REJECTED = 60;
+const KEEP_DECIDED = 100;
 const file = async () => path.join(await cacheDir('review'), 'proposals.json');
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -40,15 +52,24 @@ async function load(): Promise<Store> {
 		const data = JSON.parse(await readFile(await file(), 'utf8'));
 		if (Array.isArray(data?.list) && Array.isArray(data?.rejected)) {
 			// Before only the title was stored.
-			return { list: data.list, rejected: data.rejected.map((r: Rejected | string) => (typeof r === 'string' ? { title: r, quotes: [] } : r)) };
+			return { list: data.list, rejected: data.rejected.map((r: Rejected | string) => (typeof r === 'string' ? { title: r, quotes: [] } : r)), decided: Array.isArray(data.decided) ? data.decided : [] };
 		}
 	} catch (e) {
 		if ((e as NodeJS.ErrnoException).code !== 'ENOENT' && !(e instanceof SyntaxError)) throw e;
 	}
-	return { list: [], rejected: [] };
+	return { list: [], rejected: [], decided: [] };
 }
 
 const save = async (store: Store) => writeFile(await file(), JSON.stringify(store, null, '\t'));
+
+const withDecided = ({ decided = [] }: Store, p: Proposal, how: Decided['how']): Decided[] =>
+	p.session ? [...decided, { id: p.id, session: p.session, title: p.title, how }].slice(-KEEP_DECIDED) : decided;
+
+/** What a conversation has proposed: what still waits for the person and what they already decided. */
+export const proposedIn = (session: string): Promise<{ waiting: Proposal[]; decided: Decided[] }> => serial(async () => {
+	const { list, decided = [] } = await load();
+	return { waiting: list.filter((p) => p.session === session), decided: decided.filter((d) => d.session === session) };
+});
 
 export const listProposals = (): Promise<Proposal[]> => serial(async () => (await load()).list);
 
@@ -57,8 +78,17 @@ export const flat = (s: string) => s.replace(/[*`]/g, '').replace(/\s+/g, ' ').t
 
 const quoted = (x: Pick<Rejected, 'quotes'>) => x.quotes.filter((q) => q.text);
 async function stillSays(quotes: Proposal['quotes']): Promise<boolean> {
-	for (const q of quotes) if (!flat(await readText(q.path)).includes(flat(q.text))) return false;
+	for (const q of quotes) {
+		// What is out of its reach cannot have changed for the AI.
+		if (isCode(q.path) && !(await codeInScope(q.path))) continue;
+		const text = isCode(q.path) ? ((await codeText(q.path)) ?? '') : await readText(q.path);
+		if (!flat(text).includes(flat(q.text))) return false;
+	}
 	return true;
+}
+async function unread(quotes: Proposal['quotes']): Promise<boolean> {
+	for (const q of quotes) if (isCode(q.path) && !(await codeInScope(q.path))) return true;
+	return false;
 }
 
 /** A rejection is valid while the project keeps saying the same thing. */
@@ -89,7 +119,7 @@ async function fits(edits: Edit[]): Promise<boolean> {
 /** The proposals as they are shown: they say whether the text has changed since they were made. */
 const view = (list: Proposal[]): Promise<Proposal[]> => Promise.all(list.map(async (p) => {
 	const lost = !!p.replaces && !(await readEntries('rules')).some((e) => same(e.title, p.replaces!));
-	const stale = lost || !(await fits(p.edits)) ? 'change' as const : !(await stillSays(quoted(p))) ? 'quote' as const : null;
+	const stale = lost || !(await fits(p.edits)) ? 'change' as const : (await unread(p.quotes)) ? 'unread' as const : !(await stillSays(quoted(p))) ? 'quote' as const : null;
 	const talk = p.talk && await Promise.all(p.talk.map(async (t) => ((await fits(t.edits)) ? t : { ...t, stale: true })));
 	return { ...p, ...(talk ? { talk } : {}), ...(stale ? { stale } : {}) };
 }));
@@ -97,7 +127,7 @@ export const viewProposals = async (): Promise<Proposal[]> => view(await listPro
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export type NewProposal = Pick<Proposal, 'kind' | 'title' | 'why'> & Partial<Pick<Proposal, 'quotes' | 'edits' | 'rule' | 'replaces' | 'cause' | 'session' | 'builds'>>;
+export type NewProposal = Pick<Proposal, 'kind' | 'title' | 'why'> & Partial<Pick<Proposal, 'quotes' | 'edits' | 'rule' | 'replaces' | 'cause' | 'session' | 'builds' | 'by'>>;
 
 const create = (p: NewProposal): Proposal => ({
 	id: randomUUID(), at: new Date().toISOString(), quotes: [], edits: [], cause: '', session: null, ...p, title: p.title.replace(/\s+/g, ' ').trim()
@@ -140,23 +170,35 @@ export function proposeRule(title: string, fields: Record<string, string>, sessi
 	return serial(async () => {
 		const store = await load();
 		if (!title.trim()) throw new AppError('The rule is empty');
-		if (store.list.some((p) => p.rule && same(p.title, title))) throw new AppError('That rule is already proposed', 409);
+		const twin = store.list.find((p) => p.rule && same(p.title, title));
+		// Its own conversation can word it again, such as another reason: the new one takes its place.
+		if (twin && (!session || twin.session !== session)) throw new AppError('That rule is already proposed', 409);
 		const old = replaces.trim() ? (await readEntries('rules')).find((e) => same(e.title, replaces)) : undefined;
 		if (replaces.trim() && !old) throw new AppError(`There is no rule titled "${replaces.trim()}"`, 404);
 		const rule = Object.fromEntries(ENTRY_DOCS.rules.fields.map((f) => [f.key, (fields[f.key] ?? '').trim()]));
 		const proposal = create({ kind: 'rule', title, why: rule.reason, rule, session, ...(old ? { replaces: old.title } : {}) });
-		await save({ ...store, list: [...store.list, proposal] });
+		await save({ ...store, list: twin ? store.list.map((p) => (p === twin ? { ...proposal, id: twin.id } : p)) : [...store.list, proposal] });
 		return proposal;
 	});
 }
 
-/** Stores what a review found. replaced are the earlier notes that this review looked at again. */
-export function addFindings(found: NewProposal[], replaced: string[]): Promise<void> {
+/**
+ * Stores what a review found. replaced are the earlier notes that this review looked at again.
+ * ask: what brings no change for a document goes to Questions, because there would be nothing to accept.
+ */
+export function addFindings(found: NewProposal[], replaced: string[], ask = false): Promise<void> {
 	return serial(async () => {
 		const store = await load();
 		const list = store.list.filter((p) => !replaced.includes(p.id));
 		const rejected = await valid(store.rejected);
 		for (const p of found) {
+			// About the code it stays a note: it is the code that has to change, not an answer that is missing.
+			if (ask && !p.edits?.length && !aboutCode({ quotes: p.quotes ?? [] })) {
+				if (rejected.some((r) => sameIssue(r, p))) continue;
+				await toQuestions(create(p));
+				rejected.push({ kind: p.kind, title: p.title, quotes: p.quotes ?? [] });
+				continue;
+			}
 			// If that note was already being talked about, it is still the same one.
 			const before = store.list.find((o) => replaced.includes(o.id) && o.talk?.length && !list.some((x) => x.id === o.id) && (same(o.title, p.title) || o.quotes.some((q) => q.text && p.quotes?.some((r) => same(q.text, r.text)))));
 			if (before) {
@@ -165,7 +207,7 @@ export function addFindings(found: NewProposal[], replaced: string[]): Promise<v
 			}
 			if (!list.some((x) => same(x.title, p.title)) && !rejected.some((r) => sameIssue(r, p))) list.push(create(p));
 		}
-		await save({ list, rejected });
+		await save({ ...store, list, rejected });
 	});
 }
 
@@ -199,7 +241,7 @@ export function resolveProposal(id: string, accept: boolean, answer?: string): P
 		if (accept) await apply(chosen);
 		const after = accept ? await texts() : [];
 		const list = store.list.filter((p) => p !== proposal);
-		await save({ list, rejected: accept ? store.rejected : withRejected(store, proposal) });
+		await save({ list, rejected: accept ? store.rejected : withRejected(store, proposal), decided: withDecided(store, proposal, accept ? 'accepted' : 'rejected') });
 		const questions = accept && proposal.session ? await settledInChat(proposal.session) : [];
 		if (accept) last = { proposal, at: store.list.indexOf(proposal), writes: paths.map((path, i) => ({ path, before: before[i], after: after[i] })), questions };
 		return view(list);
@@ -223,7 +265,7 @@ export function undoProposal(id: string): Promise<Proposal[]> {
 		last = null;
 		const store = await load();
 		const list = store.list.toSpliced(at, 0, proposal);
-		await save({ ...store, list });
+		await save({ ...store, list, decided: store.decided?.filter((d) => d.id !== id) });
 		await reopenQuestions(questions);
 		return view(list);
 	});
@@ -239,21 +281,25 @@ async function removeCreated(target: string): Promise<void> {
 const withRejected = ({ rejected }: Store, { session, kind, title, quotes }: Proposal): Rejected[] =>
 	session ? rejected : [...rejected, { kind, title, quotes }].slice(-KEEP_REJECTED);
 
+async function toQuestions(proposal: Proposal): Promise<void> {
+	// The document it talks about: the one it would change or, if it changes none, the first one it quotes.
+	const target = [...proposal.edits, ...proposal.quotes].map((x) => x.path).find((p) => /\.md$/i.test(p) && !isCode(p) && p !== ENTRY_DOCS.rules.path) ?? '';
+	const says = quoted(proposal).map((q) => isCode(q.path) ? `- \`${inProject(q.path)}\`` : `- [${q.path}](${pointTo(q.path, q.text).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}): "${q.text.replace(/\s+/g, ' ')}"`).join('\n');
+	await addQuestion({ title: proposal.title, body: [proposal.why, says].filter(Boolean).join('\n\n'), from: 'review', target }).catch((e) => {
+		if (!(e instanceof AppError && e.status === 409)) throw e;
+	});
+}
+
 /** It is true, but the person does not yet know what to do: it goes to Questions and the AI stops reporting it. */
 export function leaveAsQuestion(id: string): Promise<Proposal[]> {
 	return serial(async () => {
 		const store = await load();
 		const proposal = store.list.find((p) => p.id === id);
 		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
-		// The document it talks about: the one it would change or, if it changes none, the first one it quotes.
-		const target = [...proposal.edits, ...proposal.quotes].map((x) => x.path).find((p) => /\.md$/i.test(p) && p !== ENTRY_DOCS.rules.path) ?? '';
-		const says = quoted(proposal).map((q) => `- [${q.path}](${pointTo(q.path, q.text).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}): "${q.text.replace(/\s+/g, ' ')}"`).join('\n');
 		// The question first: if it fails, the proposal stays here.
-		await addQuestion({ title: proposal.title, body: [proposal.why, says].filter(Boolean).join('\n\n'), from: 'review', target }).catch((e) => {
-			if (!(e instanceof AppError && e.status === 409)) throw e;
-		});
+		await toQuestions(proposal);
 		const list = store.list.filter((p) => p !== proposal);
-		await save({ list, rejected: withRejected(store, proposal) });
+		await save({ list, rejected: withRejected(store, proposal), decided: withDecided(store, proposal, 'moved to Questions') });
 		return view(list);
 	});
 }

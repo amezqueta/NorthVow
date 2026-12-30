@@ -1,10 +1,4 @@
-<script lang="ts">
-	import { pointTo, splitFront } from '#lib/doc.ts';
-	import type { Edit } from '#lib/types.ts';
-	import { valueText } from './variables.ts';
-
-	let { edits, compact = false }: { edits: Edit[]; compact?: boolean } = $props();
-
+<script module lang="ts">
 	/** A variables.json line rendered as "lighthouse.battery = 60 seconds". */
 	function variable(line: string): string {
 		try {
@@ -14,6 +8,25 @@
 			return line;
 		}
 	}
+
+	/** Only the different lines: in a whole file, what does not change is noise. */
+	export function changedLines(edit: Edit): { sign: '−' | '+'; text: string }[] {
+		const split = (s: string) => s.split('\n').filter((l) => l.trim()).map((l) => (edit.path === 'variables.json' ? variable(l) : l));
+		const before = split(edit.before ?? '');
+		const after = split(edit.before === null ? splitFront(edit.after).body : edit.after);
+		return [
+			...before.filter((l) => !after.includes(l)).map((text) => ({ sign: '−' as const, text })),
+			...after.filter((l) => !before.includes(l)).map((text) => ({ sign: '+' as const, text }))
+		];
+	}
+</script>
+
+<script lang="ts">
+	import { pointTo, splitFront } from '#lib/doc.ts';
+	import type { Edit } from '#lib/types.ts';
+	import { valueText } from './variables.ts';
+
+	let { edits, compact = false }: { edits: Edit[]; compact?: boolean } = $props();
 
 	/** What is removed: the document still has it that way. */
 	function place(edit: Edit): string {
@@ -25,17 +38,6 @@
 			return '';
 		}
 	}
-
-	/** Only the different lines: in a whole file, what does not change is noise. */
-	function lines(edit: Edit): { sign: '−' | '+'; text: string }[] {
-		const split = (s: string) => s.split('\n').filter((l) => l.trim()).map((l) => (edit.path === 'variables.json' ? variable(l) : l));
-		const before = split(edit.before ?? '');
-		const after = split(edit.before === null ? splitFront(edit.after).body : edit.after);
-		return [
-			...before.filter((l) => !after.includes(l)).map((text) => ({ sign: '−' as const, text })),
-			...after.filter((l) => !before.includes(l)).map((text) => ({ sign: '+' as const, text }))
-		];
-	}
 </script>
 
 {#each edits as edit, i (i)}
@@ -44,7 +46,7 @@
 			{#if edit.before === null}{edit.path} (new){:else}<a href={pointTo(edit.path, place(edit))} data-beside title="See side by side, where it changes">{edit.path}</a>{/if}
 		</div>
 		<div class="lines">
-			{#each lines(edit) as l, n (n)}<div class={l.sign === '+' ? 'add' : 'del'}><span aria-label={l.sign === '+' ? 'Added' : 'Removed'}>{l.sign}</span> {l.text}</div>{/each}
+			{#each changedLines(edit) as l, n (n)}<div class={l.sign === '+' ? 'add' : 'del'}><span aria-label={l.sign === '+' ? 'Added' : 'Removed'}>{l.sign}</span> {l.text}</div>{/each}
 		</div>
 	</div>
 {/each}

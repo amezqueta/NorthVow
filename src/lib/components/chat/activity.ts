@@ -8,6 +8,9 @@ const LABELS: Record<string, { doing: string; did: string; failed: string; arg?:
 	change_variable: { doing: 'Preparing a change to', did: 'Proposed changing', failed: 'Could not propose a change to', arg: 'key' },
 	propose_rule: { doing: 'Proposing a rule', did: 'Proposed a rule', failed: 'Could not propose a rule' },
 	search: { doing: 'Searching', did: 'Searched', failed: 'Could not search', arg: 'query' },
+	list_code: { doing: 'Looking at the code files', did: 'Looked at the code files', failed: 'Could not look at the code files' },
+	read_code: { doing: 'Reading the code of', did: 'Read the code of', failed: 'Could not read the code of', arg: 'path' },
+	search_code: { doing: 'Searching the code for', did: 'Searched the code for', failed: 'Could not search the code for', arg: 'query' },
 	validate: { doing: 'Validating the project', did: 'Validated the project', failed: 'Could not validate the project' }
 };
 
@@ -17,5 +20,5 @@ export function describeTool(name: string, args: Record<string, unknown>, state:
 	const value = label.arg ? args[label.arg] : undefined;
 	if (typeof value !== 'string' || !value) return label[state];
 	const parent = name === 'create_folder' && typeof args.parent === 'string' && args.parent ? args.parent + '/' : '';
-	return `${label[state]} ${name === 'search' ? `"${value}"` : parent + value}`;
+	return `${label[state]} ${name.startsWith('search') ? `"${value}"` : parent + value}`;
 }

@@ -27,7 +27,7 @@
 
 	// --- Width of the chat, remembered in this browser ---
 
-	const CHAT = { key: 'projectbook:chat-width', start: 360, min: 300 };
+	const CHAT = { key: 'projectbook:chat-width', start: 480, min: 340 };
 	let chatWidth = $state(CHAT.start);
 	let app: HTMLDivElement;
 	/** The menu and something of the section always stay in view. */
@@ -121,7 +121,7 @@
 		grid-template-areas: 'head head' 'nav main' 'status status';
 	}
 	.app.chat-open {
-		grid-template-columns: 208px minmax(320px, 1fr) minmax(300px, var(--chat));
+		grid-template-columns: 208px minmax(320px, 1fr) minmax(340px, var(--chat));
 		grid-template-areas: 'head head head' 'nav main chat' 'status status status';
 	}
 	header { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); }

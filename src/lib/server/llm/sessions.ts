@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { ChatMessage, ChatSession, ChatSessionMeta } from '#lib/types.ts';
 import { cacheDir } from './cache.ts';
 import { AppError } from '#lib/server/http.ts';
+import { personalityOf } from '#lib/personalities.ts';
 import { endsAsking } from '#lib/options.ts';
 import { addQuestion, listQuestions } from '#lib/server/questions.ts';
 
@@ -58,8 +59,9 @@ export async function saveSession(session: StoredSession, at = new Date().toISOS
 	}
 }
 
-const metaOf = ({ id, title, parentId, createdAt, updatedAt }: StoredSession): ChatSessionMeta => ({
-	id, title, parentId, createdAt, updatedAt
+const metaOf = ({ id, title, personality, parentId, createdAt, updatedAt }: StoredSession): ChatSessionMeta => ({
+	// The ones from before have none.
+	id, title, personality: personalityOf(personality)?.id ?? null, parentId, createdAt, updatedAt
 });
 
 export const publicSession = (s: StoredSession): ChatSession => ({ ...metaOf(s), messages: s.messages });
@@ -73,11 +75,13 @@ export async function listSessions(): Promise<ChatSessionMeta[]> {
 		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export async function createSession(parentId: string | null): Promise<StoredSession> {
+/** A subsection goes on with the personality of its mother. */
+export async function createSession(parentId: string | null, personality: string | null = null): Promise<StoredSession> {
 	const parent = parentId ? await loadSession(parentId) : null;
+	if (personality && !personalityOf(personality)) throw new AppError('That personality does not exist.', 400);
 	const now = new Date().toISOString();
 	const session: StoredSession = {
-		id: randomUUID(), title: emptyTitle(parentId), parentId, createdAt: now, updatedAt: now, messages: [],
+		id: randomUUID(), title: emptyTitle(parentId), personality: parent ? (parent.personality ?? null) : personality, parentId, createdAt: now, updatedAt: now, messages: [],
 		inherited: parent ? [...parent.inherited, ...parent.messages] : []
 	};
 	await saveSession(session);

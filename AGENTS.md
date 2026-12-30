@@ -24,14 +24,16 @@ SvelteKit with Svelte 5 and TypeScript, on Node 22.17 or later.
 - Each .md starts with metadata between `---`: only what another view needs
 - Each fact is written only once: what repeats is a variable
 - Each resource lives in the folder of the document that uses it, and that document links it; what all of them share lives at the root
+- A design always says the same as its documents: whoever changes a screen or a decision updates the designs that show it in the same change
 - In Projectbook's own chat and review, the AI proposes the changes; the person accepts or rejects them
 - The AI is critical: it questions decisions, looks for friction and proposes improvements
-- Each link leads to the exact spot and opens beside what was being looked at
+- A link leads to the exact spot: in another document it opens beside what was being looked at, except in Read everything, where it goes to its part of the same page
 - `AGENTS.md` carries the minimum and says where the rest is
 - Store data only in files, without SQLite or any other database
 - Do not expose the web app to the network: it only serves this machine
 - The interface, the errors, this project's documents, the code and its comments are in English
 - It must work on Windows: case-insensitive paths, CRLF and files locked for an instant
+- Keep what is between `<!--prompt-->` and `<!--/prompt-->` word for word
 
 When touching `src/**`:
 

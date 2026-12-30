@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { SendHorizontal, Sparkles } from '@lucide/svelte';
 	import { renderAnswer } from '#lib/markdown.ts';
+	import { SKEPTIC, TECHNICAL } from '#lib/reviewers.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
 	import Options from '#lib/components/chat/Options.svelte';
@@ -14,6 +15,7 @@
 	/** Three questions that help decide. The fourth is written by the person. */
 	const READY = {
 		conflict: ['Which of the two do I keep?', 'What changes for whoever uses it?', 'Give me another way to solve it'],
+		code: ['Which of the two should change?', 'What does the code do exactly?', 'What changes for whoever uses it?'],
 		change: ['What happens if I do not change it?', 'What else does it affect?', 'Give me another way to do it'],
 		friction: ['Is it really that annoying for whoever uses it?', 'What do I lose if I change it?', 'Give me another way to improve it'],
 		rule: ['What mistake does it prevent?', 'When would it get in the way?', 'Does not another document already say it?']
@@ -21,7 +23,9 @@
 	const talk = $derived(proposal.talk ?? []);
 	const asking = $derived(review.asking[proposal.id]);
 	const waiting = $derived(!!asking && !asking.error);
-	const ready = $derived(READY[proposal.kind].filter((q) => !talk.some((t) => t.question === q)));
+	/** These two do not talk about what annoys whoever uses it. */
+	const outside = $derived(proposal.kind === 'friction' && [TECHNICAL.id, SKEPTIC.id].includes(proposal.by?.id ?? ''));
+	const ready = $derived((outside ? ['What happens if I leave it as it is?', ...READY.friction.slice(1)] : READY[proposal.kind]).filter((q) => !talk.some((t) => t.question === q)));
 	/** The change that accompanies the answer is shown separately, at the end. */
 	const partial = $derived(asking?.text.split('```')[0].trim() ?? '');
 

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight, Hammer } from '@lucide/svelte';
 	import { pointTo } from '#lib/doc.ts';
+	import { isCode, inProject } from '#lib/code.ts';
+	import { raisedBy } from '#lib/reviewers.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
@@ -9,8 +11,7 @@
 	import { hasToBeBuilt, labelOf, targets, versionsOf } from './proposals.ts';
 	import { errorMessage } from './util.ts';
 
-	/** talk: false where there is already a chat beside. */
-	let { proposal, compact = false, talk = true }: { proposal: Proposal; compact?: boolean; talk?: boolean } = $props();
+	let { proposal }: { proposal: Proposal } = $props();
 
 	const id = $props.id();
 	const kind = $derived(labelOf(proposal));
@@ -49,19 +50,19 @@
 			busy = false;
 		}
 	}
-	const resolve = (accept: boolean) => act(() => review.resolve(proposal, accept, version, !talk));
+	const resolve = (accept: boolean) => act(() => review.resolve(proposal, accept, version));
 </script>
 
-<article class={['panel', { compact }]}>
+<article class="panel">
 	<div class="text">
-		<span class="kind" style:color={kind.color}>{kind.label}</span>
+		<span class="kind" style:color={kind.color}>{kind.label}</span><span class="by">· {raisedBy(proposal).name}</span>
 		<h2>{proposal.title}</h2>
 		{#if proposal.why}<p class="muted">{proposal.why}</p>{/if}
 	</div>
-	{#if proposal.quotes.length && !compact}
+	{#if proposal.quotes.length}
 		<ul>
 			{#each proposal.quotes as q, i (i)}
-				<li><a href={pointTo(q.path, place(q))} data-beside title="See side by side, where it says so">{project.titleOf(q.path)}</a>{#if q.text}: <q>{project.show(q.text)}</q>{/if}</li>
+				<li>{#if isCode(q.path)}<code>{inProject(q.path)}</code>{#if q.text}: <q class="code">{q.text}</q>{/if}{:else}<a href={pointTo(q.path, place(q))} data-beside title="See side by side, where it says so">{project.titleOf(q.path)}</a>{#if q.text}: <q>{project.show(q.text)}</q>{/if}{/if}</li>
 			{/each}
 		</ul>
 	{/if}
@@ -77,10 +78,12 @@
 				</span>
 			</div>
 		{/if}
-		{#if version}<Diff edits={version.edits} {compact} />
-		{:else}<p class="muted">The AI does not propose a concrete change{talk ? ': tell it below what you want' : ''}.</p>{/if}
+		{#if version}<Diff edits={version.edits} />
+		{:else}<p class="muted">The AI does not propose a concrete change: tell it below what you want.</p>{/if}
 		{#if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
-		{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>{/if}
+		{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>
+		{:else if proposal.stale === 'unread'}<p class="warn" role="status">The AI no longer reads that code: this note may be out of date.</p>{/if}
+		{#if proposal.kind === 'code'}<p class="muted">If the code is what is wrong, the AI that builds has to fix it. Projectbook never touches the code.</p>{/if}
 		{#if version && !version.stale && hasToBeBuilt(proposal)}
 			<p class="build"><Hammer size={15} aria-hidden="true" /> This only changes the document. What it says still has to be built.</p>
 		{/if}
@@ -96,7 +99,7 @@
 				<button class="btn" aria-describedby={`${id}-reject`} disabled={busy} onclick={() => resolve(false)}>Reject</button>
 				<small id={`${id}-reject`}>{proposal.session ? 'Everything stays as it is.' : 'It is not a problem. Everything stays as it is, and it does not come back while the text is the same.'}</small>
 			</div>
-			{#if talk && !proposal.rule}
+			{#if !proposal.rule}
 				<div>
 					<button class="btn" aria-describedby={`${id}-later`} disabled={busy} onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>
 					<small id={`${id}-later`}>Everything stays as it is for now. It goes to Questions, with answers to choose from.</small>
@@ -106,17 +109,17 @@
 		{#if error}<p class="error-text" role="alert">Could not apply. {error}</p>{/if}
 	</section>
 
-	{#if talk}
-		<ProposalTalk {proposal} showing={version?.answer} show={(answer) => show(versions.findIndex((v) => v.answer === answer))} />
-	{/if}
+	<ProposalTalk {proposal} showing={version?.answer} show={(answer) => show(versions.findIndex((v) => v.answer === answer))} />
 </article>
 
 <style>
 	article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 18px; border-radius: 12px; min-width: 0; }
 	.text { min-width: 0; overflow-wrap: anywhere; }
 	.kind { font-size: 13px; font-weight: 600; }
+	.by { margin-left: 5px; font-size: 13px; color: var(--text-dim); }
 	h2 { margin: 2px 0 4px; font-size: 17px; }
 	p { margin: 0; font-size: 14px; }
+	.code { font-family: var(--mono, monospace); font-size: 13px; }
 	.warn { color: var(--warn); }
 	ul { margin: 0; padding-left: 18px; font-size: 14px; }
 	.change { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
@@ -129,7 +132,4 @@
 	.decide > div { display: grid; align-content: start; gap: 5px; }
 	.decide .btn { justify-self: start; min-width: 110px; justify-content: center; }
 	small { font-size: 13px; line-height: 18px; color: var(--text-dim); overflow-wrap: anywhere; }
-	.compact { padding: 12px; }
-	.compact h2 { font-size: 15px; }
-	.compact .decide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 </style>

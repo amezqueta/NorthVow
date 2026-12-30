@@ -211,6 +211,89 @@ test('tool loop: it proposes, fixes what it proposed, and errors go back to the 
 	assert.match(last.content, /audience\.md[\s\S]*Sure\?$/);
 });
 
+test('an answer that says it proposed without doing it is made to do it', async () => {
+	const s = await sessions.createSession(null);
+	const last = async () => (await sessions.loadSession(s.id)).messages.at(-1)!;
+	const target = 'vision/vision.md';
+	const line = (await read(target)).split('\n').find((l) => l.startsWith('- '))!;
+	replies = [say('Lo rehago:\n\nPropuesto con su cierre.'), use('edit_file', { path: target, current_text: line, new_text: '- Other.', reason: 'r' }), say('Ya está ahí abajo.')];
+	const events = await turn(s.id, 'no cerraste el tag');
+	assert.deepEqual(events.map((e) => e.type), ['delta', 'checking', 'tool-start', 'proposed', 'tool-end', 'delta', 'delta', 'done']);
+	assert.match(requests[1].messages.at(-1).content, /nothing has been proposed/);
+	assert.deepEqual([(await last()).tools!.length, (await last()).unproposed], [1, undefined]);
+	const [change] = await proposals.listProposals();
+	assert.equal(change.session, s.id);
+
+	// What waits and what was decided reaches the next turn.
+	replies = [say('Fine.')];
+	await turn(s.id, 'And now?');
+	assert.match(requests.at(-1)!.messages.at(-1).content, /Change vision\/vision\.md: waits for the person/);
+	await proposals.resolveProposal(change.id, false);
+	replies = [say('Los cambios ya están propuestos.'), say('NONE')];
+	await turn(s.id, 'Do it again');
+	assert.match(requests.at(-2)!.messages.at(-1).content, /Change vision\/vision\.md: rejected\n- Nothing waits/);
+	assert.deepEqual([(await last()).content, (await last()).unproposed], ['Los cambios ya están propuestos.', true], 'if it insists, the person knows');
+
+	// Asking about proposing, or the check failing, breaks nothing.
+	replies = [say('Shall I propose it?\n```options\nYes\nNo\n```')];
+	await turn(s.id, 'Hm');
+	assert.equal((await last()).unproposed, undefined);
+	replies = [say('I proposed it.'), (res) => void res.end(chunk({ content: 'cut' }))];
+	await turn(s.id, 'Hm');
+	assert.deepEqual([(await last()).content, (await last()).error, (await last()).unproposed], ['I proposed it.', undefined, true]);
+});
+
+test('a rule proposed again in its conversation takes the place of the earlier one', async () => {
+	const s = await sessions.createSession(null);
+	replies = [use('propose_rule', { rule: 'Keep it whole', reason: 'en castellano' }), use('propose_rule', { rule: 'Keep it whole', reason: 'in English' }), say('There it is.')];
+	await turn(s.id, 'In English');
+	const list = (await proposals.listProposals()).filter((p) => p.session === s.id);
+	assert.deepEqual(list.map((p) => p.rule!.reason), ['in English']);
+	await assert.rejects(proposals.proposeRule('Keep it whole', {}, crypto.randomUUID()), { status: 409 });
+	await proposals.resolveProposal(list[0].id, false);
+});
+
+test('personality: it is chosen when the thread is created, and its subsections go on with it', async () => {
+	const s = await sessions.createSession(null, 'critic');
+	replies = [say('Fine.'), say('Fine.'), say('Fine.')];
+	await turn(s.id, 'Hello');
+	assert.match(requests[0].messages[0].content, /You are|you are "Critic"[\s\S]*Reconstruct before criticizing[\s\S]*<files>/);
+	const child = await sessions.createSession(s.id);
+	assert.equal(child.personality, 'critic');
+	const plain = await sessions.createSession(null);
+	await turn(plain.id, 'Hello');
+	assert.doesNotMatch(requests[1].messages[0].content, /<personality>/);
+	assert.deepEqual((await sessions.listSessions()).filter((m) => [s.id, plain.id].includes(m.id)).map((m) => m.personality).sort(), ['critic', null]);
+	await assert.rejects(sessions.createSession(null, 'nobody'), { status: 400 });
+});
+
+test('server chosen in Settings: it wins whole over the environment, and its key goes only to it', async () => {
+	const { resolveModel } = await import('#lib/server/llm/client.ts');
+	const url = process.env.PROJECTBOOK_LLM_URL!;
+	process.env.PROJECTBOOK_LLM_KEY = 'env-key';
+	try {
+		const { currentServer } = await import('#lib/server/llm/server.ts');
+		await settings.saveServer({ url: 'https://ai.example/v1', model: 'm' });
+		assert.deepEqual(currentServer(), { url: 'https://ai.example/v1', model: 'm', key: '' }, 'the key of the environment is for its own server');
+		for (const bad of ['ai.example', 'ftp://x/v1', 'https://me:pass@ai.example/v1']) await assert.rejects(settings.saveServer({ url: bad }), { status: 400 }, bad);
+		await assert.rejects(settings.saveServer({ url, key: 'k' }), /which model/);
+		const info = await settings.saveServer({ url, model: 'chosen', key: 'right-key' });
+		assert.deepEqual(info, { url, model: 'chosen', hasKey: true, chosen: true });
+		requiredKey = 'right-key';
+		assert.equal((await resolveModel()).id, 'chosen');
+		await settings.saveSettings('es');
+		assert.equal((await settings.saveServer({ url, model: 'other' })).hasKey, true, 'it stays without writing it again');
+		assert.equal((await settings.saveServer({ url: 'https://elsewhere.example/v1', model: 'other' })).hasKey, false);
+		assert.deepEqual(await settings.saveServer({ url: '' }), { url, model: '', hasKey: true, chosen: false });
+		assert.equal((await settings.readSettings()).language, 'es');
+	} finally {
+		requiredKey = '';
+		delete process.env.PROJECTBOOK_LLM_KEY;
+		await settings.saveServer({ url: '' });
+		await settings.saveSettings(null);
+	}
+});
+
 test('tools never leave _projectbook and never write rules', async () => {
 	const s = await sessions.createSession(null);
 	const paths = ['../outside.md', '.cache/chat/x.json', 'rules.md', './RULES.md', 'functions/../rules.md', 'rules.md. '];
@@ -450,6 +533,88 @@ test('review: stop, and server down without losing what is pending', { timeout: 
 	assert.deepEqual([review.reviewState().status, requests.length], ['idle', 2]);
 });
 
+/** After a review it looks for changes once more: writing meanwhile would start another one. */
+const settled = () => new Promise((r) => setTimeout(r, 150));
+
+test('reviewers: each one looks its own way and keeps only its own notes', { timeout: 20_000 }, async () => {
+	const { createFolder, writeProjectFile } = await import('#lib/server/files.ts');
+	await createFolder('personas', 'Nobody yet', '');
+	await createFolder('personas', 'Night Owl', 'Works at three in the morning');
+	const doc = 'personas/night-owl/night-owl.md';
+	await writeProjectFile(doc, `${(await read(doc)).trimEnd()}\n\nHates bright screens.\n`);
+	const { getProject } = await import('#lib/server/files.ts');
+	const { personasOf } = await import('#lib/reviewers.ts');
+	assert.deepEqual(personasOf(await getProject()).map((p) => [p.id, p.empty]), [['personas/nobody-yet', true], ['personas/night-owl', false]]);
+	await assert.rejects(review.reviewAll('personas/nobody-yet'), { status: 409 });
+	await assert.rejects(review.reviewAll('personas/other'), { status: 404 });
+
+	let change = true;
+	const run = async (by: string, ...titles: string[]) => {
+		// Only the last one is of this review: a pending change is reviewed afterwards by the general one.
+		requests = [];
+		replies = [say(JSON.stringify(titles.map((title) => ({ type: 'friction', title, reason: 'm', quotes: [{ path: doc, text: 'Hates bright screens.' }], changes: change ? [{ path: doc, before: 'Hates bright screens.', after: 'Hates light.' }] : [] })))), say('[]')];
+		await review.reviewAll(by);
+		const name = review.reviewState().by;
+		await review.reviewDone();
+		return { name, system: requests[0].messages[0].content as string, user: requests[0].messages[1].content as string };
+	};
+	const notes = async () => (await proposals.listProposals()).filter((p) => !p.session).map((p) => [p.by?.name, p.title]);
+	await proposals.addFindings([], (await proposals.listProposals()).map((p) => p.id));
+
+	const general = await run('general', 'One');
+	assert.deepEqual([general.name, /If there are personas, check it/.test(general.system)], ['', true]);
+	const owl = await run('personas/night-owl', 'Too bright');
+	assert.equal(owl.name, 'Night Owl');
+	assert.match(owl.system, /You review it as "Night Owl", the persona described in personas\/night-owl\/night-owl\.md/);
+	assert.match(owl.user, /Already reported, do not repeat them:\n- One/);
+	assert.match((await run('technical', 'Hard')).system, /experienced engineer/);
+	assert.match((await run('skeptic', 'Nobody asks for it')).system, /does not believe/);
+	assert.deepEqual(await notes(), [['General', 'One'], ['Night Owl', 'Too bright'], ['Technical', 'Hard'], ['Skeptic', 'Nobody asks for it']]);
+	await run('personas/night-owl', 'Still bright');
+	assert.deepEqual(await notes(), [['General', 'One'], ['Technical', 'Hard'], ['Skeptic', 'Nobody asks for it'], ['Night Owl', 'Still bright']]);
+
+	// What the technical one brings without a change to accept is a question, and it is not asked twice.
+	const { listQuestions, removeQuestion } = await import('#lib/server/questions.ts');
+	change = false;
+	await run('technical', 'How is it saved?');
+	const [asked, ...more] = await listQuestions();
+	assert.deepEqual([asked.title, asked.from, asked.target, more.length], ['How is it saved?', 'review', doc, 0]);
+	assert.ok(!(await notes()).some(([, title]) => title === 'How is it saved?'));
+	assert.match((await run('technical', 'How is it saved?')).user, /do not repeat them:\n- How is it saved\?/);
+	assert.equal((await listQuestions()).length, 1);
+	await removeQuestion(asked.id);
+	change = true;
+
+	await settled();
+	// What a persona reviewed does not count as a reviewed change.
+	await writeProjectFile(doc, `${await read(doc)}\nWears glasses.\n`);
+	await run('personas/night-owl');
+	while (requests.length < 2) await new Promise((r) => setTimeout(r, 10));
+	await review.reviewDone();
+	assert.match(requests[1].messages[1].content, /\+ Wears glasses\./);
+
+	// Trying again is for the same reviewer.
+	replies = [say('Nothing to say')];
+	await review.reviewAll('skeptic');
+	await review.reviewDone();
+	assert.equal(review.reviewState().status, 'error');
+	replies = [say('[]')];
+	await review.retryReview();
+	assert.equal(review.reviewState().by, 'Skeptic');
+	await review.reviewDone();
+	assert.equal(review.reviewState().status, 'idle');
+
+	await proposals.addFindings([], (await proposals.listProposals()).map((p) => p.id));
+	const { removePath } = await import('#lib/server/files.ts');
+	await settled();
+	await removePath('personas/nobody-yet');
+	await removePath('personas/night-owl');
+	replies = [say('[]')];
+	await review.retryReview();
+	await review.reviewDone();
+	await settled();
+});
+
 test('asking about a warning: it answers, offers another solution and that one is accepted', async () => {
 	const discuss = await import('#lib/server/llm/discuss.ts');
 	const target = 'vision/vision.md';
@@ -536,6 +701,97 @@ test('language: the chosen one reaches chat, review and questions, and the docum
 	assert.deepEqual(await settings.readSettings(), { language: 'es' });
 	await writeFile(path.join(root, '_projectbook/.cache/settings/settings.json'), '{broken');
 	assert.deepEqual(await settings.readSettings(), { language: null });
+});
+
+test('reading the code: only what the person chose, never secrets, and the review compares it', { timeout: 20_000 }, async () => {
+	const { mkdir, symlink } = await import('node:fs/promises');
+	const code = await import('#lib/server/code.ts');
+	const { runTool, toolsNow } = await import('#lib/server/llm/tools.ts');
+	const put = async (file: string, content: string) => {
+		await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+		await writeFile(path.join(root, file), content);
+	};
+	const KEY = 'sk-abcdefghijklmnopqrstuvwxyz123456';
+	await put('src/save.ts', `export const LIMIT = 5;\r\nconst apiKey = 'hunter2hunter2';\r\nconst other = '${KEY}';\r\nconst token = process.env.TOKEN;\n`);
+	await put('src/deep/map.ts', 'export const zoom = 2;\n');
+	await put('src/pem.ts', '-----BEGIN PRIVATE KEY-----\nabc\n');
+	await put('src/config.yml', 'password: correcthorse\nport: 80\n');
+	await put('tools/run.py', 'print(1)\n');
+	for (const f of ['.env', '.env.local', 'src/.env', 'src/prod.env', 'src/secrets.json', 'src/server.pem', 'src/app.local.json', 'node_modules/x/index.js', 'src/node_modules/y/index.js', '.git/config.txt', 'dist/app.js']) await put(f, 'PRIVATE');
+	const outside = await mkdtemp(path.join(tmpdir(), 'projectbook-outside-'));
+	await writeFile(path.join(outside, 'far.ts'), 'PRIVATE');
+	const linked = await symlink(outside, path.join(root, 'src/link'), 'junction').then(() => true, () => false);
+	await symlink(path.join(root, 'node_modules'), path.join(root, 'src/deps'), 'junction').catch(() => {});
+
+	assert.deepEqual([await code.listCode(), (await toolsNow()).some((t) => /code/.test(t.function.name))], [[], false], 'nothing at first');
+	await assert.rejects(runTool('read_code', { path: 'src/save.ts' }), /cannot be read/);
+	await assert.rejects(settings.saveReads('folders', [], null), /at least one/);
+	for (const f of ['..', '.', '', 'node_modules', 'src/node_modules', '_projectbook', '.git', 'src/link', 'nowhere', '../x']) await assert.rejects(settings.saveReads('folders', [f], null), undefined, f);
+
+	const info = await settings.saveReads('folders', ['src', 'src/deep'], null);
+	assert.deepEqual([info.folders, info.server.local, info.paused], [['src'], true, false]);
+	assert.deepEqual(info.options.map((o) => o.path), ['src', 'src/deep', 'tools']);
+	assert.deepEqual((await code.listCode()).sort(), ['../src/config.yml', '../src/deep/map.ts', '../src/pem.ts', '../src/save.ts']);
+	const text = (await code.codeText('../src/save.ts'))!;
+	assert.deepEqual(text.split('\n').map((l) => l.startsWith('[hidden')), [false, true, true, false, false]);
+	assert.match((await code.codeText('../src/config.yml'))!, /^\[hidden.*\nport: 80/);
+	for (const f of ['.env', 'src/.env', 'src/prod.env', 'src/secrets.json', 'src/server.pem', 'src/pem.ts', 'src/app.local.json', 'src/node_modules/y/index.js', 'src/deps/x/index.js',
+		'tools/run.py', 'src/../tools/run.py', '_projectbook/project.md', '../far.ts', path.join(outside, 'far.ts'), 'src/save.ts:x', 'src', ...(linked ? ['src/link/far.ts'] : [])]) {
+		await assert.rejects(runTool('read_code', { path: f }), /cannot be read/, f);
+	}
+	assert.match((await runTool('search_code', { query: 'zoom' })).result, /src\/deep\/map\.ts:1 /);
+	assert.equal((await runTool('search_code', { query: 'hunter2' })).result, 'No results.');
+	await settings.saveSettings(null);
+	assert.equal((await settings.readsInfo()).scope, 'folders', 'the language does not change it');
+
+	// The review: only notes that quote the real code pass, and they never change it.
+	const target = 'vision/vision.md';
+	const phrase = (await read(target)).split('\n').filter((l) => l && !/^(---|#|-|description)/.test(l))[0];
+	const note = (title: string, quote: string, changes: unknown[] = []) => ({ type: 'code', title, reason: 'r', quotes: [{ path: target, text: phrase }, { path: '../src/save.ts', text: quote }], changes });
+	await proposals.addFindings([], (await proposals.listProposals()).map((p) => p.id));
+	requests = [];
+	replies = [say('[]'), say(JSON.stringify([note('The limit is 5', 'export const LIMIT = 5;', [{ path: '../src/save.ts', before: '5', after: '6' }]), note('Made up', 'const nothing = 1;')]))];
+	await review.reviewAll('general');
+	await review.reviewDone();
+	assert.equal(requests.length, 2);
+	assert.doesNotMatch(requests[0].messages[1].content, /<code /);
+	assert.match(requests[1].messages[1].content, /<code path="\.\.\/src\/save\.ts">\nexport const LIMIT/);
+	assert.doesNotMatch(JSON.stringify(requests), /PRIVATE|hunter2|correcthorse|sk-abcdef/);
+	const [found, ...more] = await proposals.viewProposals();
+	assert.deepEqual([found.title, found.kind, found.edits, found.stale, more.length], ['The limit is 5', 'code', [], undefined, 0]);
+	requests = [];
+	replies = [say('[]')];
+	await review.reviewAll('skeptic');
+	await review.reviewDone();
+	assert.doesNotMatch(JSON.stringify(requests), /<code /);
+
+	// Reading less: the note stays, marked, and its code is no longer sent.
+	await settings.saveReads('book', [], null);
+	assert.equal((await proposals.viewProposals())[0].stale, 'unread');
+	requests = [];
+	replies = [say('[]'), say('Fine.')];
+	await review.reviewAll('general');
+	await review.reviewDone();
+	const discuss = await import('#lib/server/llm/discuss.ts');
+	await discuss.askAbout(found.id, 'Why does it matter?', new AbortController().signal, () => {});
+	assert.doesNotMatch(JSON.stringify(requests), /LIMIT = 5/);
+	assert.equal((await proposals.viewProposals()).length, 1);
+
+	// Another computer: it has to be agreed, and agreeing to one is not agreeing to another.
+	const url = process.env.PROJECTBOOK_LLM_URL;
+	try {
+		process.env.PROJECTBOOK_LLM_URL = 'https://ai.example/v1';
+		await assert.rejects(settings.saveReads('project', [], null), { status: 409 });
+		await settings.saveReads('project', [], 'ai.example');
+		assert.ok((await code.listCode()).includes('../tools/run.py'));
+		process.env.PROJECTBOOK_LLM_URL = 'https://other.example/v1';
+		assert.deepEqual([await code.listCode(), (await settings.readsInfo()).paused], [[], true]);
+	} finally {
+		process.env.PROJECTBOOK_LLM_URL = url;
+	}
+	await settings.saveReads('book', [], null);
+	await proposals.resolveProposal(found.id, false);
+	await rm(outside, { recursive: true, force: true });
 });
 
 test('questions: what the chat leaves unanswered, with its suggestions', async () => {

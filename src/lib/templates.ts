@@ -11,7 +11,8 @@ export const TEMPLATES: Template[] = [
 		type: 'Game', hint: 'To play on mobile, computer or console',
 		folders: [
 			{ title: 'Vision', description: 'What experience the game aims for and what makes it different' },
-			{ title: 'Player', description: 'Who plays, when, with which controls and for how long' },
+			{ title: 'Personas', description: 'Who plays it and what they look for, one folder per persona' },
+			{ title: 'Player', description: 'With which controls it is played, when and for how long' },
 			{ title: 'Mechanics', description: 'What the player can do and under which rules' },
 			{ title: 'World', description: 'Places, characters and story' },
 			{ title: 'Economy', description: 'What is earned, what is spent and how the player progresses' },

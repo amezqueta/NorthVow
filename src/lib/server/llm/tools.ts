@@ -1,5 +1,7 @@
 import { posix } from 'node:path';
 import { assertWritable, getProject, newDoc, readProjectFile, slug } from '#lib/server/files.ts';
+import { inProject } from '#lib/code.ts';
+import { codeText, listCode, searchCode } from '#lib/server/code.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
 import { applyEdit } from '#lib/server/edits.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
@@ -60,6 +62,25 @@ export const TOOLS = [
 	tool('validate', 'Says what is missing or failing before handing the project to the other AI.', {}, [])
 ];
 
+/** Only offered when the person lets the AI read outside the project book. */
+const CODE_TOOLS = [
+	tool('list_code', 'Lists the files of the code that can be read.', {}, []),
+	tool('read_code', 'Reads a file of the code. It cannot be changed.', {
+		path: text('Path from the root of the project, with "/". Example: src/main.ts'),
+		from_line: { type: 'integer', description: 'First line read (starts at 1). Only for long files.' }
+	}, ['path']),
+	tool('search_code', 'Searches a text in the code.', { query: text('Text searched for.') }, ['query'])
+];
+export const toolsNow = async () => ((await listCode()).length ? [...TOOLS, ...CODE_TOOLS] : TOOLS);
+
+/** From a line on, up to what fits at once. */
+function page(own: string, from: number): string {
+	const rest = own.split('\n').slice(from - 1).join('\n');
+	if (rest.length <= MAX_READ) return rest || '(empty)';
+	const part = rest.slice(0, rest.lastIndexOf('\n', MAX_READ) + 1 || MAX_READ);
+	return `${part}\n[The file continues: read it again with from_line=${from + part.split('\n').length - 1}]`;
+}
+
 export interface ToolOutput {
 	result: string;
 	/** Has left something to accept in Review. */
@@ -103,11 +124,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 			if (file?.type === 'image') return read('It is an image: there is no text to read.');
 			const from = Math.max(1, Number(args.from_line) || 1);
 			const own = draft || (file?.type === 'variables' ? await draftText(path, session) : file!.raw);
-			const rest = own.split('\n').slice(from - 1).join('\n');
-			if (rest.length <= MAX_READ) return read(rest || '(empty)');
-			const part = rest.slice(0, rest.lastIndexOf('\n', MAX_READ) + 1 || MAX_READ);
-			const next = from + part.split('\n').length - 1;
-			return read(`${part}\n[The file continues: read it again with from_line=${next}]`);
+			return read(page(own, from));
 		}
 		case 'write_file': {
 			const path = clean(str(args, 'path'));
@@ -169,6 +186,15 @@ export async function runTool(name: string, args: Args, session: string | null =
 			if (hits.length > MAX_HITS) shown.push(`[There are ${hits.length - MAX_HITS} more results: refine the search]`);
 			return read(shown.join('\n'));
 		}
+		case 'list_code':
+			return read((await listCode()).map(inProject).join('\n').slice(0, MAX_READ) || 'There is no code that can be read.');
+		case 'read_code': {
+			const own = await codeText(`../${clean(inProject(str(args, 'path')))}`);
+			if (own === null) throw new Error('That file cannot be read. Use list_code to see the ones that can.');
+			return read(page(own, Math.max(1, Number(args.from_line) || 1)));
+		}
+		case 'search_code':
+			return read((await searchCode(str(args, 'query'), MAX_HITS)).join('\n') || 'No results.');
 		case 'validate': {
 			const { ok, checks } = await runValidation();
 			const list = checks.map((c) => `- ${c.ok ? 'OK' : 'Pending'}: ${c.name}${c.ok || !c.detail ? '' : ` → ${c.detail}`}`);

@@ -19,4 +19,4 @@ It shows, in this order, its designs, its images, its text and what it contains.
 
 ## How it will look
 
-![A folder open next to the map](folder-card.png)
+[Design of Folder card](folder-card.html)

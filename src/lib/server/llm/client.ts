@@ -4,6 +4,7 @@ import type { DebugRecord } from '#lib/types.ts';
 import { logCall } from './debug.ts';
 import { AppError } from '#lib/server/http.ts';
 import { messageOf } from './errors.ts';
+import { baseUrl, currentServer } from './server.ts';
 
 export interface ToolCall {
 	id: string;
@@ -25,9 +26,7 @@ const DEFAULT_CONTEXT = 131_072;
 /** Room reserved for the answer. */
 const REPLY_TOKENS = 8_192;
 
-const baseUrl = () => (process.env.PROJECTBOOK_LLM_URL || 'http://127.0.0.1:8080/v1').replace(/\/+$/, '');
-
-const apiKey = () => (process.env.PROJECTBOOK_LLM_KEY ?? '').trim();
+const apiKey = () => currentServer().key;
 /** A server could repeat the key in its error: it must not reach the screen or the log. */
 const hideKey = (text: string) => (apiKey() ? text.replaceAll(apiKey(), '…') : text);
 
@@ -47,8 +46,8 @@ async function request(path: string, init: RequestInit): Promise<Response> {
 	if (res.ok) return res;
 	if (res.status === 401 || res.status === 403) {
 		throw new AppError(key
-			? 'The AI server rejected the key. Check PROJECTBOOK_LLM_KEY and restart Projectbook.'
-			: 'The AI server asks for a key. Set PROJECTBOOK_LLM_KEY in .env and restart Projectbook.', 502);
+			? 'The AI server rejected the key. Check it in Settings.'
+			: 'The AI server asks for a key. Write it in Settings.', 502);
 	}
 	const text = hideKey(await res.text().catch(() => '')).slice(0, 500);
 	if (/context.{0,20}(size|length|window)|exceed_context/i.test(text)) throw new AppError(TOO_LONG, 413);
@@ -68,9 +67,9 @@ interface ListedModel {
  * With a key each call may cost money: the model has to be chosen and is never replaced by another.
  */
 export async function resolveModel(): Promise<Model> {
-	const wanted = (process.env.PROJECTBOOK_LLM_MODEL ?? '').trim();
+	const wanted = currentServer().model;
 	const paid = !!apiKey();
-	if (paid && !wanted) throw new AppError('With PROJECTBOOK_LLM_KEY you also have to say which model to use: set PROJECTBOOK_LLM_MODEL in .env and restart Projectbook.', 502);
+	if (paid && !wanted) throw new AppError('With a key you also have to say which model to use. Write it in Settings.', 502);
 	const res = await request('/models', { signal: AbortSignal.timeout(15_000) });
 	const body = (await res.json().catch(() => null)) as { data?: ListedModel[] } | null;
 	const models = body?.data ?? [];

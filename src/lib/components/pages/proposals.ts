@@ -3,6 +3,7 @@ import type { Edit, Proposal } from '#lib/types.ts';
 
 const KINDS = {
 	conflict: { label: 'Conflict', color: 'var(--danger)' },
+	code: { label: 'The code does not match', color: 'var(--danger)' },
 	change: { label: 'This would also need changing', color: 'var(--warn)' },
 	friction: { label: 'Point of friction', color: 'var(--accent-text)' },
 	rule: { label: 'New rule', color: 'var(--accent-text)' }

@@ -16,6 +16,7 @@ interface Running {
 
 const textOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const THINKING = 'Thinking';
+const CHECKING = 'Proposing what it said';
 const OFFERING = 'Preparing answers to choose from';
 
 export class Chat {
@@ -24,10 +25,14 @@ export class Chat {
 	current = $state<ChatSession | null>(null);
 	/** The local model attends one at a time: there is at most one answer in progress. */
 	running = $state<Running | null>(null);
+	/** Address of the AI server. */
+	url = $state('');
 	model = $state<string | null>(null);
 	error = $state<string | null>(null);
 	loading = $state(true);
 	draft = $state('');
+	/** Personality the next new conversation is created with. */
+	personality = $state<string | null>(null);
 	/** The panel is visible. */
 	visible = $state(false);
 	/** Message that did not get sent. */
@@ -53,6 +58,7 @@ export class Chat {
 	async checkServer(): Promise<boolean> {
 		try {
 			const status = await api.chatStatus();
+			this.url = status.url;
 			this.model = status.model;
 			if (!status.ok) this.error = status.error ?? 'The AI server is not responding.';
 			return status.ok;
@@ -70,16 +76,6 @@ export class Chat {
 		if (!(await this.checkServer())) return;
 		if (this.draft === text) this.draft = '';
 		await this.send(text);
-	}
-
-	/** Conversations in tree order: each subsection under its parent. */
-	get tree(): { session: ChatSessionMeta; depth: number }[] {
-		const ids = new Set(this.sessions.map((s) => s.id));
-		const walk = (parentId: string | null, depth: number): { session: ChatSessionMeta; depth: number }[] =>
-			this.sessions
-				.filter((s) => (s.parentId && ids.has(s.parentId) ? s.parentId : null) === parentId)
-				.flatMap((session) => [{ session, depth }, ...walk(session.id, depth + 1)]);
-		return walk(null, 0);
 	}
 
 	private async guard(action: () => Promise<void>) {
@@ -130,17 +126,11 @@ export class Chat {
 
 	startNew() {
 		this.leave();
+		this.personality = null;
 		this.current = null;
 		this.error = null;
 		this.failed = null;
 	}
-
-	startSubsection = () =>
-		this.guard(async () => {
-			if (!this.current) return;
-			this.current = await api.createChatSession(this.current.id);
-			this.sessions = await api.chatSessions();
-		});
 
 	reset = () =>
 		this.guard(async () => {
@@ -171,7 +161,7 @@ export class Chat {
 		let accepted = false;
 		try {
 			if (!this.current) {
-				this.current = await api.createChatSession();
+				this.current = await api.createChatSession(null, this.personality);
 				running.sessionId = this.current.id;
 				this.sessions = [this.current, ...this.sessions];
 			}
@@ -236,6 +226,9 @@ export class Chat {
 			case 'tool-end':
 				message.tools!.push(event.run);
 				running.doing = THINKING;
+				break;
+			case 'checking':
+				running.doing = CHECKING;
 				break;
 			case 'options':
 				running.doing = OFFERING;

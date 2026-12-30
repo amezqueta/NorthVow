@@ -4,6 +4,20 @@ export interface Settings {
 	language: string | null;
 }
 
+/** An OpenAI-compatible server. Without a model, the first one it offers; without a key, none is sent. */
+export interface AiServer {
+	url: string;
+	model: string;
+	key: string;
+}
+
+/** What the interface knows of the server: never the key, only whether there is one. */
+export interface ServerInfo extends Omit<AiServer, 'key'> {
+	hasKey: boolean;
+	/** Chosen in Settings. If not, it comes from the environment or is the usual one. */
+	chosen: boolean;
+}
+
 /** name goes in the prompts; label is what the person reads. */
 export const LANGUAGES = [
 	{ code: 'en', name: 'English', label: 'English' },

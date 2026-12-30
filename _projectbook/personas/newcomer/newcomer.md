@@ -8,4 +8,4 @@ Someone who receives the folder of a game, a website or a tool and was not there
 
 - **What they want:** to understand quickly what the project is and why it is that way.
 - **What holds them back:** they do not know where to start or whether what they read still holds.
-- **What must never happen to them:** having to read everything, or ask whoever was there, to know what is decided.
+- **What must never happen to them:** having to [read everything](../../screens/read/read.md), or ask whoever was there, to know what is decided.

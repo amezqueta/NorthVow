@@ -218,7 +218,7 @@
 			>
 				<button class="open" aria-pressed={selected === node.id} onclick={() => onselect(node)}>
 					{#if node.image}<img src={api.rawUrl(node.image)} alt="" loading="lazy" draggable="false" />
-					{:else if node.design}<span class="cover">{#if !far}<DesignThumb path={node.design.path} version={node.design.mtime} />{/if}</span>{/if}
+					{:else if node.design}<span class="cover"><DesignThumb path={node.design.path} version={node.design.mtime} /></span>{/if}
 					<span class="text">
 						<span class="name">
 							{#if box.branch >= 0}<Icon size={17} aria-hidden="true" />{/if}

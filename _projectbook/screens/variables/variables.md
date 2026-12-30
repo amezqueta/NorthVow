@@ -13,4 +13,4 @@ A table with folder, key, value, unit, what it is for and where it is used. It i
 
 ## How it will look
 
-![Variables table](variables.png)
+[Design of Variables](variables.html)

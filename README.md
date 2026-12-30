@@ -5,7 +5,7 @@
 
 Local web app where everything about a game, a website or a tool lives in a single place before you build it. You see it on a map, a critical AI helps you define it, and the AI that builds it reads it from a short `AGENTS.md`.
 
-![The whole project on a map, with the state of each folder](_projectbook/screens/map/map.png)
+![The whole project on a map, with the state of each folder](docs/map.png)
 
 It is all plain files inside a `_projectbook` folder in your project, so it travels with Git and you can edit it by hand.
 
@@ -20,7 +20,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5273. You will see Projectbook's own project, which is a good example to look around in.
+Open http://localhost:5273. On Windows you can also double-click `Projectbook.bat` instead of the last two commands: it installs what is missing, builds the app, starts it and opens the browser.
+
+You will see Projectbook's own project, which is a good example to look around in.
 
 To open your project, click the name at the top left and choose **Open folder…** It opens in a new tab, and from then on it is in that same menu. It does not need a `_projectbook` folder yet: Projectbook helps you create it.
 
@@ -39,7 +41,9 @@ Chat, change review, sketches and designs need an AI server with an OpenAI-compa
 | `PROJECTBOOK_LLM_MODEL` | Model to use. Required with a key | The first one the server offers |
 | `PROJECTBOOK_LLM_KEY` | Key, for services that ask for one | None |
 
-For a service with a key, such as OpenRouter, put this in `.env`:
+The address, the model and the key can also be chosen in **Settings**, without touching any file. What is chosen there goes before these variables, and the key is saved in `_projectbook/.cache`, outside Git.
+
+For a service with a key, such as OpenRouter, from `.env`:
 
 ```sh
 PROJECTBOOK_LLM_URL=https://openrouter.ai/api/v1
@@ -47,7 +51,7 @@ PROJECTBOOK_LLM_MODEL=the-model-you-choose
 PROJECTBOOK_LLM_KEY=your-key
 ```
 
-The AI reviews your changes on its own a few seconds after you make them, so a paid service may charge you for each review.
+The AI reviews your changes on its own a few seconds after you make them, so a paid service may charge you for each review. The AI only reads `_projectbook` unless you let it read your code in Settings; with an online service, that code is sent to it.
 
 The app is in English, but the AI answers in the language you write in. In **Settings** you can choose another one. The documents it writes are always in English.
 
@@ -58,10 +62,10 @@ The app is in English, but the AI answers in the language you write in. In **Set
 3. **Read everything, Variables and Questions:** the full text of the project, the data that repeats, and the doubts the AI has, each with answers to choose from.
 4. **Panes:** the two buttons at the top right of each section split it in two. Links open beside, at the exact spot.
 5. **Design:** from the card of a folder, say how a screen should look and the AI draws it. Drag and resize things by hand, or choose one and ask for a change.
-6. **Review:** the AI looks at each change and proposes what else would have to change, or warns about what clashes. You can ask it before deciding. Nothing changes until you accept it.
+6. **Review:** the AI looks at each change and proposes what else would have to change, or warns about what clashes. You can ask it before deciding. You can also have the whole project reviewed by one of your personas, an engineer or a skeptic. Nothing changes until you accept it.
 7. **Hand off to the AI:** generates `AGENTS.md` at the root of your project.
 
-![A conflict found by the AI, a question about it and another solution](_projectbook/functions/review/review.png)
+![A conflict found by the AI, a question about it and another solution](docs/review.png)
 
 ## Privacy
 

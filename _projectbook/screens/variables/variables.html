@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en"><head>
+<meta name="projectbook-size" content="desktop">
+<meta charset="utf-8">
+<title>Projectbook — Variables</title>
+<link rel="stylesheet" href="../../design.css">
+<style>
+  *, ::before, ::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0px; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+  h1 { line-height: 1.25; text-wrap: balance; }
+  a { color: var(--accent-text); }
+  button, input { font: inherit; color: inherit; }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px;  text-decoration: none; white-space: nowrap; background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: rgb(255, 255, 255); }
+  .input { width: 100%; min-height: 38px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .input::placeholder { color: var(--text-faint); }
+  .muted { color: var(--text-dim); }
+  .pg-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+  .pg-head > :first-child { flex: 1 1 260px; min-width: 0px; }
+  .pg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pg-chip { min-height: 34px; padding: 0px 14px; font-size: 14px;  color: var(--text); background: none; border: 1px solid var(--border-strong); border-radius: 17px; }
+  .pg-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; margin-left: -8px; padding: 0px 8px;  background: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  .name.in-project-menu strong:where(.in-project-menu) { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name.in-project-menu > svg { flex: 0 0 auto; color: var(--text-dim); }
+  .wrap.in-status-bar { position: relative; min-width: 0px; }
+  footer.in-status-bar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0px 16px; font-size: 13px; white-space: nowrap; color: var(--text-dim); background: var(--bg-panel); border-top: 1px solid var(--border); }
+  .state.in-status-bar { display: flex; align-items: center; gap: 12px; min-width: 0px; }
+  b.in-status-bar { color: var(--text); font-weight: 600; }
+  .text.in-status-bar { min-width: 0px; overflow: hidden; text-overflow: ellipsis; }
+  .right.in-status-bar { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+  .right.in-status-bar a.bad:where(.in-status-bar) { color: var(--warn); }
+  .dot.in-status-bar { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .app.in-app-frame { display: grid; height: 800px; overflow: hidden; grid-template: "head head" 52px "nav main" minmax(0px, 1fr) "status status" / 208px minmax(0px, 1fr); }
+  header.in-app-frame { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0px 16px; border-bottom: 1px solid var(--border); }
+  .brand.in-app-frame { display: flex; }
+  .meta.in-app-frame { color: var(--text-dim); font-size: 14px; white-space: nowrap; }
+  .toggle.in-app-frame { margin-left: auto; }
+  nav.in-app-frame { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; overflow-y: auto; border-right: 1px solid var(--border); }
+  nav.in-app-frame a:where(.in-app-frame) { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0px 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  nav.in-app-frame a:where(.in-app-frame) > svg { flex: 0 0 auto; }
+  nav.in-app-frame a[aria-current]:where(.in-app-frame) { background: var(--accent-soft); border-color: var(--accent-strong); }
+  nav.in-app-frame b:where(.in-app-frame) { min-width: 20px; margin-left: auto; padding: 0px 5px; font-size: 12px; line-height: 20px; text-align: center; background: var(--border-strong); border-radius: 10px; }
+  nav.in-app-frame b.strong:where(.in-app-frame) { background: var(--warn); color: var(--bg); }
+  nav.in-app-frame hr:where(.in-app-frame) { flex: 0 0 auto; width: calc(100% - 16px); margin: auto 8px 8px; border-right: 0px; border-bottom: 0px; border-left: 0px; border-image: none; border-top: 1px solid var(--border); }
+  nav.in-app-frame .minor:where(.in-app-frame) { min-height: 36px; font-size: 14px; color: var(--text-dim); }
+  .status.in-app-frame { grid-area: status; min-width: 0px; }
+  .sr.in-app-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  main.in-app-frame { grid-area: main; display: flex; flex-direction: column; min-width: 0px; min-height: 0px; }
+  .content.in-app-frame { flex: 1 1 0%; min-height: 0px; }
+  .screen.in-variables-view { display: flex; flex-direction: column; height: 100%; padding: 18px 24px 10px; }
+  h1.in-variables-view { margin: 0px; font-size: 26px; }
+  .pg-head.in-variables-view { align-items: center; }
+  .filters.in-variables-view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0px; }
+  .filters.in-variables-view .input:where(.in-variables-view) { width: 300px; min-height: 36px; }
+  .table.in-variables-view { container-type: inline-size; flex: 0 1 auto; min-height: 0px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-panel); }
+  table.in-variables-view { width: 100%; min-width: 860px; table-layout: fixed; border-collapse: separate; border-spacing: 0px; font-size: 14px; }
+  thead.in-variables-view th:where(.in-variables-view) { position: sticky; top: 0px; z-index: 1; height: 34px; padding: 0px 12px; font-size: 13px; text-align: left; color: var(--text-dim); background: var(--bg-raised); }
+  .c1.in-variables-view { width: 13%; }
+  .c2.in-variables-view { width: 21%; }
+  .c3.in-variables-view { width: 13%; }
+  .c4.in-variables-view { width: 11%; }
+  .c6.in-variables-view { width: 100px; }
+  td.in-variables-view, tbody.in-variables-view th:where(.in-variables-view) { height: 33px; padding: 0px 4px; border-top: 1px solid var(--border); font-weight: 400; text-align: left; }
+  tbody.in-variables-view tr:where(.in-variables-view):first-child > :where(.in-variables-view) { border-top: 0px; }
+  .folder.in-variables-view { padding: 0px 12px; color: var(--accent-text); font-weight: 600; }
+  .mono.in-variables-view { font-family: var(--mono); font-size: 13px; }
+  tbody.in-variables-view th:where(.in-variables-view) > svg { float: left; margin: 9px 0px 0px 6px; color: var(--danger); }
+  .num.in-variables-view, thead.in-variables-view .num:where(.in-variables-view) { text-align: right; }
+  .strong.in-variables-view button:where(.in-variables-view) { font-weight: 600; }
+  .dim.in-variables-view button:where(.in-variables-view) { color: var(--text-dim); }
+  td.in-variables-view button:where(.in-variables-view):not(.btn), th.in-variables-view button:where(.in-variables-view) { display: block; width: 100%; min-height: 30px; padding: 0px 8px; border: 1px solid transparent; border-radius: 5px; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: inherit;  font-variant-numeric: tabular-nums; }
+  .bad.in-variables-view > :where(.in-variables-view) { background: rgb(42, 23, 34); }
+  .foot.in-variables-view { margin: 8px 0px 0px; font-size: 13px; }
+  .strip.in-pane-frame { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0px 6px 0px 14px; border-bottom: 1px solid var(--border); background: var(--bg-panel); }
+  .label.in-pane-frame { flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-dim); }
+  .tool.in-pane-frame { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 28px; padding: 0px; color: var(--text-dim); background: none; border: 1px solid transparent; border-radius: 6px; }
+  .content.in-pane-frame { flex: 1 1 0%; min-height: 0px; container: panel / size; }
+  .workspace.in-workspace { position: relative; height: 100%; overflow: clip; }
+  section.in-workspace { position: absolute; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
+</style>
+</head>
+<body>
+  <div class="app in-app-frame" style="--chat: 480px;">
+    <header class="in-app-frame">
+      <a class="brand in-app-frame" href="#" aria-label="Go to the map">
+        <svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><rect width="32" height="32" rx="8" style="fill: var(--accent-strong);"></rect><path d="M7 22c3 0 3.5-12 6.500-12s3 12 6 12S22.500 10 26 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path></svg>
+      </a>
+      <button class="name in-project-menu" title="Open another project">
+        <strong class="in-project-menu">Last Light</strong>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+      <span class="meta in-app-frame">Game</span>
+      <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat</button>
+    </header>
+    <nav aria-label="Main" class="in-app-frame">
+      <a class="in-app-frame" href="#" title="Map">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>
+        <span class="in-app-frame">Map</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Read everything">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>
+        <span class="in-app-frame">Read everything</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Variables" aria-current="page">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
+        <span class="in-app-frame">Variables</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Review">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+        <span class="in-app-frame">Review</span>
+        <b class="strong in-app-frame">2<span class="sr in-app-frame">pending</span></b>
+      </a>
+      <a class="in-app-frame" href="#" title="Questions">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
+        <span class="in-app-frame">Questions</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+        <span class="in-app-frame">Search</span>
+      </a>
+      <hr class="in-app-frame">
+      <a class="minor in-app-frame" href="#" title="Hand off to the AI">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+        <span class="in-app-frame">Hand off to the AI</span>
+      </a>
+      <a class="minor in-app-frame" href="#" title="Debug">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>
+        <span class="in-app-frame">Debug</span>
+      </a>
+      <a class="minor in-app-frame" href="#" title="Settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        <span class="in-app-frame">Settings</span>
+      </a>
+    </nav>
+    <main class="in-app-frame">
+      <div class="content in-app-frame">
+        <div class="workspace in-workspace">
+          <section class="in-workspace" aria-label="Pane 1" style="left: 0%; top: 0%; width: 100%; height: 100%;">
+            <div class="strip in-pane-frame">
+              <span class="label in-pane-frame">Variables</span>
+              <button class="tool in-pane-frame" aria-label="Split side by side" title="Split side by side">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Split top and bottom" title="Split top and bottom">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 12h18"></path></svg>
+              </button>
+            </div>
+            <div class="content in-pane-frame">
+              <div class="screen in-variables-view">
+                <div class="top in-variables-view">
+                  <div class="pg-head in-variables-view">
+                    <h1 class="in-variables-view">Variables</h1>
+                    <button class="btn primary in-variables-view"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg> New variable</button>
+                  </div>
+                  <div class="filters in-variables-view">
+                    <input class="input in-variables-view" type="search" aria-label="Search variable" placeholder="Search by key or use" value="">
+                    <div class="pg-chips in-variables-view">
+                      <button class="pg-chip in-variables-view" aria-pressed="true">All, 2</button>
+                      <button class="pg-chip in-variables-view" aria-pressed="false">No value, 0</button>
+                      <button class="pg-chip in-variables-view" aria-pressed="false">In conflict, 1</button>
+                      <button class="pg-chip in-variables-view" aria-pressed="false">Unused, 0</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="table in-variables-view">
+                  <table class="in-variables-view">
+                    <thead class="in-variables-view">
+                      <tr class="in-variables-view">
+                        <th class="c1 in-variables-view">Folder</th>
+                        <th class="c2 in-variables-view">Key</th>
+                        <th class="c3 num in-variables-view">Value</th>
+                        <th class="c4 in-variables-view">Unit</th>
+                        <th class="in-variables-view">What it is for</th>
+                        <th class="c6 num in-variables-view">Used in</th>
+                      </tr>
+                    </thead>
+                    <tbody class="in-variables-view">
+                      <tr class="in-variables-view">
+                        <td class="folder in-variables-view">Economy</td>
+                        <th class="mono in-variables-view"><button class="in-variables-view" aria-label="Change key of shop.price: shop.price">shop.price</button></th>
+                        <td class="num strong in-variables-view"><button class="in-variables-view" aria-label="Change value of shop.price: 40">40</button></td>
+                        <td class="dim in-variables-view"><button class="in-variables-view" aria-label="Change unit of shop.price: coins">coins</button></td>
+                        <td class="in-variables-view"><button class="in-variables-view" aria-label="Change what it is for of shop.price: price of the large battery">price of the large battery</button></td>
+                        <td class="num dim in-variables-view"><button class="in-variables-view" aria-expanded="false">1 place</button></td>
+                      </tr>
+                      <tr class="bad in-variables-view">
+                        <td class="folder in-variables-view">Lighthouse</td>
+                        <th class="mono in-variables-view"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="In conflict"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><button class="in-variables-view" aria-label="Change key of lighthouse.battery: lighthouse.battery">lighthouse.battery</button></th>
+                        <td class="num strong in-variables-view"><button class="in-variables-view" aria-label="Change value of lighthouse.battery: 60">60</button></td>
+                        <td class="dim in-variables-view"><button class="in-variables-view" aria-label="Change unit of lighthouse.battery: seconds">seconds</button></td>
+                        <td class="in-variables-view"><button class="in-variables-view" aria-label="Change what it is for of lighthouse.battery: how long a full battery lasts">how long a full battery lasts</button></td>
+                        <td class="num dim in-variables-view"><button class="in-variables-view" aria-expanded="false">2 places</button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="foot muted in-variables-view">2 of 2 shown. Click a cell to change it: on save, the AI reviews the places where it is used.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <div class="status in-app-frame">
+      <div class="wrap in-status-bar">
+        <footer aria-label="AI state" class="in-status-bar">
+          <div class="state in-status-bar" role="status">
+            <span class="dot in-status-bar"></span>
+            <b class="in-status-bar">AI idle</b>
+            <span class="text in-status-bar">It will review every change you make</span>
+          </div>
+          <div class="right in-status-bar">
+            <a href="#" class="bad in-status-bar">1 conflict and 1 proposal to review</a>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </div>
+  <div style="position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); clip-path: inset(50%); overflow: hidden; white-space: nowrap; width: 1px; height: 1px"></div>
+</body></html>

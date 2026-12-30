@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en"><head>
+<meta name="projectbook-size" content="desktop">
+<meta charset="utf-8">
+<title>Projectbook — Panes</title>
+<link rel="stylesheet" href="../../design.css">
+<style>
+  *, ::before, ::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0px; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+  h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+  a { color: var(--accent-text); }
+  button, input { font: inherit; color: inherit; }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px;  text-decoration: none; white-space: nowrap; background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .btn:disabled { opacity: 0.5; }
+  .btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: rgb(255, 255, 255); }
+  .btn.icon { width: 36px; padding: 0px; }
+  .btn.ghost { background: none; border-color: transparent; }
+  .input { width: 100%; min-height: 38px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .input::placeholder { color: var(--text-faint); }
+  .panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); }
+  .muted { color: var(--text-dim); }
+  .page { height: 100%; overflow-y: auto; padding: 28px 32px 48px; }
+  .page > * { max-width: 920px; }
+  .page-head { margin-bottom: 24px; }
+  .page-head h1 { margin: 0px 0px 4px; font-size: 26px; }
+  .page-head p { margin: 0px; color: var(--text-dim); }
+  .prose { overflow-wrap: anywhere; }
+  .prose > :first-child { margin-top: 0px; }
+  .prose > :last-child { margin-bottom: 0px; }
+  @container panel (max-width: 620px) {
+    .page { padding: 20px 18px 36px; }
+  }
+  .diff.in-diff { min-width: 0px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font: 13px/20px var(--mono); }
+  .file.in-diff { padding: 5px 12px; color: var(--text-dim); background: var(--bg-raised); overflow-wrap: anywhere; }
+  .file.in-diff a:where(.in-diff) { color: inherit; }
+  .lines.in-diff { max-height: 260px; overflow-y: auto; }
+  .lines.in-diff > div:where(.in-diff) { padding: 3px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .del.in-diff { background: rgb(50, 26, 38); color: rgb(255, 194, 200); }
+  .add.in-diff { background: rgb(21, 48, 31); color: rgb(182, 240, 205); }
+  .pg-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+  .pg-head > :first-child { flex: 1 1 260px; min-width: 0px; }
+  .pg-list { display: grid; grid-template-columns: minmax(0px, 1fr); gap: 12px; margin: 0px; padding: 0px; list-style: none; }
+  .pg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pg-chip { min-height: 34px; padding: 0px 14px; font-size: 14px;  color: var(--text); background: none; border: 1px solid var(--border-strong); border-radius: 17px; }
+  .pg-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  div[role="status"].in-accepted-notice { position: sticky; top: 0px; z-index: 2; }
+  .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; margin-left: -8px; padding: 0px 8px;  background: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  .name.in-project-menu strong:where(.in-project-menu) { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name.in-project-menu > svg { flex: 0 0 auto; color: var(--text-dim); }
+  .wrap.in-status-bar { position: relative; min-width: 0px; }
+  footer.in-status-bar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0px 16px; font-size: 13px; white-space: nowrap; color: var(--text-dim); background: var(--bg-panel); border-top: 1px solid var(--border); }
+  .state.in-status-bar { display: flex; align-items: center; gap: 12px; min-width: 0px; }
+  b.in-status-bar { color: var(--text); font-weight: 600; }
+  .text.in-status-bar { min-width: 0px; overflow: hidden; text-overflow: ellipsis; }
+  .right.in-status-bar { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+  .right.in-status-bar a.bad:where(.in-status-bar) { color: var(--warn); }
+  .dot.in-status-bar { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .app.in-app-frame { display: grid; height: 800px; overflow: hidden; grid-template: "head head" 52px "nav main" minmax(0px, 1fr) "status status" / 208px minmax(0px, 1fr); }
+  header.in-app-frame { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0px 16px; border-bottom: 1px solid var(--border); }
+  .brand.in-app-frame { display: flex; }
+  .meta.in-app-frame { color: var(--text-dim); font-size: 14px; white-space: nowrap; }
+  .toggle.in-app-frame { margin-left: auto; }
+  nav.in-app-frame { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; overflow-y: auto; border-right: 1px solid var(--border); }
+  nav.in-app-frame a:where(.in-app-frame) { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0px 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  nav.in-app-frame a:where(.in-app-frame) > svg { flex: 0 0 auto; }
+  nav.in-app-frame a[aria-current]:where(.in-app-frame) { background: var(--accent-soft); border-color: var(--accent-strong); }
+  nav.in-app-frame b:where(.in-app-frame) { min-width: 20px; margin-left: auto; padding: 0px 5px; font-size: 12px; line-height: 20px; text-align: center; background: var(--border-strong); border-radius: 10px; }
+  nav.in-app-frame b.strong:where(.in-app-frame) { background: var(--warn); color: var(--bg); }
+  nav.in-app-frame hr:where(.in-app-frame) { flex: 0 0 auto; width: calc(100% - 16px); margin: auto 8px 8px; border-right: 0px; border-bottom: 0px; border-left: 0px; border-image: none; border-top: 1px solid var(--border); }
+  nav.in-app-frame .minor:where(.in-app-frame) { min-height: 36px; font-size: 14px; color: var(--text-dim); }
+  .status.in-app-frame { grid-area: status; min-width: 0px; }
+  .sr.in-app-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  main.in-app-frame { grid-area: main; display: flex; flex-direction: column; min-width: 0px; min-height: 0px; }
+  .content.in-app-frame { flex: 1 1 0%; min-height: 0px; }
+  .stage.in-map-canvas { position: absolute; inset: 0px; overflow: hidden;  touch-action: none;  background-image: radial-gradient(circle, rgb(36, 35, 59) 1px, transparent 1.5px); }
+  .plane.in-map-canvas { position: absolute; top: 0px; left: 0px; transform-origin: 0px 0px; }
+  svg.in-map-canvas { position: absolute; top: 0px; left: 0px; overflow: visible; pointer-events: none; }
+  path.in-map-canvas { fill: none; stroke-width: 2; stroke-opacity: 0.45; }
+  .map-card.in-map-canvas { position: absolute; }
+  .open.in-map-canvas { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0px; overflow: hidden; text-align: left;  color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: 12px; }
+  .text.in-map-canvas { flex: 0 0 auto; display: grid; gap: 4px; padding: 12px 14px; }
+  .name.in-map-canvas { display: flex; align-items: center; gap: 8px; min-width: 0px; padding-right: 26px; font-size: 16px; line-height: 22px; }
+  .name.in-map-canvas svg { flex: 0 0 auto; color: var(--c); }
+  b.in-map-canvas { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .about.in-map-canvas { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 38px; font-size: 14px; line-height: 19px; color: var(--text-dim); }
+  .state.in-map-canvas { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text-dim); white-space: nowrap; }
+  .state.in-map-canvas svg { flex: 0 0 auto; }
+  .written.in-map-canvas svg { color: var(--ok); }
+  .state.conflict.in-map-canvas { color: var(--danger); }
+  .bad.in-map-canvas > .open:where(.in-map-canvas) { background: rgb(42, 18, 32); border: 2px solid var(--danger); }
+  .selected.in-map-canvas > .open:where(.in-map-canvas) { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+  .tools.in-map-canvas { position: absolute; z-index: 1; right: 10px; bottom: -12px; display: flex; gap: 4px; }
+  .mini.in-map-canvas { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 24px; height: 24px; padding: 0px 5px;  font-size: 12px; color: var(--text-dim); background: var(--bg-panel); border: 1px solid var(--border-strong); border-radius: 12px; }
+  .mini.in-map-canvas:not(.folded) { opacity: 0; }
+  .map-card.selected.in-map-canvas .mini:where(.in-map-canvas) { opacity: 1; }
+  .zoom.in-map-canvas { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; padding: 3px; }
+  .zoom.in-map-canvas .btn:where(.in-map-canvas) { min-height: 32px; font-size: 14px; }
+  .zoom.in-map-canvas .icon:where(.in-map-canvas) { width: 32px; }
+  output.in-map-canvas { min-width: 46px; text-align: center; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  a.in-proposal-notice { display: flex; align-items: center; gap: 12px; padding: 9px 12px; color: var(--text); text-decoration: none; background: var(--bg-raised); border: 1px solid var(--c); border-radius: var(--radius); }
+  a.in-proposal-notice > svg { flex: 0 0 auto; color: var(--c); }
+  span.in-proposal-notice { flex: 1 1 0%; min-width: 0px; }
+  small.in-proposal-notice { display: block; font-size: 13px; color: var(--c); }
+  b.in-proposal-notice { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; font-weight: 600; line-height: 20px; }
+  aside.in-node-view { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; border-color: var(--border-strong); box-shadow: rgba(0, 0, 0, 0.45) 0px 12px 40px; }
+  header.in-node-view { display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 18px; border-bottom: 1px solid var(--border); }
+  nav.in-node-view { flex: 1 1 0%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; min-width: 0px; font-size: 13px; color: var(--text-dim); }
+  nav.in-node-view a:where(.in-node-view) { color: var(--text-dim); }
+  .body.in-node-view { flex: 1 1 0%; min-height: 0px; overflow-y: auto; }
+  .inner.in-node-view { max-width: 820px; margin: 0px auto; padding: 18px 20px 22px; overflow-wrap: anywhere; }
+  h1.in-node-view { margin: 0px; font-size: 25px; }
+  .lead.in-node-view { margin: 4px 0px 0px; color: var(--text-dim); }
+  .proposal.in-node-view { margin: 14px 0px 0px; }
+  .text.in-node-view, .inner.in-node-view > .prose:where(.in-node-view) { margin-top: 16px; }
+  .prose.in-node-view ul { padding-left: 22px; }
+  .prose.in-node-view li + li { margin-top: 5px; }
+  .more.in-node-view { display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 26px -10px 0px; padding: 10px 0px 0px; border-top: 1px solid var(--border); }
+  .more.in-node-view .btn:where(.in-node-view) { padding: 6px 10px; font-size: 14px; color: var(--text-dim); }
+  .more.in-node-view .danger:where(.in-node-view) { color: var(--danger); }
+  footer.in-node-view { display: flex; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--border); }
+  .view.in-map-view { position: relative; height: 100%; overflow: hidden; }
+  .side.in-map-view { position: absolute; top: 0px; right: 0px; bottom: 0px; max-width: 100%; padding: 12px 12px 12px 0px; }
+  .side.full.in-map-view { padding-left: 12px; }
+  section.in-proposal-talk { display: grid; grid-template-columns: minmax(0px, 1fr); gap: 12px; min-width: 0px; padding-top: 12px; border-top: 1px solid var(--border); }
+  p.in-proposal-talk { margin: 0px; }
+  h3.in-proposal-talk { display: flex; align-items: center; gap: 8px; margin: 0px 0px 2px; font-size: 15px; }
+  .help.in-proposal-talk { font-size: 13px; color: var(--text-dim); }
+  article.in-proposal-card { display: grid; grid-template-columns: minmax(0px, 1fr); gap: 12px; padding: 14px 18px; border-radius: 12px; min-width: 0px; }
+  .text.in-proposal-card { min-width: 0px; overflow-wrap: anywhere; }
+  .kind.in-proposal-card { font-size: 13px; font-weight: 600; }
+  .by.in-proposal-card { margin-left: 5px; font-size: 13px; color: var(--text-dim); }
+  h2.in-proposal-card { margin: 2px 0px 4px; font-size: 17px; }
+  p.in-proposal-card { margin: 0px; font-size: 14px; }
+  ul.in-proposal-card { margin: 0px; padding-left: 18px; font-size: 14px; }
+  .change.in-proposal-card { display: grid; grid-template-columns: minmax(0px, 1fr); gap: 10px; min-width: 0px; }
+  .versions.in-proposal-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+  .versions.in-proposal-card p:where(.in-proposal-card) { min-width: 0px; overflow-wrap: anywhere; }
+  .versions.in-proposal-card span:where(.in-proposal-card) { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+  .build.in-proposal-card { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
+  .build.in-proposal-card svg { flex: 0 0 auto; color: var(--accent-text); }
+  .decide.in-proposal-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 18px; }
+  .decide.in-proposal-card > div:where(.in-proposal-card) { display: grid; align-content: start; gap: 5px; }
+  .decide.in-proposal-card .btn:where(.in-proposal-card) { justify-self: start; min-width: 110px; justify-content: center; }
+  small.in-proposal-card { font-size: 13px; line-height: 18px; color: var(--text-dim); overflow-wrap: anywhere; }
+  .page.in-review-view > * { max-width: 1060px; }
+  .filter.in-review-view { margin-bottom: 14px; }
+  .cause.in-review-view { margin: 0px 0px 4px; font-size: 13px; }
+  .screen.in-variables-view { display: flex; flex-direction: column; height: 100%; padding: 18px 24px 10px; }
+  h1.in-variables-view { margin: 0px; font-size: 26px; }
+  .pg-head.in-variables-view { align-items: center; }
+  .filters.in-variables-view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0px; }
+  .filters.in-variables-view .input:where(.in-variables-view) { width: 300px; min-height: 36px; }
+  .table.in-variables-view { container-type: inline-size; flex: 0 1 auto; min-height: 0px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-panel); }
+  table.in-variables-view { width: 100%; min-width: 860px; table-layout: fixed; border-collapse: separate; border-spacing: 0px; font-size: 14px; }
+  thead.in-variables-view th:where(.in-variables-view) { position: sticky; top: 0px; z-index: 1; height: 34px; padding: 0px 12px; font-size: 13px; text-align: left; color: var(--text-dim); background: var(--bg-raised); }
+  .c1.in-variables-view { width: 13%; }
+  .c2.in-variables-view { width: 21%; }
+  .c3.in-variables-view { width: 13%; }
+  .c4.in-variables-view { width: 11%; }
+  .c6.in-variables-view { width: 100px; }
+  td.in-variables-view, tbody.in-variables-view th:where(.in-variables-view) { height: 33px; padding: 0px 4px; border-top: 1px solid var(--border); font-weight: 400; text-align: left; }
+  tbody.in-variables-view tr:where(.in-variables-view):first-child > :where(.in-variables-view) { border-top: 0px; }
+  .folder.in-variables-view { padding: 0px 12px; color: var(--accent-text); font-weight: 600; }
+  .mono.in-variables-view { font-family: var(--mono); font-size: 13px; }
+  .num.in-variables-view, thead.in-variables-view .num:where(.in-variables-view) { text-align: right; }
+  .strong.in-variables-view button:where(.in-variables-view) { font-weight: 600; }
+  .dim.in-variables-view button:where(.in-variables-view) { color: var(--text-dim); }
+  td.in-variables-view button:where(.in-variables-view):not(.btn), th.in-variables-view button:where(.in-variables-view) { display: block; width: 100%; min-height: 30px; padding: 0px 8px; border: 1px solid transparent; border-radius: 5px; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: inherit;  font-variant-numeric: tabular-nums; }
+  .foot.in-variables-view { margin: 8px 0px 0px; font-size: 13px; }
+  .strip.in-pane-frame { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0px 6px 0px 14px; border-bottom: 1px solid var(--border); background: var(--bg-panel); }
+  .label.in-pane-frame { flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-dim); }
+  nav.in-pane-frame { flex: 1 1 0%; display: flex; gap: 2px; min-width: 0px; margin-left: -8px; overflow-x: auto; scrollbar-width: none; }
+  .tool.in-pane-frame { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 28px; padding: 0px; color: var(--text-dim); background: none; border: 1px solid transparent; border-radius: 6px; }
+  .tool[aria-current].in-pane-frame { color: var(--text); background: var(--accent-soft); border-color: var(--accent-strong); }
+  .content.in-pane-frame { flex: 1 1 0%; min-height: 0px; container: panel / size; }
+  .workspace.in-workspace { position: relative; height: 100%; overflow: clip; }
+  section.in-workspace { position: absolute; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
+  section.left.in-workspace { border-left: 1px solid var(--border-strong); }
+  section.top.in-workspace { border-top: 1px solid var(--border-strong); }
+  .divider.in-workspace { position: absolute; z-index: 5; }
+  .divider.row.in-workspace { width: 9px; margin-left: -4px; }
+  .divider.column.in-workspace { height: 9px; margin-top: -4px; }
+  .quoted { background: var(--mark); color: var(--text); }
+</style>
+</head>
+<body>
+  <div class="app in-app-frame" style="--chat: 480px;">
+    <header class="in-app-frame">
+      <a class="brand in-app-frame" href="#" aria-label="Go to the map">
+        <svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><rect width="32" height="32" rx="8" style="fill: var(--accent-strong);"></rect><path d="M7 22c3 0 3.5-12 6.500-12s3 12 6 12S22.500 10 26 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path></svg>
+      </a>
+      <button class="name in-project-menu" title="Open another project">
+        <strong class="in-project-menu">Last Light</strong>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+      <span class="meta in-app-frame">Game</span>
+      <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat</button>
+    </header>
+    <nav aria-label="Main" class="in-app-frame">
+      <a class="in-app-frame" href="#" title="Map">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>
+        <span class="in-app-frame">Map</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Read everything">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>
+        <span class="in-app-frame">Read everything</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Variables">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
+        <span class="in-app-frame">Variables</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Review" aria-current="page">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+        <span class="in-app-frame">Review</span>
+        <b class="strong in-app-frame">2<span class="sr in-app-frame">pending</span></b>
+      </a>
+      <a class="in-app-frame" href="#" title="Questions">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
+        <span class="in-app-frame">Questions</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+        <span class="in-app-frame">Search</span>
+      </a>
+      <hr class="in-app-frame">
+      <a class="minor in-app-frame" href="#" title="Hand off to the AI">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+        <span class="in-app-frame">Hand off to the AI</span>
+      </a>
+      <a class="minor in-app-frame" href="#" title="Debug">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>
+        <span class="in-app-frame">Debug</span>
+      </a>
+      <a class="minor in-app-frame" href="#" title="Settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        <span class="in-app-frame">Settings</span>
+      </a>
+    </nav>
+    <main class="in-app-frame">
+      <div class="content in-app-frame">
+        <div class="workspace in-workspace">
+          <section class="in-workspace" aria-label="Pane 1" style="left: 0%; top: 0%; width: 57.5%; height: 100%;">
+            <div class="strip in-pane-frame">
+              <span class="label in-pane-frame">Review</span>
+              <button class="tool in-pane-frame" aria-label="Split side by side" title="Split side by side">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Split top and bottom" title="Split top and bottom">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 12h18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Close this pane" title="Close this pane">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+              </button>
+            </div>
+            <div class="content in-pane-frame">
+              <div class="page in-review-view">
+                <div class="page-head pg-head in-review-view">
+                  <div class="in-review-view">
+                    <h1 class="in-review-view">Review</h1>
+                    <p class="in-review-view">What the AI found when reviewing your project. Nothing changes until you accept it.</p>
+                  </div>
+                  <button class="btn in-review-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg> Review the whole project</button>
+                </div>
+                <div role="status" class="in-accepted-notice"></div>
+                <div class="pg-chips filter in-review-view" role="group" aria-label="Show the notes of">
+                  <button class="pg-chip in-review-view" aria-pressed="true">All 2</button>
+                  <button class="pg-chip in-review-view" aria-pressed="false">General 1</button>
+                  <button class="pg-chip in-review-view" aria-pressed="false">Skeptic 1</button>
+                </div>
+                <ul class="pg-list in-review-view">
+                  <li class="in-review-view">
+                    <p class="cause muted in-review-view">Because of the change in lighthouse.battery</p>
+                    <article class="panel in-proposal-card">
+                      <div class="text in-proposal-card">
+                        <span class="kind in-proposal-card" style="color: var(--danger);">Conflict</span><span class="by in-proposal-card">· General</span>
+                        <h2 class="in-proposal-card">The large battery in the shop is worse than the normal one</h2>
+                        <p class="muted in-proposal-card">The normal one lasts 60 seconds and the one you buy, 50. Nobody would buy it.</p>
+                      </div>
+                      <ul class="in-proposal-card">
+                        <li class="in-proposal-card"><a title="See side by side, where it says so" class="in-proposal-card" href="#">Energy</a>: <q class="in-proposal-card">The battery lasts 60 seconds</q></li>
+                        <li class="in-proposal-card"><a title="See side by side, where it says so" class="in-proposal-card" href="#">Shop</a>: <q class="in-proposal-card">The large battery lasts 50 seconds</q></li>
+                      </ul>
+                      <section class="change in-proposal-card" aria-label="Proposed change">
+                        <div class="versions in-proposal-card">
+                          <p role="status" class="in-proposal-card">Changed as you asked: "I want something other than seconds"</p>
+                          <span class="in-proposal-card"><button class="btn ghost icon in-proposal-card" aria-label="Previous version" title="Previous version"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button> Version 2 of 2 <button class="btn ghost icon in-proposal-card" aria-label="Next version" title="Next version" disabled=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></span>
+                        </div>
+                        <div class="diff in-diff">
+                          <div class="file in-diff"><a title="See side by side, where it changes" class="in-diff" href="#">economy/shop/shop.md</a></div>
+                          <div class="lines in-diff">
+                            <div class="del in-diff"><span class="in-diff" aria-label="Removed">−</span> The large battery lasts 50 seconds</div>
+                            <div class="add in-diff"><span class="in-diff" aria-label="Added">+</span> The quick recharge fills the battery in 2 seconds</div>
+                          </div>
+                        </div>
+                        <p class="build in-proposal-card"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path><path d="m18 15 4-4"></path><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"></path></svg> This only changes the document. What it says still has to be built.</p>
+                        <div class="decide in-proposal-card">
+                          <div class="in-proposal-card">
+                            <button class="btn primary in-proposal-card">Accept</button>
+                            <small class="in-proposal-card">Writes this change in Shop.</small>
+                          </div>
+                          <div class="in-proposal-card">
+                            <button class="btn in-proposal-card">Reject</button>
+                            <small class="in-proposal-card">It is not a problem. Everything stays as it is, and it does not come back while the text is the same.</small>
+                          </div>
+                          <div class="in-proposal-card">
+                            <button class="btn in-proposal-card">Decide later</button>
+                            <small class="in-proposal-card">Everything stays as it is for now. It goes to Questions, with answers to choose from.</small>
+                          </div>
+                        </div>
+                      </section>
+                      <section class="in-proposal-talk">
+                        <div class="in-proposal-talk">
+                          <h3 class="in-proposal-talk"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg> Want it another way?</h3>
+                          <p class="help in-proposal-talk">Tell the AI what to change: the new version appears above, to accept or reject it. You can also ask before deciding.</p>
+                        </div>
+                      </section>
+                    </article>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </section>
+          <section class="left in-workspace" aria-label="Pane 2" style="left: 57.5%; top: 0%; width: 42.5%; height: 60%;">
+            <div class="strip in-pane-frame">
+              <nav aria-label="Section of this pane" class="in-pane-frame">
+                <button class="tool in-pane-frame" aria-label="Map" title="Map" aria-current="page">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Read everything" title="Read everything">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Variables" title="Variables">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Review" title="Review">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Questions" title="Questions">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Search" title="Search">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Hand off to the AI" title="Hand off to the AI">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Debug" title="Debug">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Settings" title="Settings">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+              </nav>
+              <button class="tool in-pane-frame" aria-label="Split side by side" title="Split side by side">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Split top and bottom" title="Split top and bottom">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 12h18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Close this pane" title="Close this pane">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+              </button>
+            </div>
+            <div class="content in-pane-frame">
+              <div class="view in-map-view">
+                <section aria-label="Project map" class="stage in-map-canvas" style="--z: 0.9; background-size: 25.2px 25.2px; background-position: -1242.4px -299.633px;">
+                  <div class="plane gliding in-map-canvas" style="transform: translate(-1242.4px, -299.633px) scale(0.9);">
+                    <svg aria-hidden="true" class="in-map-canvas" width="2754" height="894"><path class="in-map-canvas" d="M 281 278 V 314 Q 281 324 291 324 H 292" stroke="#5cc8e8"></path><path class="in-map-canvas" d="M 1113 278 V 314 Q 1113 324 1123 324 H 1124" stroke="#e8b45c"></path><path class="in-map-canvas" d="M 1405 278 V 314 Q 1405 324 1415 324 H 1416" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 1405 278 V 442 Q 1405 452 1415 452 H 1416" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 1405 278 V 570 Q 1405 580 1415 580 H 1416" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 2237 394 V 430 Q 2237 440 2247 440 H 2248" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 2237 394 V 674 Q 2237 684 2247 684 H 2248" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 2237 394 V 802 Q 2237 812 2247 812 H 2248" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 118 114, 118 164" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 388 114, 388 164" stroke="#5cc8e8"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 680 114, 680 164" stroke="#c08bff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 950 114, 950 164" stroke="#4fd0a5"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 1220 114, 1220 164" stroke="#e8b45c"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 1512 114, 1512 164" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 1804 114, 1804 164" stroke="#9ad05c"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 2074 114, 2074 164" stroke="#ff9a6b"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 2344 114, 2344 164" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 2636 114, 2636 164" stroke="#5cc8e8"></path></svg>
+                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 1416px; top: 292px; width: 236px; height: 114px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="text in-map-canvas">
+                          <span class="name in-map-canvas">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b class="in-map-canvas">Coins</b>
+                          </span>
+                          <span class="about in-map-canvas">What each saved ship pays</span>
+                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                        </span>
+                      </button>
+                      <div class="tools in-map-canvas">
+                        <button class="mini add in-map-canvas" title="Add a folder inside" aria-label="Add a folder inside Coins">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="map-card selected bad in-map-canvas" style="--c: #ff8fb0; left: 1416px; top: 420px; width: 236px; height: 114px;">
+                      <button class="open in-map-canvas" aria-pressed="true">
+                        <span class="text in-map-canvas">
+                          <span class="name in-map-canvas">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"></path><path d="M15 6h1v4"></path><path d="m6.134 14.768.866-.5 2 3.464"></path><circle cx="16" cy="8" r="6"></circle></svg>
+                            <b class="in-map-canvas">Shop</b>
+                          </span>
+                          <span class="about in-map-canvas">What can be bought between nights</span>
+                          <span class="state conflict in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg> Conflict</span>
+                        </span>
+                      </button>
+                      <div class="tools in-map-canvas">
+                        <button class="mini add in-map-canvas" title="Add a folder inside" aria-label="Add a folder inside Shop">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 1416px; top: 548px; width: 236px; height: 114px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="text in-map-canvas">
+                          <span class="name in-map-canvas">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b class="in-map-canvas">Upgrades</b>
+                          </span>
+                          <span class="about in-map-canvas">What stays from one night to the next</span>
+                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                        </span>
+                      </button>
+                      <div class="tools in-map-canvas">
+                        <button class="mini add in-map-canvas" title="Add a folder inside" aria-label="Add a folder inside Upgrades">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <div class="zoom panel in-map-canvas" role="group" aria-label="Zoom">
+                  <button class="btn icon ghost in-map-canvas" aria-label="Zoom out" title="Zoom out (-)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg>
+                  </button>
+                  <output class="in-map-canvas">90 %</output>
+                  <button class="btn icon ghost in-map-canvas" aria-label="Zoom in" title="Zoom in (+)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                  </button>
+                  <button class="btn ghost in-map-canvas" title="See the whole project (0)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg> See all</button>
+                </div>
+                <div class="side full in-map-view" style="width: 455px;">
+                  <aside class="panel in-node-view" aria-label="Shop">
+                    <header class="in-node-view">
+                      <nav aria-label="Location" class="in-node-view">
+                        <a class="in-node-view" href="#">Last Light</a>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                        <a class="in-node-view" href="#">Economy</a>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                        <span class="in-node-view">Shop</span>
+                      </nav>
+                      <button class="btn icon ghost in-node-view" aria-label="Expand" title="Expand">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path><path d="M9 21H3v-6"></path></svg>
+                      </button>
+                      <a class="btn icon ghost in-node-view" href="#" aria-label="Close" title="Close (Esc)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                      </a>
+                    </header>
+                    <div class="body in-node-view">
+                      <div class="inner in-node-view" style="margin-top: -107px;">
+                        <h1 class="in-node-view">Shop</h1>
+                        <p class="lead in-node-view">What can be bought between nights</p>
+                        <div class="proposal in-node-view"><a class="in-proposal-notice" href="#" style="--c: var(--danger);">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+                            <span class="in-proposal-notice"><small class="in-proposal-notice">Conflict · General</small><b class="in-proposal-notice">The large battery in the shop is worse than the normal one</b></span>
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                          </a></div>
+                        <div class="prose text in-node-view">
+                          <ul>
+                            <li><mark class="quoted">The large battery lasts 50 seconds</mark> and costs 40 coins.</li>
+                            <li>The shop opens at dawn.</li>
+                          </ul>
+                        </div>
+                        <div class="more in-node-view">
+                          <button class="btn ghost in-node-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg> Folder inside</button>
+                          <button class="btn ghost in-node-view" title="You can also paste it with Ctrl+V"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg> Add image</button>
+                          <a class="btn ghost in-node-view" href="#"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 13-.654-4.736a4 4 0 0 0-2.756-3.266l-9.163-2.9a2 2 0 0 0-2.017.493l-.82.819a2 2 0 0 0-.492 2.017l2.9 9.163a4 4 0 0 0 3.266 2.756L13 18"></path><path d="M18.648 12.352a1.205 1.205 0 0 1 1.704 0l1.296 1.296a1.205 1.205 0 0 1 0 1.704l-6.296 6.296a1.205 1.205 0 0 1-1.704 0l-1.296-1.296a1.205 1.205 0 0 1 0-1.704z"></path><path d="m3 3 6.586 6.586"></path><circle cx="11" cy="11" r="2"></circle></svg> Design it</a>
+                          <button class="btn ghost in-node-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg> Draw a sketch</button>
+                          <button class="btn ghost in-node-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11.5V5a2 2 0 0 1 2-2h3.9c.7 0 1.3.3 1.7.9l.8 1.2c.4.6 1 .9 1.7.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9.5"></path><path d="M11.378 13.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"></path></svg> Rename or move</button>
+                          <button class="btn ghost danger in-node-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Remove</button>
+                        </div>
+                      </div>
+                    </div>
+                    <footer class="in-node-view">
+                      <button class="btn primary in-node-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg> Edit</button>
+                      <button class="btn in-node-view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg> Critique</button>
+                    </footer>
+                  </aside>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="left top in-workspace" aria-label="Pane 3" style="left: 57.5%; top: 60%; width: 42.5%; height: 40%;">
+            <div class="strip in-pane-frame">
+              <nav aria-label="Section of this pane" class="in-pane-frame">
+                <button class="tool in-pane-frame" aria-label="Map" title="Map">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Read everything" title="Read everything">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Variables" title="Variables" aria-current="page">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Review" title="Review">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Questions" title="Questions">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Search" title="Search">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Hand off to the AI" title="Hand off to the AI">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Debug" title="Debug">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>
+                </button>
+                <button class="tool in-pane-frame" aria-label="Settings" title="Settings">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+              </nav>
+              <button class="tool in-pane-frame" aria-label="Split side by side" title="Split side by side">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Split top and bottom" title="Split top and bottom">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 12h18"></path></svg>
+              </button>
+              <button class="tool in-pane-frame" aria-label="Close this pane" title="Close this pane">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+              </button>
+            </div>
+            <div class="content in-pane-frame">
+              <div class="screen in-variables-view">
+                <div class="top in-variables-view">
+                  <div class="pg-head in-variables-view">
+                    <h1 class="in-variables-view">Variables</h1>
+                    <button class="btn primary in-variables-view"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg> New variable</button>
+                  </div>
+                  <div class="filters in-variables-view">
+                    <input class="input in-variables-view" type="search" aria-label="Search variable" placeholder="Search by key or use" value="">
+                    <div class="pg-chips in-variables-view">
+                      <button class="pg-chip in-variables-view" aria-pressed="true">All, 2</button>
+                      <button class="pg-chip in-variables-view" aria-pressed="false">No value, 0</button>
+                      <button class="pg-chip in-variables-view" aria-pressed="false">In conflict, 1</button>
+                      <button class="pg-chip in-variables-view" aria-pressed="false">Unused, 0</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="table in-variables-view">
+                  <table class="in-variables-view">
+                    <thead class="in-variables-view">
+                      <tr class="in-variables-view">
+                        <th class="c1 in-variables-view">Folder</th>
+                        <th class="c2 in-variables-view">Key</th>
+                        <th class="c3 num in-variables-view">Value</th>
+                        <th class="c4 in-variables-view">Unit</th>
+                        <th class="in-variables-view">What it is for</th>
+                        <th class="c6 num in-variables-view">Used in</th>
+                      </tr>
+                    </thead>
+                    <tbody class="in-variables-view">
+                      <tr class="in-variables-view">
+                        <td class="folder in-variables-view">Economy</td>
+                        <th class="mono in-variables-view"><button class="in-variables-view" aria-label="Change key of shop.price: shop.price">shop.price</button></th>
+                        <td class="num strong in-variables-view"><button class="in-variables-view" aria-label="Change value of shop.price: 40">40</button></td>
+                        <td class="dim in-variables-view"><button class="in-variables-view" aria-label="Change unit of shop.price: coins">coins</button></td>
+                        <td class="in-variables-view"><button class="in-variables-view" aria-label="Change what it is for of shop.price: price of the large battery">price of the large battery</button></td>
+                        <td class="num dim in-variables-view"><button class="in-variables-view" aria-expanded="false">1 place</button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="foot muted in-variables-view">2 of 2 shown. Click a cell to change it: on save, the AI reviews the places where it is used.</p>
+              </div>
+            </div>
+          </section>
+          <div role="separator" aria-label="Pane size" title="Drag to change the size. Double click: half and half" class="divider row in-workspace" style="left: 57.5%; top: 0%; height: 100%;"></div>
+          <div role="separator" aria-label="Pane size" title="Drag to change the size. Double click: half and half" class="divider column in-workspace" style="left: 57.5%; top: 60%; width: 42.5%;"></div>
+        </div>
+      </div>
+    </main>
+    <div class="status in-app-frame">
+      <div class="wrap in-status-bar">
+        <footer aria-label="AI state" class="in-status-bar">
+          <div class="state in-status-bar" role="status">
+            <span class="dot in-status-bar"></span>
+            <b class="in-status-bar">AI idle</b>
+            <span class="text in-status-bar">It will review every change you make</span>
+          </div>
+          <div class="right in-status-bar">
+            <a href="#" class="bad in-status-bar">1 conflict and 1 proposal to review</a>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </div>
+  <div style="position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); clip-path: inset(50%); overflow: hidden; white-space: nowrap; width: 1px; height: 1px"></div>
+</body></html>

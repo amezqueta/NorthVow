@@ -1,7 +1,8 @@
 import type { Brief } from './brief.ts';
+import type { Reads, ReadsInfo } from './code.ts';
 import type { DesignAnswer, DesignDraft, DesignFile, Look } from './design.ts';
 import type { FolderList, Projects } from './projects.ts';
-import type { Settings } from './settings.ts';
+import type { ServerInfo, Settings } from './settings.ts';
 import type { Entry, EntryKind } from './entries.ts';
 import type {
 	ChatSession, ChatSessionMeta, DebugRecord, FileContent, Handoff, ProjectInfo, Proposal, Question,
@@ -66,7 +67,9 @@ export const api = {
 	saveDesign: (path: string, look: Look) => request<DesignFile>('PUT', '/api/design', { path, ...look }),
 	saveDesignDraft: (path: string, draft: DesignDraft | null) => request<{ ok: true }>('PATCH', '/api/design', { path, draft }),
 	/** The state arrives through events from GET /api/review. */
-	review: (action: 'check' | 'retry' | 'all' | 'stop') => request<{ ok: true }>('POST', '/api/review', { action }),
+	review: (action: 'check' | 'retry' | 'stop') => request<{ ok: true }>('POST', '/api/review', { action }),
+	/** by: id of the reviewer. */
+	reviewAll: (by: string) => request<{ ok: true }>('POST', '/api/review', { action: 'all', by }),
 	rawUrl: (path: string) => `/api/raw?path=${q(path)}`,
 	search: (query: string) => request<SearchHit[]>('GET', `/api/search?q=${q(query)}`),
 	variables: () => request<Variable[]>('GET', '/api/variables'),
@@ -85,10 +88,10 @@ export const api = {
 	/** Takes back the last answer or removal. */
 	undoQuestion: (id: string) => request<Question[]>('POST', '/api/questions/undo', { id }),
 	validate: () => request<ValidationResult>('POST', '/api/validate', {}),
-	chatStatus: () => request<{ ok: boolean; model: string | null; error?: string }>('GET', '/api/chat/status'),
+	chatStatus: () => request<{ ok: boolean; url: string; model: string | null; error?: string }>('GET', '/api/chat/status'),
 	chatSessions: () => request<ChatSessionMeta[]>('GET', '/api/chat/sessions'),
-	createChatSession: (parentId: string | null = null) =>
-		request<ChatSession>('POST', '/api/chat/sessions', { parentId }),
+	createChatSession: (parentId: string | null = null, personality: string | null = null) =>
+		request<ChatSession>('POST', '/api/chat/sessions', { parentId, personality }),
 	chatSession: (id: string) => request<ChatSession>('GET', `/api/chat/sessions/${q(id)}`),
 	/** Resets: empties the messages of the conversation. */
 	resetChatSession: (id: string) => request<ChatSession>('POST', `/api/chat/sessions/${q(id)}/reset`, {}),
@@ -96,6 +99,12 @@ export const api = {
 	leaveChatSession: (id: string) => request<Question[]>('POST', `/api/chat/sessions/${q(id)}/leave`, {}),
 	settings: () => request<Settings>('GET', '/api/settings'),
 	saveSettings: (language: string | null) => request<Settings>('PUT', '/api/settings', { language }),
+	server: () => request<ServerInfo>('GET', '/api/settings/server'),
+	/** Without key, the one there is stays; empty, it is removed. Without url, back to the usual server. */
+	saveServer: (server: { url: string; model?: string; key?: string }) => request<ServerInfo>('PUT', '/api/settings/server', server),
+	reads: () => request<ReadsInfo>('GET', '/api/settings/reads'),
+	/** agreed: host outside this computer the person agreed to send the code to. */
+	saveReads: (reads: Reads, agreed: string | null) => request<ReadsInfo>('PUT', '/api/settings/reads', { ...reads, agreed }),
 	projects: () => request<Projects>('GET', '/api/projects'),
 	/** Starts the server of that project, unless it is already running, and returns its address. */
 	openProject: (path: string) => request<{ url: string }>('POST', '/api/projects', { path }),

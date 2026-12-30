@@ -7,10 +7,12 @@ import { above, buildTree, flatten, inConflict, nodeFor, statesOf } from '../../
 import { addParagraph, editable, joinFront, setIndex, splitFront, withEditable, withMeta } from '../../src/lib/doc.ts';
 import { format, leaves, openFrom, parse, place, replace, resize, sameContent, split, type Pane } from '../../src/lib/panes.ts';
 import { phrases } from '../../src/lib/point.ts';
-import { linksIn, relativeLink, renderMarkdown } from '../../src/lib/markdown.ts';
+import { linksIn, relativeLink, renderAnswer, renderMarkdown, unclosedTags } from '../../src/lib/markdown.ts';
 import { citeValue, linkName, looseValues, mentionsOf, namesIn, valuesIn } from '../../src/lib/mentions.ts';
 import { optionsFor, replaced, typingAt } from '../../src/lib/complete.ts';
 import { cleanCss, dropSpot, freeDesign, hexColor, readAnswer, readTokens, relinkStyle, setToken, styleHref, visibleLines } from '../../src/lib/design.ts';
+import { claimsDone, mayClaim } from '../../src/lib/claims.ts';
+import { PERSONALITIES } from '../../src/lib/personalities.ts';
 import type { Doc, FolderNode, ProjectInfo, Proposal, Variable } from '../../src/lib/types.ts';
 
 const marked = (text: string, query: string) =>
@@ -275,4 +277,57 @@ test('design: where something lands when it is dropped', () => {
 	assert.equal(dropSpot(column, box, 10, 290, false).index, 2);
 	assert.equal(dropSpot([], box, 10, 10, false).index, 0);
 	assert.equal(dropSpot([row[0]], box, 80, 5, true).index, 1);
+});
+
+test('with several documents on a page, links to them stay on it', () => {
+	const together = { id: (path: string, heading = '') => `${path}#${heading}`, has: (path: string) => path === 'a/a.md' || path === 'b/b.md' };
+	const html = renderMarkdown('## Two words\n\n[x](../b/b.md#caf%C3%A9) [y](#two-words) [z](../variables.json) [w](../b/no.md) [v](https://x.com/)', 'a/a.md', together);
+	assert.match(html, /<h2 id="a\/a\.md#two-words">/);
+	assert.ok(html.includes(`href="#${encodeURIComponent('b/b.md#café')}" data-doc="b/b.md"`));
+	assert.ok(html.includes(`href="#${encodeURIComponent('a/a.md#two-words')}" data-doc="a/a.md"`));
+	assert.match(html, /href="\/variables"/);
+	assert.match(html, /href="\/\?open=b%2Fno\.md"/);
+	assert.match(html, /href="https:\/\/x\.com\/" target="_blank"/);
+});
+
+const alone = { id: (path: string, heading = '') => `${path}#${heading}`, has: () => false };
+
+test('reading everything: a variable is told apart and leads to its row', () => {
+	const variables = [
+		{ ...variable('llm.url', 'http://127.0.0.1/v1'), description: 'The "usual" one' }, variable('n', 40), variable('empty', null), { ...variable('KEY', null), type: 'env' }
+	];
+	const html = (text: string) => renderMarkdown(text, 'a/a.md', { ...alone, variables });
+	assert.match(html('By default {{llm.url}}.'), /default <a class="var" href="\/variables\?quote=llm\.url" data-beside title="Variable llm\.url: The &quot;usual&quot; one">http:\/\/127\.0\.0\.1\/v1<\/a>\./);
+	assert.match(html('{{empty}} {{KEY}} {{other}}'), />empty<\/a> .*>KEY<\/a> \{\{other\}\}/);
+	assert.match(html('`x {{n}}`'), /<code>x <a class="var"[^>]*>40<\/a><\/code>/);
+	assert.match(html('## For {{n}}'), /<h2 id="a\/a\.md#for-40">/);
+	const inside = html('[go {{n}} `{{n}}`](b.md#{{n}}) ![of {{n}}](f.png)');
+	assert.equal(inside.match(/<a class="var"/), null, 'no link inside another');
+	assert.match(inside, /b\.md#40"[\s\S]*alt="of 40"/);
+	assert.match(renderMarkdown('{{n}}', 'a/a.md'), /\{\{n\}\}/);
+});
+
+test('tags: not read as text in a document, seen in the chat, and only a closed prompt is folded', () => {
+	const prompt = 'Before\n<!--prompt-->\n### Who\n\nMe.\n<!--/prompt-->\n\nTakes <!--default-->4<!--/default--> s.';
+	const folded = renderMarkdown(prompt, 'a/a.md', { ...alone, fold: true });
+	assert.match(folded, /<p>Before<\/p>\s*<div class="fold">[\s\S]*<div class="fold-body">\s*<h3[\s\S]*<p>Me\.<\/p>\s*<\/div><\/div>\s*<p>Takes 4 s\.<\/p>/);
+	assert.doesNotMatch(renderMarkdown(prompt, 'a/a.md'), /fold|prompt/);
+	assert.doesNotMatch(renderMarkdown(prompt.replace('<!--/prompt-->', ''), 'a/a.md', { ...alone, fold: true }), /fold/);
+	assert.match(renderMarkdown('The `<!--prompt-->` tag', 'a/a.md'), /<code>&lt;!--prompt--&gt;<\/code>/);
+	assert.match(renderAnswer('It lacks <!--/prompt-->'), /&lt;!--\/prompt--&gt;/);
+	assert.deepEqual([unclosedTags(prompt), unclosedTags(prompt.replace('<!--/prompt-->', '')), unclosedTags('`<!--prompt-->`')], [[], ['prompt'], []]);
+});
+
+test('personalities: the prompt is the one of its document, word for word', async () => {
+	const { readFile } = await import('node:fs/promises');
+	for (const p of PERSONALITIES) {
+		const doc = (await readFile(`_projectbook/functions/chat/personalities/${p.id}.md`, 'utf8')).replace(/\r\n/g, '\n');
+		assert.equal(/<!--prompt-->\n([\s\S]*)\n<!--\/prompt-->/.exec(doc)?.[1].trim(), p.prompt);
+	}
+});
+
+test('what an answer claims: only what it states, in several languages', () => {
+	for (const t of ['Propuesto con su cierre.\n\n¿Cerramos?', 'Lo rehago con apertura y cierre:', 'He vuelto a proponer el cambio.', 'I have proposed it.', 'Ich habe es vorgeschlagen.', '提案しました。']) assert.ok(mayClaim(t) && claimsDone(t), t);
+	assert.deepEqual([mayClaim('Antes de proponer nada, leo las reglas.'), claimsDone('Antes de proponer nada, leo las reglas.')], [true, false], 'asked, but without a notice');
+	for (const t of ['¿Lo propongo así?', 'La idea es buena.', 'Shall I propose it?\n\n```options\nYes, propose it\n```', '']) assert.ok(!mayClaim(t), t);
 });

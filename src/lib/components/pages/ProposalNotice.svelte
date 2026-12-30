@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ChevronRight, TriangleAlert, Sparkles } from '@lucide/svelte';
+	import { raisedBy } from '#lib/reviewers.ts';
 	import type { Proposal } from '#lib/types.ts';
 	import { labelOf } from './proposals.ts';
 
@@ -10,7 +11,7 @@
 
 <a href={`/review?quote=${proposal.id}`} style:--c={kind.color}>
 	{#if proposal.kind === 'conflict'}<TriangleAlert size={17} aria-hidden="true" />{:else}<Sparkles size={17} aria-hidden="true" />{/if}
-	<span><small>{kind.label}</small><b>{proposal.title}</b></span>
+	<span><small>{kind.label} · {raisedBy(proposal).name}</small><b>{proposal.title}</b></span>
 	<ChevronRight size={17} aria-hidden="true" />
 </a>
 

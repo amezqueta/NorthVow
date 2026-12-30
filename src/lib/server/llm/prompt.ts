@@ -1,9 +1,12 @@
 import { BRIEF_PATH } from '#lib/brief.ts';
+import { mayClaim } from '#lib/claims.ts';
 import { describeTool } from '#lib/components/chat/activity.ts';
 import { getProject, readText } from '#lib/server/files.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
+import { proposedIn } from '#lib/server/proposals.ts';
 import { spokenLanguage } from '#lib/server/settings.ts';
 import { joinOptions } from '#lib/options.ts';
+import type { Personality } from '#lib/personalities.ts';
 import type { ChatMessage } from '#lib/types.ts';
 import type { LlmMessage } from './client.ts';
 import { OPTIONS } from './options.ts';
@@ -39,6 +42,7 @@ How you work:
 - Be clear and brief, and use Markdown. To link a document use its path relative to ${BOOK_NAME}, e.g. [Energy](lighthouse/energy/energy.md).
 - Read the files before stating what they say or changing them. Do not invent project information: if it is missing, say so or ask.
 - Your tools change nothing: they leave proposals the person accepts or rejects. Use them when it asks for a change or when it has just decided something. Do not say something is done, but that it is proposed.
+- A proposal exists only if you call the tool in this same answer. Never write that something is proposed, redone or fixed without having called it. What really waits for the person is what the Projectbook log says, not what you wrote before.
 - If a change affects other documents, propose those changes too.
 - The person sees each proposal below your answer: do not repeat it or justify it. Say in one or two sentences where it goes and what it should know to decide.
 - ${OPTIONS}
@@ -55,27 +59,38 @@ How ${BOOK_NAME} is organized:
 - project.md: the premises. Its fixed sections are "Type", "Goal", "Out of scope", "Technology", "Commands" (list "- Tests: \`npm test\`") and "Done means".
 - personas/, if there is one: who the product is for, one folder per persona. Each one says who they are, what they want, what holds them back and what must never happen to them. Check every decision against them and name the persona it fails. Propose a new one only if the product would do something different for them.
 - rules.md: what holds in the whole project and is not visible in the code. Only with propose_rule. Read it first: if there is already a rule on the same topic, replace it instead of adding another.
+- What the product uses word for word, such as a prompt, goes between \`<!--prompt-->\` and \`<!--/prompt-->\`, each on its own line; a value that is only the default, between \`<!--default-->\` and \`<!--/default-->\`. Always write both: the one that opens and the one that closes.
 - What is undecided is not written in the documents: ask it in the chat, so the person decides it. If they leave without answering, Projectbook moves it to Questions.
 - variables.json: each repeated datum, once, with its unit in "unit" and what it is for in "description". Changed with change_variable. In the .md files it is cited as {{key}}. Those of type "env" are environment variables: only the name, with null value. Never store passwords or keys.
 
 ${WRITING}`;
 
-export async function systemPrompt(): Promise<LlmMessage> {
+const CODE = `You can also read the code of the product with list_code, search_code and read_code. It is what is built today; the documents say what it must be. Look at it before stating how the product works, and say so if the two disagree. You never change it: you propose changes to the documents, or say what has to be fixed in the code. Do not write in the documents how the code is made.`;
+
+/** It goes last among the instructions, and says what it cannot change. */
+const asPersonality = ({ name, prompt }: Personality) => `In this conversation you are "${name}". This is your personality. It shapes how you argue; everything above still holds: the language, the tools, what you propose and where.
+
+<personality>
+${prompt}
+</personality>`;
+
+export async function systemPrompt(code = false, personality: Personality | null = null): Promise<LlmMessage> {
 	const [project, brief, language] = await Promise.all([getProject(), readText(BRIEF_PATH), spokenLanguage()]);
 	const files = project.paths.length ? outline(project.root).join('\n') : '(no files yet)';
 	return {
 		role: 'system',
-		content: `${rules(language)}\n\n<files>\n${files}\n</files>\n\n<file path="${BRIEF_PATH}">\n${brief || '(does not exist yet)'}\n</file>`
+		content: `${rules(language)}${code ? `\n\n${CODE}` : ''}${personality ? `\n\n${asPersonality(personality)}` : ''}\n\n<files>\n${files}\n</files>\n\n<file path="${BRIEF_PATH}">\n${brief || '(does not exist yet)'}\n</file>`
 	};
 }
 
 const RESULT_CHARS = 200;
+const PROPOSING = new Set(['write_file', 'edit_file', 'change_variable', 'create_folder', 'propose_rule']);
 
 /**
  * The whole conversation, without dropping messages. The activity of previous turns travels summarized at the
  * start of the person's next message; not as cut-off calls, which the model might imitate.
  */
-export function history(session: StoredSession): LlmMessage[] {
+export function history(session: StoredSession, log = ''): LlmMessage[] {
 	const out: LlmMessage[] = [];
 	let notes: string[] = [];
 	for (const m of [...session.inherited, ...session.messages]) {
@@ -88,11 +103,28 @@ export function history(session: StoredSession): LlmMessage[] {
 			notes = compactActivity(m);
 		}
 	}
+	const last = out.at(-1);
+	if (log && last) last.content = `${log}\n\n${last.content}`;
 	return out;
+}
+
+/** Which of its proposals still wait: from its own messages the model cannot tell, and it takes for pending what was already decided. */
+export async function proposalLog(session: StoredSession): Promise<string> {
+	const { waiting, decided } = await proposedIn(session.id);
+	const spoke = session.messages.some((m) => m.role === 'assistant' && (m.tools?.length ? m.tools.some((t) => PROPOSING.has(t.name)) : mayClaim(m.content)));
+	if (!waiting.length && !decided.length && !spoke) return '';
+	return [
+		'[Projectbook log about your proposals in this conversation]',
+		...decided.map((d) => `- ${d.title}: ${d.how}`),
+		...waiting.map((p) => `- ${p.title}: waits for the person`),
+		...(waiting.length ? [] : ['- Nothing waits for the person now. What you want them to accept has to be proposed with a tool.'])
+	].join('\n');
 }
 
 function compactActivity(m: ChatMessage): string[] {
 	const notes = (m.tools ?? []).map((t) => {
+		// The code is not kept: later it may be out of what can be read.
+		if (/_code$/.test(t.name)) return `- ${describeTool(t.name, t.args, t.ok ? 'did' : 'failed')}`;
 		const result = t.result.length > RESULT_CHARS ? t.result.slice(0, RESULT_CHARS) + '…' : t.result;
 		return `- ${describeTool(t.name, t.args, t.ok ? 'did' : 'failed')}: ${result.replace(/\s+/g, ' ')}`;
 	});

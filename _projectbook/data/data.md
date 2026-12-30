@@ -10,8 +10,9 @@ Everything is files inside `_projectbook`:
 - `<folder>/<folder>.md`: the document of each folder, with its images beside it. There can be other loose `.md` files.
 - `<folder>/<name>.html`: a design, linked from the document of its folder. It carries its own styles and links to `design.css`.
 - `design.css`: the look shared by all designs, at the root because it belongs to no folder. Its colors and type are the variables of `:root`.
-- `rules.md`: one `## rule` entry with `- Field: value` fields. What is not a field is kept as a note.
+- `rules.md`: one entry per rule, its `##` title and `- Field: value` fields. What is not a field is kept as a note.
 - `variables.json`: `{id, key, value, type, unit, description}`. They are cited with the key between double braces. The `env` type is an environment variable, with only its name.
+- Inside documents, tags mark literal content: `<!--prompt-->` ... `<!--/prompt-->` is used verbatim by the product, such as a personality prompt; `<!--default-->` ... `<!--/default-->` is a value that is only the default, editable by the person. [Hand off to the AI](../functions/handoff/handoff.md) warns of a tag without its pair.
 - `README.md`: says what the folder is to whoever finds it without knowing Projectbook. It is created with the project and appears neither on the map nor in `AGENTS.md`.
 - `.cache/`: conversations, proposals, designs not accepted yet, unanswered questions, settings, log and trash of this machine, outside Git. Together with `README.md`, it is the only thing that is not part of the project.
 

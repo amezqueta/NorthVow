@@ -17,4 +17,4 @@ Any section is split in two with the buttons at the top right, side by side or t
 
 ## How it will look
 
-![Review, the folder it quotes and the variables](panes.png)
+[Design of Panes](panes.html)
