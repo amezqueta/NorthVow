@@ -9,6 +9,7 @@
 	import DebugView from '#lib/views/DebugView.svelte';
 	import DesignView from '#lib/views/DesignView.svelte';
 	import DocumentView from '#lib/views/DocumentView.svelte';
+	import GalleryView from '#lib/views/GalleryView.svelte';
 	import HandoffView from '#lib/views/HandoffView.svelte';
 	import ReadView from '#lib/views/ReadView.svelte';
 	import MapView from '#lib/views/MapView.svelte';
@@ -23,7 +24,7 @@
 	let { leaf, main, count }: { leaf: Leaf; main: boolean; count: number } = $props();
 
 	const VIEWS: Record<string, Component> = {
-		'/': MapView, '/read': ReadView, '/variables': VariablesView, '/review': ReviewView, '/questions': QuestionsView, '/search': SearchView,
+		'/': MapView, '/read': ReadView, '/gallery': GalleryView, '/variables': VariablesView, '/review': ReviewView, '/questions': QuestionsView, '/search': SearchView,
 		'/handoff': HandoffView, '/debug': DebugView, '/settings': SettingsView, '/document': DocumentView, '/design': DesignView, '/project': ProjectView, '/rules': RulesView
 	};
 	const ALL = [...SECTIONS, ...TOOLS];

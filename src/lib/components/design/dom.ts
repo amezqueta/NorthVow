@@ -163,8 +163,12 @@ export interface Part {
 	way: number[];
 	name: string;
 	depth: number;
+	/** Parts right below it. */
+	kids: number;
 }
 
+/** There is usually one of each: its kind says enough. */
+const LANDMARKS = /^(?:header|nav|main|footer)$/;
 const ZONES = /^(?:header|nav|main|section|article|aside|footer|form|fieldset|ul|ol|table|figure)$/;
 const BLOCKS = /^(?:h[1-6]|p|img|textarea|pre|blockquote|li)$/;
 /** What goes inside a line of text or a button: too small for the hierarchy. */
@@ -173,7 +177,7 @@ const INLINE = /^(?:a|b|strong|em|i|small|span|code|br|svg|button|input|select|l
 /** The sections and blocks of a design. Boxes that only wrap another one, or that are alone in theirs and read the same, are skipped, and what they hold takes their place. */
 export function outlineOf(frame: Document): Part[] {
 	const parts: Part[] = [];
-	const visit = (parent: Element, depth: number, above: string) => {
+	const visit = (parent: Element, depth: number, above: string, over: Part | null) => {
 		const alone = [...parent.children].filter((c) => !INLINE.test(c.localName) && c.getClientRects().length).length === 1;
 		for (const el of parent.children) {
 			if (/^(?:style|script|svg)$/.test(el.localName) || !el.getClientRects().length) continue;
@@ -182,13 +186,44 @@ export function outlineOf(frame: Document): Part[] {
 			const name = nameOf(el);
 			const words = name.slice(name.indexOf('"'));
 			const listed = ZONES.test(el.localName) || BLOCKS.test(el.localName) || (box && !(alone && words === above));
-			if (listed) parts.push({ way: wayTo(el), name, depth });
+			const part: Part | null = listed ? { way: wayTo(el), name: LANDMARKS.test(el.localName) ? NAMES[el.localName] : name, depth, kids: 0 } : null;
+			if (part) {
+				parts.push(part);
+				if (over) over.kids++;
+			}
 			// A block of text is the last step.
-			if (inside.some((c) => !INLINE.test(c.localName))) visit(el, depth + (listed ? 1 : 0), words);
+			if (inside.some((c) => !INLINE.test(c.localName))) visit(el, depth + (listed ? 1 : 0), words, part ?? over);
 		}
 	};
-	visit(frame.body, 0, '');
+	visit(frame.body, 0, '', null);
 	return parts;
+}
+
+/** What a proposal changes, in a few lines: the texts it adds and removes and, apart from them, whether the look changes. */
+export function changesOf(before: Look, after: Look): string[] {
+	const texts = (doc: Document) => [...doc.querySelectorAll('body *')].filter((el) => el.localName !== 'style')
+		.flatMap((el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.replace(/\s+/g, ' ').trim())).filter(Boolean);
+	const styles = (doc: Document) => JSON.stringify([[...doc.querySelectorAll('style')].map((el) => el.textContent), [...doc.querySelectorAll('body *')].map((el) => [el.getAttribute('style'), el.getAttribute('class')]).filter(([s, c]) => s || c)]);
+	const [a, b] = [open(before.html).doc, open(after.html).doc];
+	const [was, is] = [texts(a), texts(b)];
+	const without = (list: string[], other: string[]) => {
+		const left = [...other];
+		return list.filter((t) => {
+			const at = left.indexOf(t);
+			if (at >= 0) left.splice(at, 1);
+			return at < 0;
+		});
+	};
+	const say = (verb: string, list: string[]) => [
+		...list.slice(0, 3).map((t) => `${verb} "${t.length > 60 ? `${t.slice(0, 59)}…` : t}"`), ...(list.length > 3 ? [`${verb} ${list.length - 3} more texts`] : [])
+	];
+	const [added, removed] = [without(is, was), without(was, is)];
+	return [
+		...say('Adds', added), ...say('Removes', removed),
+		...(!added.length && !removed.length && was.join('\n') !== is.join('\n') ? ['Changes the order'] : []),
+		...(styles(a) !== styles(b) ? ['Changes how it looks'] : []),
+		...(before.css !== after.css ? ['Changes the shared look, which all the designs use'] : [])
+	];
 }
 
 /** Its text can be written directly: it has nothing else inside. */

@@ -68,28 +68,31 @@
 	}
 </script>
 
+<p class="help" id={`${id}-help`}>Address, model and key. The key is stored only on this computer, outside Git, and never shown again.</p>
 {#if info}
 	<form class="pg-form" {onsubmit}>
 		<label class="pg-field"><span>Address</span><input class="input" type="url" bind:value={url} required autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:8080/v1" /></label>
 		<label class="pg-field"><span>Model</span><input class="input" bind:value={model} required={keeps || !!key.trim()} autocomplete="off" spellcheck="false" placeholder="The first one the server offers" /></label>
 		<label class="pg-field"><span>Key</span><input class="input" type="password" bind:value={key} autocomplete="off" aria-describedby={`${id}-help`} placeholder={keeps ? 'There is one saved. Write another to replace it' : 'Only if the service asks for one'} /></label>
-		<p class="help" id={`${id}-help`}>It works with any OpenAI-compatible server, on this computer or online. The key is saved only on this computer, outside Git, and is not shown again. With a service that charges, each call costs money, also the reviews the AI does on its own.</p>
+		<p class="small">It works with any OpenAI-compatible server, on this computer or online. With a service that charges, each call costs money, also the reviews the AI does on its own.</p>
 		<div class="pg-actions">
-			<button class="btn primary" disabled={busy || !changed}>{busy ? 'Checking…' : 'Save and check'}</button>
+			<button class="btn primary" disabled={busy || !changed}>{busy ? 'Checking…' : 'Save'}</button>
 			{#if keeps && info.chosen}<button type="button" class="btn" disabled={busy} onclick={() => save({ url: info!.url, model: info!.model, key: '' })}>Remove the key</button>{/if}
-			{#if info.chosen}<button type="button" class="btn" disabled={busy} onclick={() => save({ url: '' })}>Back to the default server</button>{/if}
+			<button type="button" class="btn" disabled={busy || !info.chosen} title={info.chosen ? undefined : 'It is the one in use'} onclick={() => save({ url: '' })}>Default server</button>
 		</div>
 	</form>
 {:else if !error}<p class="muted">Loading…</p>{/if}
-<p class={['result', { ok: result?.ok }]} role="status">{result?.text ?? ''}</p>
+<p class={{ result, ok: result?.ok }} role="status">{result?.text ?? ''}</p>
 {#if error}
 	<p class="error-text" role="alert">{error}</p>
 	{#if !info}<button class="btn" onclick={load}>Retry</button>{/if}
 {/if}
 
 <style>
-	form { max-width: 520px; }
-	.help { font-size: 14px; color: var(--text-dim); }
-	.result { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; color: var(--warn); overflow-wrap: anywhere; }
+	p { margin: 0; }
+	.help { margin-bottom: 14px; color: var(--text-dim); }
+	form { gap: 10px; }
+	.small { font-size: 14px; color: var(--text-dim); }
+	.result { margin: 8px 0 0; font-size: 14px; color: var(--warn); overflow-wrap: anywhere; }
 	.result.ok { color: var(--ok); }
 </style>

@@ -15,7 +15,7 @@
 		nested: boolean;
 	}
 
-	let { look, path, size, editable, picked = $bindable(null), parts = $bindable([]), onchange, ontext }: {
+	let { look, path, size, editable, picked = $bindable(null), parts = $bindable([]), dragging = $bindable(false), onchange }: {
 		look: Look;
 		path: string;
 		size: Size;
@@ -24,9 +24,9 @@
 		picked?: Picked | null;
 		/** Its hierarchy, as it is drawn. */
 		parts?: Part[];
+		/** What is chosen is being dragged. */
+		dragging?: boolean;
 		onchange: (html: string) => void;
-		/** Double click on a text. */
-		ontext: () => void;
 	} = $props();
 
 	let iframe: HTMLIFrameElement;
@@ -41,7 +41,8 @@
 	let box = $state<Area | null>(null);
 	let hover = $state<Area | null>(null);
 	let line = $state<Area | null>(null);
-	let dragging = $state(false);
+	/** The text being written over the design. */
+	let writing = $state<string | null>(null);
 
 	// --- Drawing ---
 
@@ -75,6 +76,7 @@
 	}
 
 	function select(next: HTMLElement | null) {
+		if (next !== el) writing = null;
 		el = next && next !== frame().body ? next : null;
 		measure();
 	}
@@ -130,11 +132,16 @@
 		else setFree(el);
 		done();
 	}
-	export function write(text: string, keep: boolean) {
-		if (!el || !plain(el)) return;
-		if (text.trim()) el.textContent = text;
-		if (keep) done();
-		else box = areaOf(el);
+	/** Writes the text of what is chosen in its own place. */
+	export function edit() {
+		if (editable && el && plain(el)) writing = el.textContent!.replace(/\s+/g, ' ').trim();
+	}
+	function written(keep: boolean) {
+		const text = writing;
+		writing = null;
+		if (!keep || text === null || !el || !text.trim() || text === el.textContent!.replace(/\s+/g, ' ').trim()) return;
+		el.textContent = text;
+		done();
 	}
 	/** Arrows: a free element moves; one in the flow changes place with its neighbor. */
 	export function nudge(dx: number, dy: number, far: boolean) {
@@ -156,7 +163,8 @@
 	};
 	const within = (a: Area, x: number, y: number) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h;
 
-	type Side = 'e' | 's' | 'se';
+	const SIDES = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'] as const;
+	type Side = (typeof SIDES)[number];
 	let grab: { x: number; y: number; target: HTMLElement | null; box: Area | null; left: number; top: number; side: Side | null; free: boolean } | null = null;
 	let spot: Landing | null = null;
 	let dressed: string | null = null;
@@ -191,7 +199,17 @@
 				target.style.opacity = '0.4';
 			}
 		}
-		if (grab.side) resizeTo(target, grab.side !== 's' ? grab.box!.w + dx : null, grab.side !== 'e' ? grab.box!.h + dy : null);
+		if (grab.side) {
+			const { side, box: from } = grab;
+			const w = side.includes('e') ? from!.w + dx : side.includes('w') ? from!.w - dx : null;
+			const h = side.includes('s') ? from!.h + dy : side.startsWith('n') ? from!.h - dy : null;
+			resizeTo(target, w, h);
+			// The opposite edge stays where it was. In the flow, its box places it.
+			if (grab.free) {
+				const now = areaOf(target);
+				moveTo(target, Math.round(grab.left + (side.includes('w') ? from!.w - now.w : 0)), Math.round(grab.top + (side.startsWith('n') ? from!.h - now.h : 0)));
+			}
+		}
 		else if (grab.free) moveTo(target, Math.round(grab.left + dx), Math.round(grab.top + dy));
 		else {
 			const near = y < 30 ? -12 : y > size.h - 30 ? 12 : 0;
@@ -230,7 +248,7 @@
 	}
 
 	function ondblclick() {
-		if (editable && picked?.text != null) ontext();
+		edit();
 	}
 
 	onMount(() => {
@@ -274,16 +292,28 @@
 			{#if hover}{@render mark(hover, 'hover')}{/if}
 			{#if box}
 				{@render mark(box, 'chosen')}
+				<span class="size" style:left={`${(box.x + box.w) * scale}px`} style:top={`${(box.y + box.h) * scale + 8}px`}>{Math.round(box.w)} × {Math.round(box.h)}</span>
 				{#if !dragging}
-					{#each ['e', 's', 'se'] as const as side (side)}
+					{#each SIDES as side (side)}
 						<div
 							class={['handle', side]} title="Drag to change the size" onpointerdown={(e) => onpointerdown(e, side)}
-							style:left={`${(box.x + (side === 's' ? box.w / 2 : box.w)) * scale}px`} style:top={`${(box.y + (side === 'e' ? box.h / 2 : box.h)) * scale}px`}
+							style:left={`${(box.x + (side.includes('e') ? box.w : side.includes('w') ? 0 : box.w / 2)) * scale}px`} style:top={`${(box.y + (side.includes('s') ? box.h : side.startsWith('n') ? 0 : box.h / 2)) * scale}px`}
 						></div>
 					{/each}
 				{/if}
 			{/if}
-			{#if line}{@render mark(line, line.w ? 'line flat' : 'line')}{/if}
+			{#if line}
+				{@render mark(line, line.w ? 'line flat' : 'line')}
+				<span class="drop" style:left={`${(line.x + line.w / 2) * scale}px`} style:top={`${(line.y + line.h / 2) * scale}px`}>Drop here</span>
+			{/if}
+			{#if writing !== null && box}
+				<input
+					class="write" aria-label="Text" bind:value={writing} {@attach (node) => { node.focus(); node.select(); }} onblur={() => written(true)}
+					onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()}
+					onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) written(true); else if (e.key === 'Escape') written(false); }}
+					style:left={`${box.x * scale}px`} style:top={`${(box.y + box.h / 2) * scale}px`} style:width={`${box.w * scale}px`}
+				/>
+			{/if}
 		</div>
 	</div>
 </div>
@@ -298,9 +328,13 @@
 	.mark { position: absolute; pointer-events: none; }
 	.hover { outline: 1px solid var(--accent); }
 	.chosen { outline: 2px solid var(--accent); }
-	.line { width: 0; outline: 2px solid var(--warn); }
+	.line { width: 0; outline: 1px dashed var(--accent); }
 	.handle { position: absolute; width: 11px; height: 11px; margin: -6px 0 0 -6px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; }
-	.e { cursor: ew-resize; }
-	.s { cursor: ns-resize; }
-	.se { cursor: nwse-resize; }
+	.e, .w { cursor: ew-resize; }
+	.s, .n { cursor: ns-resize; }
+	.se, .nw { cursor: nwse-resize; }
+	.ne, .sw { cursor: nesw-resize; }
+	.size { position: absolute; transform: translateX(-100%); padding: 0 5px; font: 11px/16px var(--mono); white-space: nowrap; color: var(--text-dim); background: var(--bg); border-radius: 4px; pointer-events: none; }
+	.drop { position: absolute; transform: translate(-50%, -50%); padding: 1px 8px; font-size: 11px; white-space: nowrap; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; pointer-events: none; }
+	.write { position: absolute; min-width: 140px; min-height: 30px; padding: 3px 8px; transform: translateY(-50%); font-size: 13px; background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 </style>

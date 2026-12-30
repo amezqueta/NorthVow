@@ -14,9 +14,11 @@
 		void version;
 		let alive = true;
 		api.design(path).then((d) => {
-			if (!alive || !d.html) return;
-			size = sizeOf(tidy(d.html, path).size);
-			page = still({ html: d.html, css: d.css });
+			// A design that is only a proposal yet is seen as it was proposed.
+			const look = d.html ? { html: d.html, css: d.css } : d.draft;
+			if (!alive || !look) return;
+			size = sizeOf(tidy(look.html, path).size);
+			page = still(look);
 		}, () => {});
 		return () => (alive = false);
 	});

@@ -335,3 +335,11 @@ test('what an answer claims: only what it states, in several languages', () => {
 	assert.deepEqual([mayClaim('Antes de proponer nada, leo las reglas.'), claimsDone('Antes de proponer nada, leo las reglas.')], [true, false], 'asked, but without a notice');
 	for (const t of ['¿Lo propongo así?', 'La idea es buena.', 'Shall I propose it?\n\n```options\nYes, propose it\n```', '']) assert.ok(!mayClaim(t), t);
 });
+
+test('gallery: designs under their folders, with the proposed ones, and without empty folders', async () => {
+	const { designTree } = await import('../../src/lib/design.ts');
+	const folder = (path: string, files: string[], children: any[] = []): any => ({ path, title: path, files: files.map((f) => ({ path: `${path}/${f}` })), children });
+	const tree = designTree(folder('', [], [folder('a', ['a.md', 'a.png'], [folder('a/b', ['b.html', 'b.md'])]), folder('c', ['c.md']), folder('d', ['d.md'])]), ['d/d.html', 'a/b/b.html']);
+	assert.deepEqual(tree.children.map((f) => [f.path, f.count, f.designs]), [['a', 1, []], ['d', 1, ['d/d.html']]]);
+	assert.deepEqual(tree.children[0].children[0].designs, ['a/b/b.html']);
+});

@@ -8,9 +8,9 @@
 
 	const id = $props.id();
 	const CHOICES: { scope: ReadScope; name: string; help: string }[] = [
-		{ scope: 'book', name: 'Only the project book', help: 'The documents of _projectbook and nothing else.' },
-		{ scope: 'folders', name: 'Also these folders', help: 'You choose which ones, such as src. Recommended to compare the documents with the code.' },
-		{ scope: 'project', name: 'The whole project', help: 'Every folder of the project.' }
+		{ scope: 'book', name: 'Only the project book', help: 'The documents of _projectbook. How every project starts.' },
+		{ scope: 'folders', name: 'Also these folders', help: 'The ones you choose, from the first two levels. Recommended to compare the documents with the code.' },
+		{ scope: 'project', name: 'The whole project', help: 'Every folder.' }
 	];
 
 	let info = $state.raw<ReadsInfo | null>(null);
@@ -70,6 +70,7 @@
 	}
 </script>
 
+<p class="lead">It only reads the code, never changes it.</p>
 {#if info}
 	{#if info.paused}
 		<div class="pg-notice warn" role="status">
@@ -78,9 +79,9 @@
 		</div>
 	{/if}
 	<fieldset disabled={saving}>
-		<legend>What the AI can read</legend>
+		<legend class="sr">What the AI can read</legend>
 		{#each CHOICES as c (c.scope)}
-			<label>
+			<label class={['choice', { on: scope === c.scope }]}>
 				<input type="radio" name={`${id}-scope`} value={c.scope} bind:group={scope} onchange={() => (saved = false)} />
 				<span><b>{c.name}</b><small>{c.help}</small></span>
 			</label>
@@ -98,7 +99,7 @@
 			{/if}
 		{/each}
 	</fieldset>
-	<p class="help">It only reads: it never changes your code. It never reads <code>.env</code>, files of keys, dependencies or what is generated, and it hides the lines that look like a password or a key.</p>
+	<p class="help">It never reads <code>.env</code>, files of keys, dependencies or what is generated, and it hides the lines that look like a password or a key.</p>
 	<div class="pg-actions save">
 		<button class="btn primary" disabled={saving || !changed || (scope === 'folders' && !folders.length)} onclick={() => (wider ? dialog.showModal() : save())}>{saving ? 'Saving…' : 'Save'}</button>
 		<span class="saved" role="status">{saved ? (info.scope === 'book' ? 'Saved. It only reads the project book.' : `Saved. It can read ${info.files === 1 ? '1 file' : `${info.files} files`} of your code.`) : ''}</span>
@@ -126,8 +127,11 @@
 </dialog>
 
 <style>
-	fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
-	legend { margin-bottom: 10px; padding: 0; font-size: 13px; color: var(--text-dim); }
+	.lead { margin: 0 0 14px; color: var(--text-dim); }
+	.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.choice { padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+	.choice.on { background: var(--accent-soft); border-color: var(--accent); }
+	fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 	label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 	input { flex: none; margin: 4px 0 0; accent-color: var(--accent); }
 	b { font-weight: 600; }

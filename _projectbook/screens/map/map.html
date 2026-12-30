@@ -16,7 +16,7 @@
   .btn.icon { width: 36px; padding: 0px; }
   .btn.ghost { background: none; border-color: transparent; }
   .panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); }
-  .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; margin-left: -8px; padding: 0px 8px;  background: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
+  .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; padding: 0px 10px;  background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
   .name.in-project-menu strong:where(.in-project-menu) { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name.in-project-menu > svg { flex: 0 0 auto; color: var(--text-dim); }
   .wrap.in-status-bar { position: relative; min-width: 0px; }
@@ -137,6 +137,10 @@
       <a class="in-app-frame" href="#" title="Read everything">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>
         <span class="in-app-frame">Read everything</span>
+      </a>
+      <a class="in-app-frame" href="#" title="Gallery">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg>
+        <span class="in-app-frame">Gallery</span>
       </a>
       <a class="in-app-frame" href="#" title="Variables">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path></svg>

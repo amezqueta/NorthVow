@@ -43,33 +43,34 @@
 <div class="page">
 	<div class="page-head">
 		<h1>Settings</h1>
-		<p>They are saved only on this computer, for this project.</p>
+		<p>Saved on this computer, for this project.</p>
 	</div>
 
-	<section class="pg-section">
-		<h2>AI</h2>
+	<section class="panel">
+		<h2>Language</h2>
+		<p class="help" id="language-help">The AI speaks to you in this language, from the next answer on. Documents stay in English.</p>
 		{#if language !== null}
-			<label class="pg-field">
-				<span>Language the AI talks to you in</span>
-				<select class="input" value={language} disabled={saving} aria-describedby="language-help" onchange={(e) => choose(e.currentTarget)}>
-					<option value="">The one I write in</option>
-					{#each LANGUAGES as { code, label } (code)}<option value={code} lang={code}>{label}</option>{/each}
-				</select>
-			</label>
-			<p class="help" id="language-help">For the chat, its questions and the review notes, from the next answer on. The documents are always written in English.</p>
+			<select class="input" value={language} disabled={saving} aria-label="Language" aria-describedby="language-help" onchange={(e) => choose(e.currentTarget)}>
+				<option value="">The one I write in</option>
+				{#each LANGUAGES as { code, label } (code)}<option value={code} lang={code}>{label}</option>{/each}
+			</select>
 		{:else if !error}<p class="muted">Loading…</p>{/if}
-		<p class="saved" role="status">{saved ? 'Saved' : ''}</p>
+		<p class={{ saved }} role="status">{saved ? 'Saved' : ''}</p>
 		{#if error}
 			<p class="error-text" role="alert">{error}</p>
 			{#if language === null}<button class="btn" onclick={load}>Retry</button>{/if}
 		{/if}
 	</section>
-	<section class="pg-section"><h2>AI server</h2><ServerSetting onsaved={() => moved++} /></section>
-	<section class="pg-section"><h2>Your code</h2>{#key moved}<ReadsSetting />{/key}</section>
+	<section class="panel"><h2>Server</h2><ServerSetting onsaved={() => moved++} /></section>
+	<section class="panel"><h2>What the AI can read</h2>{#key moved}<ReadsSetting />{/key}</section>
 </div>
 
 <style>
-	select { max-width: 320px; }
-	.help { max-width: 60ch; margin: 8px 0 0; font-size: 14px; color: var(--text-dim); }
-	.saved { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+	.page > * { max-width: 720px; margin-inline: auto; }
+	.page-head h1 { font-size: 22px; }
+	section { margin-bottom: 22px; padding: 16px; }
+	h2 { margin: 0 0 6px; font-size: 16px; }
+	.help { margin: 0 0 12px; color: var(--text-dim); }
+	.saved { margin: 8px 0 0; font-size: 14px; color: var(--ok); }
+	[role='status']:not(.saved) { margin: 0; }
 </style>

@@ -85,6 +85,15 @@
       background:var(--surface); color:var(--text); cursor:pointer; }
     .selectbar button svg { width:14px; height:14px; }
     .selectbar button.danger { color:var(--danger); }
+    .selectbar button[aria-pressed="true"] { background:var(--accent-soft);
+      color:var(--accent-text); border-color:var(--border-strong); }
+
+    .stepper { display:flex; align-items:center; border:1px solid var(--border);
+      border-radius:var(--radius-sm); background:var(--surface); overflow:hidden; }
+    .stepper button { width:22px; height:26px; border:0; border-radius:0; color:var(--text-dim); }
+    .stepper button:hover { background:var(--bg-hover); color:var(--text); }
+    .stepper .val { font-size:12px; font-family:var(--mono); color:var(--text); padding:0 2px; }
+
     .toggle { display:inline-flex; align-items:center; gap:6px; font-size:12px;
       color:var(--text-dim); padding:0 4px; }
     .toggle span { padding:2px 8px; border:1px solid var(--border-strong); border-radius:999px;
@@ -130,7 +139,7 @@
       font-size:12px; color:var(--text-faint); }
 
     .pane { width:318px; flex:none; border-left:1px solid var(--border);
-      background:var(--bg-panel); padding:13px; display:flex; flex-direction:column; gap:11px; overflow:auto; }
+      background:var(--bg-panel); padding:13px; display:flex; flex-direction:column; gap:11px; overflow:hidden; }
     .changes { margin:8px 0 0; padding:0; list-style:none; font-size:13px; display:grid; gap:6px; }
     .changes li { display:flex; gap:7px; align-items:flex-start; color:var(--text-dim); }
     .changes svg { width:13px; height:13px; flex:none; margin-top:3px; color:var(--accent-text); }
@@ -138,6 +147,56 @@
       border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px 10px; background:var(--bg); }
     .note svg { width:14px; height:14px; flex:none; margin-top:2px; }
     .ask { display:flex; gap:8px; margin-top:auto; }
+
+    /* Every proposal made with AI, waiting above the place to ask */
+    .pane-head { display:flex; align-items:center; gap:8px; }
+    .pane-head .panel-title { margin:0; }
+
+    .proposals { flex:1; min-height:0; display:grid; gap:9px; align-content:start; overflow:auto; padding-right:2px; }
+    .proposal { padding:11px; display:grid; gap:8px; }
+    .proposal.is-current { border-color:var(--accent); background:var(--accent-soft); }
+
+    .proposal-head { display:flex; align-items:center; gap:7px; }
+    .src { font-size:11px; font-family:var(--mono); color:var(--text-dim);
+      border:1px solid var(--border); border-radius:999px; padding:1px 7px; }
+    .src.chat { color:var(--accent-text); border-color:var(--border-strong); }
+    .scope { font-size:12px; color:var(--text-dim); }
+
+    .proposal .p-text { margin:0; font-size:13px; }
+    .proposal .changes { margin:0; }
+    .proposal .actions { display:flex; gap:7px; }
+    .proposal .button { padding:5px 10px; font-size:13px; }
+
+    .scope-note { margin:0; font-size:12px; color:var(--text-faint); }
+
+    /* Miniature of how the proposal looks, one per version */
+    .preview { border:1px solid var(--border); border-radius:var(--radius-sm);
+      background:var(--bg); padding:8px; display:grid; gap:7px; }
+    .preview-top { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-faint); }
+    .preview-top svg { width:12px; height:12px; flex:none; opacity:.85; }
+    .preview-top .view { margin-left:auto; font-family:var(--mono); }
+
+    .preview-frame { border:1px dashed var(--border-strong); border-radius:4px;
+      padding:6px; display:grid; gap:6px; }
+    .pbar { height:9px; border-radius:3px; background:var(--bg-raised); border:1px solid var(--border); }
+    .pbar.is-removed { border-style:dashed; background:transparent; }
+
+    .pcells { display:grid; gap:6px; }
+    .pcells.three { grid-template-columns:repeat(3,1fr); }
+    .pcells.stack { grid-template-columns:1fr; }
+    .pcells.one { grid-template-columns:1fr; width:74%; }
+
+    .pcell { height:24px; border-radius:3px; background:var(--bg-raised); border:1px solid var(--border); }
+    .pcell.is-changed { border-color:var(--accent); background:var(--accent-soft); }
+    .pcell.grows { height:auto; padding:5px; display:grid; gap:4px; }
+    .pln { height:5px; border-radius:3px; background:var(--bg-hover); }
+    .pln:first-child { background:var(--accent-soft); border:1px solid var(--border-strong); }
+
+    .preview-key { display:flex; flex-wrap:wrap; gap:6px 10px; font-size:11px; color:var(--text-faint); }
+    .preview-key span { display:inline-flex; align-items:center; gap:5px; }
+    .key { width:10px; height:10px; border-radius:3px; border:1px solid var(--border-strong);
+      background:var(--accent-soft); flex:none; }
+    .key.dashed { background:transparent; border-style:dashed; }
   </style>
 </head>
 <body>
@@ -148,7 +207,7 @@
       <h1>Design</h1>
       <span class="crumb">map / folder-card / folder-card.html</span>
       <span class="spacer"></span>
-      <span class="chip"><span class="dot"></span>1 proposal waiting</span>
+      <span class="chip"><span class="dot"></span>3 proposals waiting</span>
       <div class="seg">
         <button aria-pressed="true">Desktop</button>
         <button aria-pressed="false">Tablet</button>
@@ -231,13 +290,40 @@
       <main class="stage">
         <div class="selectbar">
           <span class="name">Card: Index</span>
-          <button title="Move left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3 5 8l5 5"></path></svg></button>
-          <button title="Move up"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10l5-5 5 5"></path></svg></button>
-          <button title="Move down"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6l5 5 5-5"></path></svg></button>
-          <button title="Move right"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3l5 5-5 5"></path></svg></button>
+          <button title="Move left" aria-label="Move left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3 5 8l5 5"></path></svg></button>
+          <button title="Move up" aria-label="Move up"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10l5-5 5 5"></path></svg></button>
+          <button title="Move down" aria-label="Move down"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6l5 5 5-5"></path></svg></button>
+          <button title="Move right" aria-label="Move right"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3l5 5-5 5"></path></svg></button>
+
           <span class="sep"></span>
-          <button class="danger" title="Remove"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4h10M6 4V2.5h4V4M5 4l.7 9h4.6L11 4"></path></svg></button>
+
+          <button title="Align left" aria-label="Align left" aria-pressed="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h8M2 12h10"></path></svg></button>
+          <button title="Align center" aria-label="Align center" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M4 8h8M3.5 12h9"></path></svg></button>
+          <button title="Align right" aria-label="Align right" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M6 8h8M4 12h10"></path></svg></button>
+
           <span class="sep"></span>
+
+          <button title="Bold" aria-label="Bold" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 2.5h3.4a2.75 2.75 0 0 1 0 5.5H5z"></path><path d="M5 8h4a2.75 2.75 0 0 1 0 5.5H5z"></path></svg></button>
+          <button title="Italic" aria-label="Italic" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 2.5h4M5 13.5h4M9.6 2.5 6.4 13.5"></path></svg></button>
+
+          <span class="sep"></span>
+
+          <div class="stepper">
+            <button title="Smaller text" aria-label="Smaller text"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 8h8"></path></svg></button>
+            <span class="val">13</span>
+            <button title="Larger text" aria-label="Larger text"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 4v8M4 8h8"></path></svg></button>
+          </div>
+
+          <span class="sep"></span>
+
+          <button title="Bullet list" aria-label="Bullet list" aria-pressed="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 4h8M6 8h8M6 12h8"></path><path d="M2.8 4h.01M2.8 8h.01M2.8 12h.01" stroke-width="1.8"></path></svg></button>
+
+          <span class="sep"></span>
+
+          <button class="danger" title="Remove" aria-label="Remove"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4h10M6 4V2.5h4V4M5 4l.7 9h4.6L11 4"></path></svg></button>
+
+          <span class="sep"></span>
+
           <span class="toggle">Drop: <span>Free</span></span>
         </div>
 
@@ -268,31 +354,148 @@
         <p class="hint">Drag to move · edges resize · double click edits text · arrows move · Del removes</p>
       </main>
 
-      <!-- Request / proposal pane -->
+      <!-- All proposals made with AI, and the place to ask -->
       <aside class="pane">
-        <p class="panel-title">AI proposal</p>
+        <div class="pane-head">
+          <p class="panel-title">AI proposals</p>
+          <span class="spacer"></span>
+          <span class="chip"><span class="dot"></span>3 waiting</span>
+        </div>
 
-        <div class="card" style="border-color:var(--accent); background:var(--accent-soft);">
-  <p style="margin:0; font-size:13px;">Proposal ready. It changes the Cards block. Nothing is saved until you accept.</p>
-  <ul class="changes">
-    <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Cards in two columns become three.</li>
-    <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Card: Index gains the title you typed.</li>
-    <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Card: Folder keeps the size you set.</li>
-  </ul>
+        <div class="proposals">
 
-  <p class="panel-title" style="margin:14px 0 0; color:var(--accent-text);">Review</p>
-  <ul class="changes">
-    <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Missing: Tablet and Phone have no proposal; accepting changes Desktop only.</li>
-    <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Missing: here it never shows what differs from the file on disk.</li>
-    <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Excess: the scripts note and the last line say the same thing twice.</li>
-  </ul>
+          <article class="card proposal is-current">
+            <div class="proposal-head">
+              <span class="src">Editor</span>
+              <span class="scope">Cards block</span>
+            </div>
+            <p class="p-text">Proposal ready. Nothing is saved until you accept.</p>
 
-  <div style="display:flex; gap:8px; margin-top:12px;">
-    <button class="button" style="background:var(--accent); color:var(--on-accent); border-color:var(--accent);">Accept</button>
-    <button class="button">Compare</button>
-    <button class="button">Discard</button>
-  </div>
-</div>
+            <div class="preview">
+              <div class="preview-top">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+                  <rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path>
+                </svg>
+                Preview if accepted
+                <span class="view">Desktop</span>
+              </div>
+              <div class="preview-frame">
+                <div class="pbar"></div>
+                <div class="pcells three">
+                  <div class="pcell is-changed"></div>
+                  <div class="pcell is-changed"></div>
+                  <div class="pcell is-changed"></div>
+                </div>
+                <div class="pcells stack"><div class="pcell"></div></div>
+              </div>
+              <div class="preview-key">
+                <span><span class="key"></span>Changes</span>
+              </div>
+            </div>
+
+            <ul class="changes">
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Added: “One entry per section, in order.” in Card: Index.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Removed: nothing.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Look: Cards in two columns become three.</li>
+            </ul>
+
+            <p class="panel-title" style="margin:6px 0 0; color:var(--accent-text);">Review</p>
+            <ul class="changes">
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Missing: Tablet and Phone have no proposal; accepting changes Desktop only.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Missing: here it never shows what differs from the file on disk.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Excess: the scripts note and the last line say the same thing twice.</li>
+            </ul>
+
+            <div class="actions">
+              <button class="button" style="background:var(--accent); color:var(--on-accent); border-color:var(--accent);">Accept</button>
+              <button class="button">Compare</button>
+              <button class="button">Discard</button>
+            </div>
+          </article>
+
+          <article class="card proposal">
+            <div class="proposal-head">
+              <span class="src chat">Chat</span>
+              <span class="scope">Whole design</span>
+            </div>
+            <p class="p-text">“Read the folder like a table, one row per card.” Nothing is saved until you accept.</p>
+
+            <div class="preview">
+              <div class="preview-top">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+                  <rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path>
+                </svg>
+                Preview if accepted
+                <span class="view">Desktop</span>
+              </div>
+              <div class="preview-frame">
+                <div class="pbar is-removed"></div>
+                <div class="pcells stack">
+                  <div class="pcell is-changed"></div>
+                  <div class="pcell is-changed"></div>
+                </div>
+              </div>
+              <div class="preview-key">
+                <span><span class="key"></span>Changes</span>
+                <span><span class="key dashed"></span>Removed</span>
+              </div>
+            </div>
+
+            <ul class="changes">
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Added: nothing.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Removed: the title line of the canvas.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Look: Cards side by side become one row each.</li>
+            </ul>
+            <div class="actions">
+              <button class="button" style="background:var(--accent); color:var(--on-accent); border-color:var(--accent);">Accept</button>
+              <button class="button">Compare</button>
+              <button class="button">Discard</button>
+            </div>
+          </article>
+
+          <article class="card proposal">
+            <div class="proposal-head">
+              <span class="src chat">Chat</span>
+              <span class="scope">Card: Index</span>
+            </div>
+            <p class="p-text">“Index lists the sections in order.” Nothing is saved until you accept.</p>
+
+            <div class="preview">
+              <div class="preview-top">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+                  <rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path>
+                </svg>
+                Preview if accepted
+                <span class="view">Tablet</span>
+              </div>
+              <div class="preview-frame">
+                <div class="pcells one">
+                  <div class="pcell grows is-changed">
+                    <span class="pln"></span>
+                    <span class="pln"></span>
+                    <span class="pln"></span>
+                    <span class="pln"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="preview-key">
+                <span><span class="key"></span>Changes</span>
+              </div>
+            </div>
+
+            <ul class="changes">
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Added: the text you typed as a bullet list.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Removed: nothing.</li>
+              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Look: the card grows to fit four lines.</li>
+            </ul>
+            <div class="actions">
+              <button class="button" style="background:var(--accent); color:var(--on-accent); border-color:var(--accent);">Accept</button>
+              <button class="button">Compare</button>
+              <button class="button">Discard</button>
+            </div>
+          </article>
+
+        </div>
 
         <div class="note">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
@@ -305,7 +508,8 @@
           <input class="input" placeholder="Ask for a change…" style="flex:1;">
           <button class="button">Send</button>
         </div>
-        <p class="muted" style="font-size:12px; margin:0;">A still picture: no scripts, nothing loaded from outside.</p>
+        
+        
       </aside>
 
     </div>

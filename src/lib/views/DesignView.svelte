@@ -1,10 +1,11 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
-	import { onDestroy, tick, untrack } from 'svelte';
-	import { ChevronRight, Code, Copy, CornerLeftUp, ListTree, Move, Palette, Redo2, Save, Sparkles, Trash2, Undo2, X } from '@lucide/svelte';
+	import { onDestroy, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Code, Copy, CornerLeftUp, GripVertical, ListTree, Palette, Redo2, Sparkles, Trash2, TriangleAlert, Undo2, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import DesignCanvas, { type Picked } from '#lib/components/design/DesignCanvas.svelte';
-	import { isBlank, markPart, replacePart, tidy, withSize, type Part } from '#lib/components/design/dom.ts';
+	import { changesOf, isBlank, markPart, replacePart, tidy, withSize, type Part } from '#lib/components/design/dom.ts';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { docUrl, errorMessage, parentOf } from '#lib/components/pages/util.ts';
 	import { cleanCss, hexColor, readTokens, setToken, sizeOf, SIZES, STARTER_CSS, tokenLabel, type DesignDraft, type Look } from '#lib/design.ts';
@@ -40,7 +41,12 @@
 	/** The last proposal shown here: decided or not, it is not brought back. */
 	let seen: string | undefined;
 	let before = $state(false);
-	const shown = $derived<Look | null>(proposal && !(before && now) ? proposal : now);
+	/** What the files say now, if they changed while something here was not saved. */
+	let clash = $state.raw<{ html: string | null; css: string } | null>(null);
+	/** Looking at what is on disk instead of what is being changed. */
+	let theirs = $state(false);
+	const shown = $derived<Look | null>(theirs && clash?.html ? { html: clash.html, css: clash.css } : proposal && !(before && now) ? proposal : now);
+	const changes = $derived(proposal && now ? changesOf(now, proposal) : []);
 
 	let sizeId = $state(SIZES[0].id);
 	const size = $derived(sizeOf(sizeId));
@@ -51,11 +57,24 @@
 	let parts = $state.raw<Part[]>([]);
 	/** null: the person has not said, so it is there if it fits. */
 	let listing = $state<boolean | null>(null);
-	const listed = $derived(listing ?? width >= 760);
+	const listed = $derived(listing ?? width >= 940);
+	/** The panel stays, without its list. */
+	let folded = $state(false);
+	let dragging = $state(false);
+	/** Folded parts, by their way. */
+	const closed = new SvelteSet<string>();
+	const rows = $derived.by(() => {
+		let under = Infinity;
+		return parts.filter((p) => {
+			if (p.depth > under) return false;
+			under = p.kids && closed.has(p.way.join()) ? p.depth : Infinity;
+			return true;
+		});
+	});
+	const fold = (id: string) => closed.delete(id) || closed.add(id);
 	let saving = $state(false);
 	let asking = $state(false);
 	let request = $state('');
-	let textInput = $state<HTMLInputElement>();
 	const tokens = $derived(readTokens(now?.css ?? ''));
 
 	// --- Reading ---
@@ -74,7 +93,9 @@
 		const id = ++turn;
 		if (target !== current) {
 			current = target;
-			loaded = lossy = before = false;
+			loaded = lossy = before = theirs = false;
+			clash = null;
+			closed.clear();
 			steps = [];
 			at = -1;
 			kept = proposal = picked = null;
@@ -100,6 +121,9 @@
 					at = 0;
 				}
 			}
+			const differs = file.html !== disk.html || file.css !== disk.css;
+			clash = differs && dirty && !saving ? { html: file.html, css: file.css } : null;
+			if (!clash?.html) theirs = false;
 			if (file.draft && !asking && !saving && (!loaded || file.draft.at !== seen)) {
 				proposal = file.draft;
 				seen = file.draft.at;
@@ -147,15 +171,16 @@
 		try {
 			const file = await api.design(target);
 			const styled = look.css !== kept?.css;
-			const clash = file.html !== disk.html || (styled && file.css !== disk.css);
-			if (clash && !confirm('This design changed on disk while you were editing it. Save your version over it?')) return false;
+			const stale = file.html !== disk.html || (styled && file.css !== disk.css);
+			if (stale && !confirm('This design changed on disk while you were editing it. Save your version over it?')) return false;
 			if (lossy && !confirm('This file has parts that a design cannot have, such as scripts or addresses to other sites. If you save, they will be removed. Save it?')) return false;
 			const next = await api.saveDesign(target, { html: look.html, css: styled ? look.css : file.css });
 			if (path !== target) return true;
 			turn++; // Discards reads from before the save.
 			disk = { html: next.html, css: next.css };
 			kept = look;
-			lossy = false;
+			lossy = theirs = false;
+			clash = null;
 		} catch (e) {
 			problem = `It could not be saved: ${errorMessage(e)}`;
 			return false;
@@ -164,6 +189,13 @@
 		}
 		await project.refresh();
 		return true;
+	}
+
+	/** The person has seen that the file changed and goes on with theirs: saving no longer asks. */
+	function keepMine() {
+		if (clash) disk = clash;
+		clash = null;
+		theirs = false;
 	}
 
 	// --- Asking the AI ---
@@ -236,152 +268,237 @@
 			if (ARROWS[e.key]) canvas?.nudge(...ARROWS[e.key], e.shiftKey);
 			else if (e.key === 'Delete' || e.key === 'Backspace') canvas?.remove();
 			else if (e.key === 'Escape') canvas?.clear();
+			else if (e.key === 'Enter' && picked.text !== null && !(e.target as HTMLElement).closest?.('button, a')) canvas?.edit();
 			else return;
 			e.preventDefault();
 		}
 	}
 
-	async function editText() {
-		await tick();
-		textInput?.focus();
-		textInput?.select();
-	}
 </script>
 
 <svelte:window {onkeydown} />
 
 <div class="design" bind:clientWidth={width}>
 	<header>
+		<h1>Design</h1>
 		<nav aria-label="Location">
 			<a href={mapPage(parentOf(path))}>{title}</a><ChevronRight size={14} aria-hidden="true" /><span>{path.split('/').at(-1)}</span>
 		</nav>
+		{#if proposal}<span class="chip">1 proposal waiting</span>{/if}
 		<div class="sizes" role="group" aria-label="Screen">
-			{#each SIZES as s (s.id)}<button class="btn ghost" aria-pressed={sizeId === s.id} disabled={!!proposal || asking} onclick={() => changeSize(s.id)}>{s.label}</button>{/each}
+			{#each SIZES as s (s.id)}<button aria-pressed={sizeId === s.id} disabled={!!proposal || asking || theirs} onclick={() => changeSize(s.id)}>{s.label}</button>{/each}
 		</div>
-		{#if shown}<button class="btn icon ghost" aria-label="Hierarchy" title="Hierarchy: the sections and blocks of the design" aria-pressed={listed} onclick={() => (listing = !listed)}><ListTree size={16} /></button>{/if}
+		{#if shown}<button class="btn" title="The sections and blocks of the design" aria-pressed={listed} onclick={() => (listing = !listed)}><ListTree size={15} /> Hierarchy</button>{/if}
 		{#if now}
-			<button class="btn icon ghost" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={at < 1 || !!proposal} onclick={undo}><Undo2 size={16} /></button>
-			<button class="btn icon ghost" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={at >= steps.length - 1 || !!proposal} onclick={redo}><Redo2 size={16} /></button>
-			<button class="btn icon ghost" aria-label="Shared look" title="Shared look: colors and type of all designs" aria-pressed={styling} onclick={() => (styling = !styling)}><Palette size={16} /></button>
-			{#if disk.html}<a class="btn icon ghost" href={docUrl(path)} data-beside aria-label="See the HTML" title="See the HTML"><Code size={16} /></a>{/if}
-			<button class="btn primary" disabled={!dirty || saving || !!proposal} title="Ctrl+S" onclick={save}><Save size={16} /> {saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
+			<button class="btn icon" aria-label={at > 0 ? `Undo, ${at} left` : 'Undo'} title="Undo (Ctrl+Z)" disabled={at < 1 || !!proposal} onclick={undo}><Undo2 size={15} />{#if at > 0}<small>{at}</small>{/if}</button>
+			<button class="btn icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={at >= steps.length - 1 || !!proposal} onclick={redo}><Redo2 size={15} /></button>
+			<button class="btn icon" aria-label="Shared look" title="Shared look: colors and type of all designs" aria-pressed={styling} onclick={() => (styling = !styling)}><Palette size={15} /></button>
+			{#if disk.html}<a class="btn icon" href={docUrl(path)} data-beside aria-label="See the HTML" title="See the HTML"><Code size={15} /></a>{/if}
+			<button class="btn primary" disabled={!dirty || saving || !!proposal} title="Ctrl+S" onclick={save}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
 		{/if}
 	</header>
 
+	{#if clash}
+		<div class="clash" role="status">
+			<TriangleAlert size={15} aria-hidden="true" />
+			<p>{path.split('/').at(-1)} {clash.html ? 'changed' : 'was removed'} on disk while you edited. Saving replaces it; what you did stays here.</p>
+			{#if clash.html}<button class="btn" aria-pressed={theirs} title="See what is on disk" onclick={() => (theirs = !theirs)}>Compare</button>{/if}
+			<button class="btn" onclick={keepMine}>Keep mine</button>
+		</div>
+	{/if}
 	{#if error}<div class="pg-notice danger" role="alert"><p>The design could not be opened: {error}</p><button class="btn" onclick={() => load(path)}>Retry</button></div>{/if}
-	{#if problem}<div class="pg-notice danger" role="alert"><p>{problem}</p></div>{/if}
-	{#if lossy}<div class="pg-notice warn"><p>This file has parts that are not shown here, such as scripts. Saving it from here would remove them.</p></div>{/if}
 
-	{#if picked && !proposal}
-		<div class="tools" role="toolbar" aria-label="Chosen element">
-			{#if picked.text !== null}
-				<input
-					class="input" bind:this={textInput} value={picked.text} aria-label="Text" oninput={(e) => canvas?.write(e.currentTarget.value, false)}
-					onchange={(e) => canvas?.write(e.currentTarget.value, true)} onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-				/>
-			{:else}<span class="name">{picked.name}</span>{/if}
-			{#if picked.nested}<button class="btn ghost" title="Choose the box that contains it" onclick={() => canvas?.outer()}><CornerLeftUp size={15} /> Box around</button>{/if}
-			<button class="btn ghost" aria-pressed={picked.free} title="Free: it goes exactly where you drop it. If not, it takes its place among the others" onclick={() => canvas?.toggleFree()}><Move size={15} /> Free</button>
-			<button class="btn icon ghost" aria-label="Duplicate" title="Duplicate" onclick={() => canvas?.duplicate()}><Copy size={15} /></button>
-			<button class="btn icon ghost" aria-label="Remove" title="Remove (Del)" onclick={() => canvas?.remove()}><Trash2 size={15} /></button>
-		</div>
-	{:else if proposal}
-		<div class="tools" role="status">
-			<Sparkles size={15} aria-hidden="true" /><span class="name">{proposal.request}</span>
-			{#if now}
-				<div class="sizes" role="group" aria-label="Compare">
-					<button class="btn ghost" aria-pressed={before} onclick={() => (before = true)}>Before</button>
-					<button class="btn ghost" aria-pressed={!before} onclick={() => (before = false)}>After</button>
-				</div>
-			{/if}
-			<button class="btn" disabled={asking} onclick={reject}>Reject</button>
-			<button class="btn primary" disabled={asking || saving} onclick={accept}>Accept</button>
-		</div>
-		{#if disk.css && proposal.css !== (now?.css ?? disk.css)}<p class="hint">It also changes the shared look, which all the designs use.</p>{/if}
-	{:else if now}
-		<p class="hint">Click something to choose it and drag it to another place. Double click changes its text.</p>
-	{/if}
-
-	<div class="middle">
+	<div class="body">
 		{#if shown && listed}
-			<aside class="parts" aria-label="Hierarchy">
-				<div class="side-head"><h2>Hierarchy</h2><button class="btn icon ghost" aria-label="Close" onclick={() => (listing = false)}><X size={16} /></button></div>
-				<ul>
-					{#each parts as part (part.way.join())}
-						<li><button style:padding-left={`${8 + part.depth * 12}px`} title={part.name} aria-current={picked?.way.join() === part.way.join() ? 'true' : undefined} onclick={() => canvas?.show(part.way)}>{part.name}</button></li>
-					{:else}<li>There is nothing in it yet.</li>{/each}
-				</ul>
+			<aside class={['parts', { folded }]} aria-label="Hierarchy">
+				<div class="side-head">
+					<button class="fold box" aria-expanded={!folded} aria-label="Fold the hierarchy panel" title={folded ? 'Unfold' : 'Fold'} onclick={() => (folded = !folded)}><ChevronDown size={13} /></button>
+					{#if !folded}<h2>Hierarchy</h2>{/if}
+				</div>
+				{#if !folded}
+					<ul>
+						{#each rows as part (part.way.join())}
+							{const id = $derived(part.way.join())}
+							{const current = $derived(picked?.way.join() === id)}
+							<li class={{ current, dragged: current && dragging }} style:padding-left={`${part.depth * 14}px`}>
+								{#if part.kids}<button class="fold" aria-expanded={!closed.has(id)} aria-label={`Fold ${part.name}`} onclick={() => fold(id)}><ChevronDown size={12} /></button>
+								{:else if current && dragging}<GripVertical size={13} aria-hidden="true" />{:else}<span class="gap"></span>{/if}
+								<button class="part" title={part.name} aria-current={current ? 'true' : undefined} onclick={() => canvas?.show(part.way)}>{part.name}</button>
+								{#if part.kids && closed.has(id)}<span class="badge">{part.kids}</span>{/if}
+							</li>
+						{:else}<li class="none">There is nothing in it yet.</li>{/each}
+					</ul>
+				{/if}
 			</aside>
 		{/if}
-		{#if shown}
-			<DesignCanvas bind:this={canvas} look={shown} {path} {size} editable={!proposal && !asking} bind:picked bind:parts onchange={(html) => now && step({ ...now, html })} ontext={editText} />
-		{:else if loaded}
-			<div class="blank"><Sparkles size={26} aria-hidden="true" /><h1>Design {title}</h1><p>Say what you want to see. The AI already knows what the project and this folder say.</p></div>
-		{:else}<div class="blank">{#if !error}<p role="status">Loading…</p>{/if}</div>{/if}
 
-		{#if styling && now && !proposal}
-			<aside aria-label="Shared look">
-				<div class="side-head"><h2>Shared look</h2><button class="btn icon ghost" aria-label="Close" onclick={() => (styling = false)}><X size={16} /></button></div>
-				<p>All the designs of the project use it.</p>
-				{#each tokens as t (t.name)}
-					{const color = $derived(hexColor(t.value))}
-					<label>
-						<span>{tokenLabel(t.name)}</span>
-						{#if color}<input type="color" value={color} oninput={(e) => token(t.name, e.currentTarget.value, false)} onchange={(e) => token(t.name, e.currentTarget.value, true)} />
-						{:else}<input class="input" value={t.value} onchange={(e) => token(t.name, e.currentTarget.value, true)} />{/if}
-					</label>
-				{:else}<p>design.css has no variables in ":root".</p>{/each}
-			</aside>
-		{/if}
+		<div class="stage">
+			{#if shown}
+				<div class="over">
+					{#if theirs}<p class="hint">This is what is on disk.</p>
+					{:else if picked && !proposal}
+						<div class="tools" role="toolbar" aria-label="Chosen element">
+							<span class="name">{picked.name}</span>
+							<button aria-label="Move left" title="Move left" onclick={() => canvas?.nudge(-1, 0, false)}><ChevronLeft size={15} /></button>
+							<button aria-label="Move up" title="Move up" onclick={() => canvas?.nudge(0, -1, false)}><ChevronUp size={15} /></button>
+							<button aria-label="Move down" title="Move down" onclick={() => canvas?.nudge(0, 1, false)}><ChevronDown size={15} /></button>
+							<button aria-label="Move right" title="Move right" onclick={() => canvas?.nudge(1, 0, false)}><ChevronRight size={15} /></button>
+							<i></i>
+							{#if picked.nested}<button aria-label="Box around" title="Choose the box that contains it" onclick={() => canvas?.outer()}><CornerLeftUp size={14} /></button>{/if}
+							<button aria-label="Duplicate" title="Duplicate" onclick={() => canvas?.duplicate()}><Copy size={14} /></button>
+							<button class="danger" aria-label="Remove" title="Remove (Del)" onclick={() => canvas?.remove()}><Trash2 size={14} /></button>
+							<i></i>
+							<button class="free" aria-pressed={picked.free} title="Free: it goes exactly where you drop it. If not, it takes its place among the others" onclick={() => canvas?.toggleFree()}>Free</button>
+						</div>
+					{/if}
+				</div>
+				<DesignCanvas bind:this={canvas} look={shown} {path} {size} editable={!proposal && !asking && !theirs} bind:picked bind:parts bind:dragging onchange={(html) => now && step({ ...now, html })} />
+				{#if !proposal && !theirs}<p class="hint">Drag to move · edges resize · double click edits text · arrows move · Del removes</p>{/if}
+			{:else if loaded}
+				<div class="blank"><Sparkles size={26} aria-hidden="true" /><h2>Design {title}</h2><p>Say what you want to see. The AI already knows what the project and this folder say.</p></div>
+			{:else}<div class="blank">{#if !error}<p role="status">Loading…</p>{/if}</div>{/if}
+		</div>
+
+		<aside class="pane" aria-label={styling && now && !proposal ? 'Shared look' : 'AI proposal'}>
+			{#if styling && now && !proposal}
+				<div class="side-head"><h2>Shared look</h2><button class="fold" aria-label="Close" onclick={() => (styling = false)}><X size={14} /></button></div>
+				<div class="look">
+					<p>All the designs of the project use it.</p>
+					{#each tokens as t (t.name)}
+						{const color = $derived(hexColor(t.value))}
+						<label>
+							<span>{tokenLabel(t.name)}</span>
+							{#if color}<input type="color" value={color} oninput={(e) => token(t.name, e.currentTarget.value, false)} onchange={(e) => token(t.name, e.currentTarget.value, true)} />
+							{:else}<input class="input" value={t.value} onchange={(e) => token(t.name, e.currentTarget.value, true)} />{/if}
+						</label>
+					{:else}<p>design.css has no variables in ":root".</p>{/each}
+				</div>
+			{:else}
+				<div class="side-head quiet"><h2>AI proposal</h2></div>
+				{#if proposal}
+					<div class="proposal" role="status">
+						<p><b>{proposal.request}</b></p>
+						<p>Proposal ready. Nothing is saved until you accept.</p>
+						{#if changes.length}<ul>{#each changes as c (c)}<li><ArrowRight size={13} aria-hidden="true" /> <span>{c}</span></li>{/each}</ul>{/if}
+						<div class="pg-actions">
+							<button class="btn primary" disabled={asking || saving} onclick={accept}>Accept</button>
+							{#if now}<button class="btn" aria-pressed={before} title="See how it was" onclick={() => (before = !before)}>Compare</button>{/if}
+							<button class="btn" disabled={asking} onclick={reject}>Discard</button>
+						</div>
+						{#if before && now}<p>You are looking at how it was.</p>{/if}
+					</div>
+				{:else if !asking}<p class="quiet">Nothing is waiting. What you ask for appears here before it is saved.</p>{/if}
+			{/if}
+			{#if lossy}<div class="note"><TriangleAlert size={14} aria-hidden="true" /><span>{path.split('/').at(-1)} has parts that a design cannot have, such as scripts. They are not shown, and saving removes them.</span></div>{/if}
+			{#if problem}<p class="error-text" role="alert">{problem}</p>{/if}
+			{#if loaded}
+				<form onsubmit={ask}>
+					{#if picked && !proposal}<span class="only"><span>Only: {picked.name}</span><button type="button" aria-label="Change the whole design" title="Change the whole design" onclick={() => canvas?.clear()}><X size={13} /></button></span>{/if}
+					<textarea
+						class="input" rows="1" bind:value={request} disabled={asking} aria-label="What you want"
+						placeholder={shown ? 'Ask for a change…' : 'The main screen, with the list on the left and the detail on the right'}
+						onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
+					></textarea>
+					{#if asking}<button type="button" class="btn" onclick={() => sketching.stop()}>Stop</button>
+					{:else}<button class="btn" disabled={!request.trim() || sketching.since !== null}>Send</button>{/if}
+				</form>
+				{#if asking}<p class="hint" role="status">Designing… It may take a couple of minutes.</p>
+				{:else}<p class="hint quiet">A still picture: no scripts, nothing loaded from outside.</p>{/if}
+			{/if}
+		</aside>
 	</div>
-
-	{#if loaded}
-		<form onsubmit={ask}>
-			{#if picked && !proposal}<span class="only">Only: {picked.name}<button type="button" aria-label="Change the whole design" title="Change the whole design" onclick={() => canvas?.clear()}><X size={13} /></button></span>{/if}
-			<textarea
-				class="input" rows="1" bind:value={request} disabled={asking} aria-label="What you want"
-				placeholder={shown ? 'What do you want to change?' : 'The main screen, with the list on the left and the detail on the right'}
-				onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-			></textarea>
-			{#if asking}<button type="button" class="btn" onclick={() => sketching.stop()}>Stop</button>
-			{:else}<button class="btn primary" disabled={!request.trim() || sketching.since !== null}><Sparkles size={16} /> {shown ? 'Change' : 'Design'}</button>{/if}
-		</form>
-		{#if asking}<p class="hint" role="status">Designing… It may take a couple of minutes.</p>{/if}
-	{/if}
 </div>
 
 <style>
 	.design { display: flex; flex-direction: column; height: 100%; }
-	.design > :global(.pg-notice) { margin: 8px 12px 0; }
-	header, .tools, form { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
-	nav { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 120px; font-size: 14px; color: var(--text-dim); }
-	nav span, .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.sizes { display: flex; }
-	.btn { min-height: 32px; padding: 4px 10px; font-size: 14px; }
-	.btn.icon { width: 32px; padding: 0; }
+	.design > :global(.pg-notice) { margin: 8px 12px; }
+	p, h1, h2 { margin: 0; }
+	header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; background: var(--bg-panel); border-bottom: 1px solid var(--border); }
+	h1 { font-size: 15px; }
+	nav { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 120px; font: 13px var(--mono); color: var(--text-dim); }
+	nav a, nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; font-size: 12px; white-space: nowrap; color: var(--accent-text); background: var(--accent-soft); border: 1px solid var(--border-strong); border-radius: 999px; }
+	.chip::before { content: ''; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+	.btn { min-height: 32px; padding: 4px 11px; gap: 7px; font-size: 13px; background: var(--bg-panel); border-color: var(--border); border-radius: var(--radius); }
+	.btn.icon { width: auto; min-width: 32px; padding: 0 8px; gap: 5px; }
+	.btn small { font: 11px var(--mono); color: var(--text-dim); }
+	.btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); }
 	.btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-strong); }
-	.tools .name { flex: 1; min-width: 80px; font-size: 14px; }
-	.tools .input { flex: 1 1 160px; width: auto; min-width: 120px; min-height: 32px; padding: 4px 10px; }
-	.hint { flex: none; margin: 0; padding: 8px 14px; font-size: 13px; color: var(--text-dim); }
-	.middle { flex: 1; min-height: 0; display: flex; }
+	.sizes { display: flex; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
+	.sizes button { min-height: 30px; padding: 0 11px; font-size: 13px; color: var(--text-dim); background: none; border: 0; cursor: pointer; }
+	.sizes button:hover:not(:disabled) { background: var(--bg-hover); }
+	.sizes button:disabled { cursor: default; }
+	.sizes button:focus-visible { outline-offset: -2px; }
+	.sizes button[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+	.clash { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 7px 14px; font-size: 13px; background: #6b4a12; border-bottom: 1px solid var(--border); }
+	.clash > :global(svg) { flex: none; }
+	.clash p { flex: 1 1 200px; }
+
+	.body { flex: 1; min-height: 0; display: flex; }
+	.side-head { display: flex; align-items: center; gap: 6px; }
+	h2 { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
+	.fold { flex: none; display: grid; place-items: center; width: 18px; height: 22px; padding: 0; color: var(--text-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+	.fold:hover { color: var(--text); background: var(--bg-hover); }
+	.fold.box { width: 24px; height: 24px; border: 1px solid var(--border); }
+	.fold[aria-expanded='false'] { color: var(--accent-text); }
+	.fold[aria-expanded='false'] > :global(svg) { transform: rotate(-90deg); }
+
+	.parts { flex: none; width: 212px; overflow-y: auto; padding: 12px 10px; font-size: 13px; background: var(--bg-panel); border-right: 1px solid var(--border); }
+	.parts.folded { width: 45px; }
+	.parts ul { margin: 10px 0 0; padding: 0; list-style: none; }
+	.parts li { display: flex; align-items: center; gap: 4px; min-width: 0; padding-right: 6px; border: 1px solid transparent; border-radius: var(--radius-sm); }
+	.parts li:hover { background: var(--bg-hover); }
+	.parts li.current { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+	.parts li.dragged { background: none; border: 1px dashed var(--border-strong); box-shadow: none; }
+	.parts li > :global(svg), .gap { flex: none; width: 18px; }
+	.part { flex: 1; min-width: 0; min-height: 28px; padding: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); background: none; border: 0; cursor: pointer; }
+	.current .part { color: var(--accent-text); }
+	.badge { padding: 0 6px; font: 11px/16px var(--mono); color: var(--text-dim); border: 1px solid var(--border); border-radius: 999px; }
+
+	.stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+	/* Always the same height: choosing something does not move the design. */
+	.over { flex: none; display: flex; align-items: center; justify-content: safe center; height: 54px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
+	.tools { display: flex; align-items: center; gap: 5px; padding: 5px 8px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 6px 18px rgb(0 0 0 / 0.4); }
+	.tools .name { max-width: 170px; padding-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
+	.tools button { flex: none; display: grid; place-items: center; width: 28px; height: 26px; padding: 0; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+	.tools button:hover { background: var(--bg-hover); }
+	.tools .danger { color: var(--danger); }
+	.tools .free { width: auto; padding: 0 9px; font-size: 12px; color: var(--text-dim); border-radius: 999px; }
+	.tools .free[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); border-color: var(--border-strong); }
+	.tools i { width: 1px; height: 18px; background: var(--border); }
+	.hint { flex: none; padding: 6px 10px; font-size: 12px; text-align: center; color: var(--text-dim); }
 	.blank { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 20px; text-align: center; color: var(--text-dim); }
-	.blank h1 { margin: 0; font-size: 22px; color: var(--text); }
-	.blank p { margin: 0; max-width: 46ch; }
-	aside { flex: none; width: 230px; overflow-y: auto; padding: 10px 14px; border-left: 1px solid var(--border); background: var(--bg-panel); }
-	.side-head { display: flex; align-items: center; justify-content: space-between; }
-	aside h2 { margin: 0; font-size: 15px; }
-	aside p { margin: 2px 0 10px; font-size: 13px; color: var(--text-dim); }
-	aside label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; font-size: 14px; }
-	aside .input { width: 116px; min-height: 30px; padding: 3px 8px; font-size: 13px; }
-	aside input[type='color'] { width: 44px; height: 28px; padding: 2px; background: none; border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer; }
-	.parts { width: 220px; padding-inline: 8px; border-left: 0; border-right: 1px solid var(--border); }
-	.parts .side-head { padding-left: 8px; }
-	.parts ul { margin: 0; padding: 0; list-style: none; font-size: 13px; }
-	.parts li button { display: block; width: 100%; min-height: 28px; padding: 3px 8px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
-	.parts li button:hover { background: var(--bg-hover); }
-	.parts li button[aria-current] { color: var(--text); background: var(--accent-soft); }
-	form { border: 0; border-top: 1px solid var(--border); }
-	form textarea { flex: 1 1 200px; width: auto; min-height: 38px; resize: none; field-sizing: content; max-height: 140px; }
-	.only { display: inline-flex; align-items: center; gap: 4px; max-width: 240px; padding: 3px 4px 3px 10px; overflow: hidden; font-size: 13px; white-space: nowrap; background: var(--accent-soft); border-radius: 14px; }
-	.only button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; }
+	.blank h2 { font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--text); }
+	.blank p { max-width: 46ch; }
+
+	.pane { flex: none; display: flex; flex-direction: column; gap: 11px; width: 318px; overflow-y: auto; padding: 13px; font-size: 13px; background: var(--bg-panel); border-left: 1px solid var(--border); }
+	.pane p.quiet { color: var(--text-dim); }
+	.pane .hint { padding: 0; text-align: left; }
+	.proposal { display: grid; gap: 8px; padding: 14px; overflow-wrap: anywhere; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius); }
+	.proposal ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+	.proposal li { display: flex; gap: 7px; }
+	.proposal li > :global(svg) { flex: none; margin-top: 3px; color: var(--accent-text); }
+	.proposal .pg-actions { gap: 8px; margin-top: 4px; }
+	.note { display: flex; gap: 7px; padding: 8px 10px; font-size: 12px; color: var(--warn); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+	.note > :global(svg) { flex: none; margin-top: 2px; }
+	.look p { margin-bottom: 8px; color: var(--text-dim); }
+	.look label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; }
+	.look .input { width: 130px; min-height: 30px; padding: 3px 8px; }
+	.look input[type='color'] { width: 44px; height: 28px; padding: 2px; background: none; border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer; }
+	form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: auto; }
+	textarea { flex: 1 1 160px; width: auto; min-width: 0; min-height: 36px; resize: none; field-sizing: content; max-height: 140px; }
+	.only { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 10px; background: var(--accent-soft); border-radius: 14px; }
+	.only span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.only button { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; }
+
+	/* With little room, what is asked goes below the design. */
+	@container panel (max-width: 939px) {
+		h1 { display: none; }
+		.body { display: grid; grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); }
+		.parts { width: 180px; }
+		.stage { grid-column: 2; }
+		.pane { grid-column: 1 / -1; width: auto; max-height: 45cqh; border-top: 1px solid var(--border); border-left: 0; }
+		.pane .quiet { display: none; }
+	}
+	@container panel (max-width: 520px) { .parts { width: 130px; } }
 </style>

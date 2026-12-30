@@ -1,5 +1,7 @@
 /** Designs: a screen drawn in HTML and CSS next to its document. Shared by the server and the interface; everything here is text. */
 
+import type { FolderNode } from './types.ts';
+
 /** Look shared by all designs: colors, type and common pieces. */
 export const STYLE_PATH = 'design.css';
 
@@ -12,7 +14,7 @@ export interface Size {
 	h: number;
 }
 export const SIZES: Size[] = [
-	{ id: 'desktop', label: 'Computer', w: 1280, h: 800 },
+	{ id: 'desktop', label: 'Desktop', w: 1280, h: 800 },
 	{ id: 'tablet', label: 'Tablet', w: 820, h: 1180 },
 	{ id: 'phone', label: 'Phone', w: 390, h: 844 }
 ];
@@ -63,6 +65,23 @@ export const styleHref = (path: string) => '../'.repeat(path.split('/').length -
 /** After moving a design, its link to the shared look has to follow. */
 export const relinkStyle = (html: string, path: string) =>
 	html.replace(/(<link\b[^>]*\bhref=["'])(?:\.\.?\/)*design\.css(?=["'])/gi, (_, open) => open + styleHref(path));
+
+/** A folder of the gallery: only the ones with designs, inside or below. */
+export interface DesignFolder {
+	path: string;
+	title: string;
+	designs: string[];
+	children: DesignFolder[];
+	/** Designs in it and in the ones below. */
+	count: number;
+}
+/** waiting: the ones proposed, which may not have a file yet. */
+export function designTree(folder: FolderNode, waiting: string[]): DesignFolder {
+	const own = waiting.filter((p) => p.slice(0, Math.max(0, p.lastIndexOf('/'))) === folder.path);
+	const designs = [...new Set([...folder.files.map((f) => f.path).filter(isDesign), ...own])].sort((a, b) => a.localeCompare(b));
+	const children = folder.children.map((f) => designTree(f, waiting)).filter((f) => f.count);
+	return { path: folder.path, title: folder.title, designs, children, count: designs.length + children.reduce((n, f) => n + f.count, 0) };
+}
 
 /** Free name for a new design in a folder: map.html, map-2.html… */
 export function freeDesign(folder: string, taken: string[]): string {
