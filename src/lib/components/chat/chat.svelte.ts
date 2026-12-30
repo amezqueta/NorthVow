@@ -4,7 +4,9 @@ import { panes } from '#lib/state/panes.svelte.ts';
 import { project } from '#lib/state/project.svelte.ts';
 import { review } from '#lib/state/review.svelte.ts';
 import type { ChatEvent, ChatMessage, ChatSession, ChatSessionMeta, Question } from '#lib/types.ts';
+import type { DesignDraft } from '#lib/design.ts';
 import { describeTool } from './activity.ts';
+import { MAX_IMAGES, readImage, type Attached } from './images.ts';
 import { readSSE } from './sse.ts';
 
 interface Running {
@@ -33,6 +35,8 @@ export class Chat {
 	error = $state<string | null>(null);
 	loading = $state(true);
 	draft = $state('');
+	/** Images that go with the next message. */
+	attached = $state.raw<Attached[]>([]);
 	/** Personality the next new conversation is created with. */
 	personality = $state<string | null>(null);
 	/** What the panel shows: the list of threads or the conversation. */
@@ -40,7 +44,7 @@ export class Chat {
 	/** The panel is visible. */
 	visible = $state(false);
 	/** Message that did not get sent. */
-	private failed: string | null = null;
+	private failed: { text: string; images: Attached[] } | null = null;
 
 	get runningHere() {
 		return this.running !== null && this.running.sessionId === this.current?.id;
@@ -73,12 +77,16 @@ export class Chat {
 	}
 
 	async retry() {
-		const text = this.failed;
+		const failed = this.failed;
 		this.error = null;
-		if (text === null) return this.init();
+		if (!failed) return this.init();
 		if (!(await this.checkServer())) return;
-		if (this.draft === text) this.draft = '';
-		await this.send(text);
+		// What the person has rewritten or taken out meanwhile is what counts.
+		const text = this.draft.trim() || failed.text;
+		const images = this.draft.trim() || this.attached.length ? this.attached : failed.images;
+		this.draft = '';
+		this.attached = [];
+		await this.send(text, images);
 	}
 
 	private async guard(action: () => Promise<void>) {
@@ -90,6 +98,22 @@ export class Chat {
 			this.error = textOf(e);
 		}
 	}
+
+	/** Images pasted or chosen, for the next message. */
+	async attach(files: { name: string; blob: Blob }[]) {
+		this.error = null;
+		this.failed = null;
+		for (const { name, blob } of files) {
+			if (this.attached.length >= MAX_IMAGES) {
+				this.error = `A message carries at most ${MAX_IMAGES} images.`;
+				return;
+			}
+			const image = await readImage(name, blob).catch(() => null);
+			if (image) this.attached = [...this.attached, image];
+			else this.error = `"${name}" could not be read as an image.`;
+		}
+	}
+	detach = (id: string) => (this.attached = this.attached.filter((i) => i.id !== id));
 
 	open = (id: string) => this.guard(async () => {
 		if (id !== this.current?.id) {
@@ -130,6 +154,26 @@ export class Chat {
 		].filter(Boolean).join('\n\n'));
 	});
 
+	/** The conversation about a proposal of the design editor: the one it already had or a new one. What it changes there changes that proposal. */
+	discussDesign = (path: string, draft: DesignDraft) => this.guard(async () => {
+		this.visible = true;
+		if (this.running) return;
+		const old = [draft.talk, draft.session].find((id) => id && this.sessions.some((s) => s.id === id));
+		if (old) return this.open(old);
+		const session = await api.createChatSession();
+		await api.talkOverDesign(path, draft.id, session.id);
+		void review.load();
+		this.leave();
+		this.current = session;
+		this.sessions = [session, ...this.sessions];
+		const answers = draft.note?.answers.map((a) => `- ${a}`).join('\n');
+		await this.send([
+			`Let's talk about the proposal that waits in the design ${path}. I asked for: "${draft.request}"`,
+			draft.note && `You asked me: "${draft.note.question}"${answers ? `\n${answers}` : ''}`,
+			`Read the design first: you will see the proposal. ${draft.note ? 'Explain in a few words what changes with each answer and which one you would choose' : 'Tell me in a few words what you would improve'}. Do not change it until I choose.`
+		].filter(Boolean).join('\n\n'));
+	});
+
 	startNew() {
 		this.listing = false;
 		this.leave();
@@ -150,15 +194,15 @@ export class Chat {
 		this.running?.controller.abort();
 	}
 
-	async send(text: string) {
+	async send(text: string, images: Attached[] = []) {
 		text = text.trim();
-		if (!text || this.running) return;
+		if ((!text && !images.length) || this.running) return;
 		this.listing = false;
 		this.error = null;
 		this.failed = null;
 		const controller = new AbortController();
 		const now = () => new Date().toISOString();
-		const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text, at: now() };
+		const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text, at: now(), ...(images.length ? { images: images.map(({ id, name, url }) => ({ id, name, url })) } : {}) };
 		// The turn is taken before the first wait, so a double Enter does not send twice.
 		this.running = {
 			sessionId: this.current?.id ?? '', doing: THINKING, startedAt: Date.now(), controller,
@@ -176,7 +220,7 @@ export class Chat {
 			const res = await fetch(`/api/chat/sessions/${running.sessionId}/messages`, {
 				method: 'POST', signal: controller.signal,
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ content: text, panes: panes.inView })
+				body: JSON.stringify({ content: text, panes: panes.inView, images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
 			});
 			if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.message ?? `Error ${res.status}`);
 			accepted = true;
@@ -186,6 +230,10 @@ export class Chat {
 			let done = false;
 			for await (const data of readSSE(res.body)) {
 				const event: ChatEvent = JSON.parse(data);
+				if (event.type === 'refused') {
+					accepted = false;
+					throw new Error(event.message);
+				}
 				this.apply(running, event);
 				done ||= event.type === 'done';
 			}
@@ -195,12 +243,13 @@ export class Chat {
 			if (controller.signal.aborted) running.message.error = running.doing === OFFERING ? undefined : 'Answer stopped.';
 			else if (accepted) running.message.error = `The connection dropped: ${textOf(e)}`;
 			else {
-				// Nothing was saved: the text goes back to the box so it is not lost.
+				// Nothing was saved: the text and the images go back to the box so they are not lost.
 				if (this.current && this.current.id === running.sessionId) {
 					this.current.messages = this.current.messages.filter((m) => m.id !== userMessage.id);
 				}
 				this.draft ||= text;
-				this.failed = text;
+				if (!this.attached.length) this.attached = images;
+				this.failed = { text, images };
 				this.error = textOf(e);
 				this.running = null;
 				return;

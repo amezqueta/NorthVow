@@ -15,7 +15,7 @@
 		let alive = true;
 		api.design(path).then((d) => {
 			// A design that is only a proposal yet is seen as it was proposed.
-			const look = d.html ? { html: d.html, css: d.css } : d.draft;
+			const look = d.html ? { html: d.html, css: d.css } : d.drafts.at(-1);
 			if (!alive || !look) return;
 			size = sizeOf(tidy(look.html, path).size);
 			page = still(look);

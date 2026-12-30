@@ -12,8 +12,14 @@ export interface ToolCall {
 	function: { name: string; arguments: string };
 }
 
+/** An image that travels with a message. Only its name goes to the log. */
+export interface SentImage {
+	name: string;
+	url: string;
+}
+
 export type LlmMessage =
-	| { role: 'system' | 'user'; content: string }
+	| { role: 'system' | 'user'; content: string; images?: SentImage[] }
 	| { role: 'assistant'; content: string; tool_calls?: ToolCall[] }
 	| { role: 'tool'; tool_call_id: string; content: string };
 
@@ -30,10 +36,28 @@ const apiKey = () => currentServer().key;
 /** A server could repeat the key in its error: it must not reach the screen or the log. */
 const hideKey = (text: string) => (apiKey() ? text.replaceAll(apiKey(), '…') : text);
 
+const REFUSED = 'The chosen model does not accept images. Take them out to send only the text, or choose another model in Settings.';
 const TOO_LONG =
 	'The conversation no longer fits in the model context. Restart it or start a new one to continue; no message has been discarded.';
 
-async function request(path: string, init: RequestInit): Promise<Response> {
+/** The server or the model takes only text. */
+export class ImagesRefused extends AppError {}
+const NO_IMAGES = /image|multi-?modal|vision|mmproj|content.{0,60}string/i;
+
+const imagesOf = (m: LlmMessage) => ('images' in m && m.images) || [];
+/** As the server expects it. */
+const wire = (messages: LlmMessage[]) => messages.map((m) => {
+	const { images, ...rest } = { images: undefined, ...m };
+	if (!images?.length) return rest;
+	return { ...rest, content: [...(m.content ? [{ type: 'text', text: m.content }] : []), ...images.map((i) => ({ type: 'image_url', image_url: { url: i.url } }))] };
+});
+/** Without the images themselves: only their names. */
+export const named = (messages: LlmMessage[]): LlmMessage[] => messages.map((m) => {
+	const images = imagesOf(m);
+	return images.length ? { role: 'user', content: [m.content, ...images.map((i) => `[Image: ${i.name}]`)].filter(Boolean).join('\n') } : m;
+});
+
+async function request(path: string, init: RequestInit, images = false): Promise<Response> {
 	const key = apiKey();
 	const headers = { ...(init.headers as Record<string, string>), ...(key ? { authorization: `Bearer ${key}` } : {}) };
 	let res: Response;
@@ -51,6 +75,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
 	}
 	const text = hideKey(await res.text().catch(() => '')).slice(0, 500);
 	if (/context.{0,20}(size|length|window)|exceed_context/i.test(text)) throw new AppError(TOO_LONG, 413);
+	if (images && NO_IMAGES.test(text)) throw new ImagesRefused(REFUSED, 415);
 	throw new AppError(`The AI server responded with error ${res.status}. ${text}`.trim(), 502);
 }
 
@@ -78,9 +103,12 @@ export async function resolveModel(): Promise<Model> {
 	return { id: model.id, context: model.meta?.n_ctx || model.max_model_len || model.context_length || DEFAULT_CONTEXT };
 }
 
+/** What an image takes, more or less. */
+const IMAGE_TOKENS = 1_500;
+
 /** Careful estimate (3.5 characters per token; prose usually goes above 4): warns before the server cuts on its own. */
 export function assertFits(messages: LlmMessage[], model: Model, tools: unknown[] = []) {
-	const tokens = (JSON.stringify(messages).length + JSON.stringify(tools).length) / 3.5;
+	const tokens = (JSON.stringify(named(messages)).length + JSON.stringify(tools).length) / 3.5 + messages.flatMap(imagesOf).length * IMAGE_TOKENS;
 	if (tokens > model.context - REPLY_TOKENS) throw new AppError(TOO_LONG, 413);
 }
 
@@ -103,7 +131,7 @@ export async function callModel(o: CallOptions): Promise<{ content: string; tool
 	const record: DebugRecord = {
 		id: randomUUID(), at: new Date(started).toISOString(), sessionId: o.sessionId ?? null, purpose: o.purpose,
 		model: o.model.id, latencyMs: 0, firstTokenMs: null, promptTokens: null, completionTokens: null,
-		ok: false, context: [...o.messages], response: '', toolCalls: []
+		ok: false, context: named(o.messages), response: '', toolCalls: []
 	};
 	try {
 		assertFits(o.messages, o.model, o.tools);
@@ -112,10 +140,10 @@ export async function callModel(o: CallOptions): Promise<{ content: string; tool
 			signal: o.signal,
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({
-				model: o.model.id, messages: o.messages, tools: o.tools,
+				model: o.model.id, messages: wire(o.messages), tools: o.tools,
 				stream: true, stream_options: { include_usage: true }
 			})
-		});
+		}, o.messages.some((m) => imagesOf(m).length));
 		if (!res.body) throw new AppError('The AI server returned an empty response.', 502);
 		let finish: string | null = null;
 		for await (const data of readSSE(res.body)) {
@@ -128,6 +156,7 @@ export async function callModel(o: CallOptions): Promise<{ content: string; tool
 			}
 			if (chunk.error) {
 				const text = hideKey(String(chunk.error.message ?? JSON.stringify(chunk.error)));
+				if (o.messages.some((m) => imagesOf(m).length) && NO_IMAGES.test(text)) throw new ImagesRefused(REFUSED, 415);
 				throw /context/i.test(text) ? new AppError(TOO_LONG, 413) : new AppError(`The AI server failed: ${text}`, 502);
 			}
 			if (chunk.usage) {

@@ -78,10 +78,12 @@
       display:flex; align-items:center; gap:6px; padding:6px 8px;
       background:var(--bg-raised); border:1px solid var(--border-strong);
       border-radius:var(--radius); box-shadow:var(--shadow); }
+    .selectbar { gap:4px; padding:6px; }
+    .selectbar > * { flex:none; white-space:nowrap; }
     .selectbar .name { font-size:12px; color:var(--text-faint); padding:0 4px 0 2px; }
     .selectbar .sep { width:1px; height:18px; background:var(--border); }
     .selectbar button { display:inline-flex; align-items:center; justify-content:center;
-      width:28px; height:26px; border:1px solid var(--border); border-radius:var(--radius-sm);
+      width:25px; height:26px; border:1px solid var(--border); border-radius:var(--radius-sm);
       background:var(--surface); color:var(--text); cursor:pointer; }
     .selectbar button svg { width:14px; height:14px; }
     .selectbar button.danger { color:var(--danger); }
@@ -166,6 +168,17 @@
     .proposal .changes { margin:0; }
     .proposal .actions { display:flex; gap:7px; }
     .proposal .button { padding:5px 10px; font-size:13px; }
+
+    /* What the AI asks about its proposal: one question, which never blocks accepting */
+    .ai-note { display:grid; gap:7px; padding-top:9px; border-top:1px solid var(--border); }
+    .ai-note .panel-title { margin:0; color:var(--accent-text); }
+    .answer { padding:6px 10px; text-align:left; font:inherit; font-size:13px; color:var(--text);
+      background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm); cursor:pointer; }
+    .answer.is-first { border-color:var(--accent); }
+    .answer small { margin-left:6px; color:var(--accent-text); }
+    .talk { display:inline-flex; align-items:center; gap:6px; justify-self:start; padding:0; border:0;
+      background:none; color:var(--accent-text); font:inherit; font-size:12px; cursor:pointer; }
+    .talk svg { width:13px; height:13px; }
 
     .scope-note { margin:0; font-size:12px; color:var(--text-faint); }
 
@@ -320,6 +333,8 @@
 
           <span class="sep"></span>
 
+          <button title="Box around" aria-label="Box around"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 14V3M4 7l4-4 4 4"></path></svg></button>
+          <button title="Duplicate" aria-label="Duplicate"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6h7v7H6z"></path><path d="M10 6V3H3v7h3"></path></svg></button>
           <button class="danger" title="Remove" aria-label="Remove"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4h10M6 4V2.5h4V4M5 4l.7 9h4.6L11 4"></path></svg></button>
 
           <span class="sep"></span>
@@ -399,12 +414,21 @@
               <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h9M9 5l3 3-3 3"></path></svg>Look: Cards in two columns become three.</li>
             </ul>
 
-            <p class="panel-title" style="margin:6px 0 0; color:var(--accent-text);">Review</p>
-            <ul class="changes">
-              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Missing: Tablet and Phone have no proposal; accepting changes Desktop only.</li>
-              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Missing: here it never shows what differs from the file on disk.</li>
-              <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5"></circle><path d="M8 5.5v3M8 10.5v.5"></path></svg>Excess: the scripts note and the last line say the same thing twice.</li>
-            </ul>
+            <div class="ai-note">
+              <p class="panel-title">A question about it</p>
+              <p class="p-text">Does Index list every section, or only the ones with text?</p>
+              <button class="answer is-first">Every section <small>Recommended</small></button>
+              <button class="answer">Only the ones with text</button>
+              <p class="scope-note">You can accept without answering: it stays in Questions.</p>
+            </div>
+            <div class="ask">
+              <input class="input" placeholder="Another answer, or a change…" style="flex:1; min-width:0;">
+              <button class="button">Send</button>
+            </div>
+            <button class="talk">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H6l-3 3v-3H2z"></path></svg>
+              Discuss in chat
+            </button>
 
             <div class="actions">
               <button class="button" style="background:var(--accent); color:var(--on-accent); border-color:var(--accent);">Accept</button>

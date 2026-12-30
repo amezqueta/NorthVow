@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Check, TriangleAlert, Wrench } from '@lucide/svelte';
+	import { api } from '#lib/api.ts';
 	import { renderAnswer } from '#lib/markdown.ts';
 	import { isDesign } from '#lib/design.ts';
 	import { withoutOptions } from '#lib/options.ts';
@@ -10,8 +11,8 @@
 	import Proposed from './Proposed.svelte';
 
 	/** choose: its answers still wait for one. */
-	let { message, doing = null, seconds = 0, proposals = [], busy = false, choose }: {
-		message: ChatMessage; doing?: string | null; seconds?: number; proposals?: Proposal[]; busy?: boolean; choose?: (option: string) => void;
+	let { message, session = '', doing = null, seconds = 0, proposals = [], busy = false, choose }: {
+		message: ChatMessage; session?: string; doing?: string | null; seconds?: number; proposals?: Proposal[]; busy?: boolean; choose?: (option: string) => void;
 	} = $props();
 
 	/** While it is being written it may carry the options, which are shown apart. */
@@ -25,7 +26,12 @@
 
 {#if message.role === 'user'}
 	<article class="user" aria-label="Your message">
-		<div class="bubble" title={time}>{message.content}</div>
+		<div class="bubble" title={time}>
+			{#if message.images?.length}
+				<div class="images">{#each message.images as i (i.id)}{const url = $derived(i.url ?? api.chatImageUrl(session, i.id))}<a href={url} target="_blank" rel="noopener" title={i.name}><img src={url} alt={i.name} /></a>{/each}</div>
+			{/if}
+			{#if message.content}<span class="text">{message.content}</span>{/if}
+		</div>
 	</article>
 {:else}
 	<article class="assistant" aria-label="AI answer">
@@ -73,7 +79,11 @@
 		display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 74%; padding: 12px 14px; overflow-wrap: anywhere;
 		background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
 	}
-	.user .bubble { border-color: var(--accent); white-space: pre-wrap; }
+	.user .bubble { border-color: var(--accent); }
+	.text { white-space: pre-wrap; }
+	.images { display: flex; flex-wrap: wrap; gap: 8px; }
+	.images a { display: block; border-radius: var(--radius-sm); }
+	.images img { display: block; max-width: min(260px, 100%); max-height: 180px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 	/* In a narrow chat the text needs the width more than the margin. */
 	@container chat (max-width: 620px) { .bubble { max-width: 94%; } }
 	.prose :global(:is(h1, h2, h3, h4)) { margin: 14px 0 6px; font-size: 15px; }

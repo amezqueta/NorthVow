@@ -63,10 +63,14 @@ export const api = {
 	design: (path: string) => request<DesignFile>('GET', `/api/design?path=${q(path)}`),
 	designsWaiting: () => request<DesignWaiting[]>('GET', '/api/design'),
 	/** part: the design carries a marked element and only that one is returned. */
-	askDesign: (path: string, body: Look & { request: string; size: string; part: boolean }, signal: AbortSignal) =>
+	askDesign: (path: string, body: Look & { request: string; size: string; part: boolean; follows?: { request: string; question?: string } }, signal: AbortSignal) =>
 		request<DesignAnswer>('POST', '/api/design', { path, ...body }, signal),
-	saveDesign: (path: string, look: Look) => request<DesignFile>('PUT', '/api/design', { path, ...look }),
-	saveDesignDraft: (path: string, draft: DesignDraft | null) => request<{ ok: true }>('PATCH', '/api/design', { path, draft }),
+	/** accepted: the proposal that is decided with this. */
+	saveDesign: (path: string, look: Look, accepted?: string) => request<DesignFile>('PUT', '/api/design', { path, ...look, accepted }),
+	saveDesignDraft: (path: string, draft: DesignDraft) => request<{ ok: true }>('PATCH', '/api/design', { path, draft }),
+	/** The proposal is talked over in that conversation, which can change it. */
+	talkOverDesign: (path: string, id: string, talk: string) => request<{ ok: true }>('PATCH', '/api/design', { path, id, talk }),
+	dropDesignDraft: (path: string, id: string) => request<{ ok: true }>('DELETE', '/api/design', { path, id }),
 	/** The state arrives through events from GET /api/review. */
 	review: (action: 'check' | 'retry' | 'stop') => request<{ ok: true }>('POST', '/api/review', { action }),
 	/** by: id of the reviewer. */
@@ -96,6 +100,7 @@ export const api = {
 	chatSession: (id: string) => request<ChatSession>('GET', `/api/chat/sessions/${q(id)}`),
 	/** Deletes the whole conversation. What the AI asked and was left unanswered goes to Questions. */
 	removeChatSession: (id: string) => request<Question[]>('DELETE', `/api/chat/sessions/${q(id)}`, {}),
+	chatImageUrl: (id: string, image: string) => `/api/chat/sessions/${q(id)}/images/${q(image)}`,
 	/** What the AI asked and was left unanswered goes to Questions. */
 	leaveChatSession: (id: string) => request<Question[]>('POST', `/api/chat/sessions/${q(id)}/leave`, {}),
 	settings: () => request<Settings>('GET', '/api/settings'),

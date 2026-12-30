@@ -52,6 +52,10 @@ export const withoutOptions = (partial: string) =>
 export const joinOptions = (text: string, options: string[] = []) =>
 	options.length ? `${text}\n\n\`\`\`options\n${options.join('\n')}\n\`\`\`` : text;
 
+/** The question itself, without what comes before it. */
+export const questionOf = (text: string) =>
+	(text.replace(/\s+/g, ' ').split(/(?<=[.!?:？])\s+/).findLast((s) => /[?？]/.test(s)) ?? text).replace(/\*\*|__|`/g, '').trim();
+
 /** It ends by asking something. The list of alternatives that may come after the question does not count. */
 export function endsAsking(text: string): boolean {
 	const lines = text.replace(/```[\s\S]*?(?:```|$)/g, '').trimEnd().split('\n');

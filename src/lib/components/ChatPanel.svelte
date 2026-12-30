@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { ArrowLeft, Plus, SendHorizontal, Sparkles, Square } from '@lucide/svelte';
+	import { ArrowLeft, Paperclip, Plus, SendHorizontal, Sparkles, Square, Upload, X } from '@lucide/svelte';
+	import { api } from '#lib/api.ts';
+	import { belongs } from '#lib/design.ts';
+	import { panes } from '#lib/state/panes.svelte.ts';
 	import { PERSONALITIES, personalityOf, STANDARD } from '#lib/personalities.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -8,6 +11,7 @@
 	import Message from './chat/Message.svelte';
 	import Proposed from './chat/Proposed.svelte';
 	import Threads from './chat/Threads.svelte';
+	import { parentOf } from './pages/util.ts';
 	import AcceptedNotice from './pages/AcceptedNotice.svelte';
 
 	const starters = [
@@ -37,7 +41,7 @@
 
 	/** The server names a thread with its first message: the list knows it before. */
 	const title = $derived(chat.current ? (chat.sessions.find((s) => s.id === chat.current!.id) ?? chat.current).title : 'New thread');
-	const drawn = $derived(chat.current ? review.designs.filter((d) => d.session === chat.current!.id) : []);
+	const drawn = $derived(chat.current ? review.designs.filter((d) => belongs(d, chat.current!.id)) : []);
 	const waiting = $derived(proposals.length + drawn.length);
 
 	const measure = () => !chat.listing && (atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40);
@@ -66,12 +70,48 @@
 	$effect.pre(() => { changes(); if (list) measure(); });
 	$effect(() => { changes(); follow(); });
 
-	function send(text: string) {
-		if (chat.running || !text.trim()) return;
+	/** images: false, an answer that is pressed goes alone and what was being written stays. */
+	function send(text: string, images = false) {
+		const attached = images ? chat.attached : [];
+		if (chat.running || (!text.trim() && !attached.length)) return;
 		if (text === chat.draft) chat.draft = '';
+		if (images) chat.attached = [];
 		pin();
-		void chat.send(text);
+		void chat.send(text, attached);
 		input.focus();
+	}
+
+	// --- Images ---
+
+	let files: HTMLInputElement;
+	let choosing = $state(false);
+	/** Images of the folders open in the panes. */
+	const nearby = $derived.by(() => {
+		const folders = new Set(panes.inView.map((at) => {
+			const { searchParams } = new URL(at, 'http://projectbook');
+			const path = searchParams.get('open') ?? searchParams.get('path') ?? '';
+			return project.folder(path) ? path : parentOf(path);
+		}).filter(Boolean));
+		return [...folders].flatMap((f) => project.folder(f)?.files.filter((x) => x.type === 'image') ?? []);
+	});
+	const version = (path: string) => `${api.rawUrl(path)}&v=${project.revision}`;
+
+	function pick() {
+		if (nearby.length) choosing = !choosing;
+		else files.click();
+	}
+	async function attachFile(path: string, name: string) {
+		choosing = false;
+		input.focus();
+		const res = await fetch(version(path)).catch(() => null);
+		if (res?.ok) await chat.attach([{ name, blob: await res.blob() }]);
+		else chat.error = `${name} could not be read.`;
+	}
+	function onpaste(e: ClipboardEvent) {
+		const pasted = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		if (!pasted.length) return;
+		e.preventDefault();
+		void chat.attach(pasted.map((f) => ({ name: f.name, blob: f })));
 	}
 
 	/** The panel starts at the end of the conversation it opens. */
@@ -92,7 +132,7 @@
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
 		e.preventDefault();
-		send(chat.draft);
+		send(chat.draft, true);
 	}
 </script>
 
@@ -142,7 +182,7 @@
 			</div>
 		{/if}
 		{#each messages as message, i (message.id)}
-			<Message {message} proposals={placed.get(message.id)} busy={!!chat.running} choose={asking && i === messages.length - 1 ? send : undefined} />
+			<Message {message} session={chat.current?.id} proposals={placed.get(message.id)} busy={!!chat.running} choose={asking && i === messages.length - 1 ? (option) => send(option) : undefined} />
 		{/each}
 		{#if chat.running && chat.runningHere}
 			<Message message={chat.running.message} doing={chat.running.doing} {seconds} />
@@ -161,15 +201,31 @@
 		<p class="busy" role="status">The AI is answering in another conversation. <button onclick={() => chat.open(chat.running!.sessionId)}>Go to it</button></p>
 	{/if}
 
-	<form onsubmit={(e) => { e.preventDefault(); send(chat.draft); }}>
+	<form onsubmit={(e) => { e.preventDefault(); send(chat.draft, true); }}>
 		{#if waiting}
 			<p class="waiting"><span role="status">{waiting} {waiting === 1 ? 'decision' : 'decisions'} waiting</span>{#if proposals.length} <span>Accepted here or in <a href="/review">Review</a></span>{/if}{#if drawn.length} <span>Designs, in their editor</span>{/if}</p>
 		{/if}
-		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} rows="1" placeholder={asking ? 'Write another answer…' : 'Write a message…'} aria-label="Message"></textarea>
+		{#if chat.attached.length}
+			<ul class="attached" aria-label="Images of the message">
+				{#each chat.attached as i (i.id)}<li><img src={i.url} alt={i.name} title={i.name} /><button type="button" aria-label={`Take out ${i.name}`} title="Take out" onclick={() => chat.detach(i.id)}><X size={12} /></button></li>{/each}
+			</ul>
+		{/if}
+		{#if choosing && nearby.length}
+			<div class="choose" role="group" aria-label="Attach an image">
+				<button type="button" class="btn" onclick={() => { choosing = false; files.click(); }}><Upload size={15} /> From this computer</button>
+				{#each nearby as f (f.path)}<button type="button" class="near" title={f.path} onclick={() => attachFile(f.path, f.name)}><img src={version(f.path)} alt="" loading="lazy" /><span>{f.name}</span></button>{/each}
+			</div>
+		{/if}
+		<input bind:this={files} type="file" accept="image/*" multiple hidden onchange={(e) => { void chat.attach([...(e.currentTarget.files ?? [])].map((f) => ({ name: f.name, blob: f }))); e.currentTarget.value = ''; input.focus(); }} />
+		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} {onpaste} rows="1" placeholder={asking ? 'Write another answer…' : 'Write a message…'} aria-label="Message"></textarea>
+		<button type="button" class="btn icon" aria-label="Attach an image" title="Attach an image" aria-expanded={nearby.length ? choosing : undefined} onclick={pick}><Paperclip size={17} /></button>
 		{#if chat.running}
-			<button type="button" class="btn icon" aria-label="Stop answer" title="Stop answer" onclick={() => chat.stop()}><Square size={15} fill="currentColor" /></button>
+			<div class="busy-send">
+				<button type="button" class="btn icon" aria-label="Stop answer" title="Stop answer" onclick={() => chat.stop()}><Square size={15} fill="currentColor" /></button>
+				<span class="spin" role="status" aria-label="The AI is answering" title="The AI is answering"></span>
+			</div>
 		{:else}
-			<button class="btn icon primary" aria-label="Send" title="Send (Enter)" disabled={!chat.draft.trim()}><SendHorizontal size={17} /></button>
+			<button class="btn icon primary" aria-label="Send" title="Send (Enter)" disabled={!chat.draft.trim() && !chat.attached.length}><SendHorizontal size={17} /></button>
 		{/if}
 	</form>
 </section>
@@ -211,15 +267,28 @@
 	.failure { grid-area: failure; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--danger); font-size: 13px; }
 	.failure p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 	.busy { grid-area: busy; margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); }
-	form { grid-area: form; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 10px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
+	form { grid-area: form; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 8px 10px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
 	.narrow form { padding: 10px 14px 14px; }
 	.waiting { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12px; color: var(--text-dim); }
+	.attached { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+	.attached li { position: relative; }
+	.attached img { display: block; height: 58px; max-width: 120px; object-fit: cover; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+	.attached button { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: 50%; cursor: pointer; }
+	.choose { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; max-height: 180px; padding: 10px; overflow-y: auto; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); }
+	.choose .btn { width: auto; padding: 4px 12px; font-size: 13px; }
+	.near { display: grid; gap: 4px; width: 96px; padding: 5px; font-size: 11px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+	.near:hover { border-color: var(--accent); }
+	.near img { width: 100%; height: 48px; object-fit: contain; }
+	.near span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	textarea {
 		min-width: 0; field-sizing: content; min-height: 62px; max-height: 180px; padding: 10px 12px; resize: none;
 		background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); outline: none; font-size: 15px;
 	}
 	textarea:focus { border-color: var(--accent); }
 	form .btn { width: 45px; min-height: 38px; border-radius: var(--radius); }
+	.busy-send { display: flex; align-items: center; gap: 10px; }
+	.spin { width: 17px; height: 17px; margin: 0 14px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+	@keyframes spin { to { transform: rotate(360deg); } }
 	form .primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 	form .primary:hover:not(:disabled) { background: var(--accent-text); }
 	textarea::placeholder { color: var(--text-faint); }

@@ -47,7 +47,7 @@
 						{#each f.designs as path (path)}
 							<li>
 								<a class={['card', { waits: waiting.has(path) }]} href={pageOf(path)} data-beside>
-									<DesignThumb {path} version={`${project.revision} ${review.designs.find((d) => d.path === path)?.at}`} />
+									<DesignThumb {path} version={`${project.revision} ${review.designs.filter((d) => d.path === path).map((d) => d.at)}`} />
 									<span class="text"><b>{path.split('/').at(-1)}</b><small>{f.path}</small></span>
 									{#if waiting.has(path)}<span class="state">Proposal waiting</span>{/if}
 								</a>

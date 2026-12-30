@@ -99,7 +99,7 @@ export interface Question {
 	title: string;
 	body: string;
 	/** person: written by hand, from before the AI wrote them all. */
-	from: 'review' | 'chat' | 'person';
+	from: 'review' | 'chat' | 'design' | 'person';
 	/** Document the answer is written in: the AI chooses it. Empty until it does. */
 	target: string;
 	/** Recommended first. Empty until the AI prepares them. */
@@ -224,12 +224,21 @@ export interface ToolRun {
 	result: string;
 }
 
+/** An image that goes with a message. Its file is in the folder of the conversation, in .cache. */
+export interface ChatImage {
+	id: string;
+	name: string;
+	/** In the interface, right after sending it: the image itself. */
+	url?: string;
+}
+
 export interface ChatMessage {
 	id: string;
 	role: 'user' | 'assistant';
 	content: string;
 	/** ISO 8601 */
 	at: string;
+	images?: ChatImage[];
 	tools?: ToolRun[];
 	/** Answers to choose from, if it ends by asking something. */
 	options?: string[];
@@ -265,6 +274,8 @@ export type ChatEvent =
 	/** The answer is complete; only the answers to choose from are missing. */
 	| { type: 'options' }
 	| { type: 'done'; message: ChatMessage }
+	/** The model does not accept images: the message has been taken out of the conversation. */
+	| { type: 'refused'; message: string }
 	| { type: 'error'; message: string };
 
 export interface DebugRecord {

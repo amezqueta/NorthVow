@@ -1,21 +1,25 @@
+import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { getSection, INDEX, setSection, splitFront, VIEWS } from '#lib/doc.ts';
-import { cleanCss, isDesign, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignWaiting, type Look } from '#lib/design.ts';
+import { getSection, INDEX, pageOf, setSection, splitFront, VIEWS } from '#lib/doc.ts';
+import { belongs, cleanCss, isDesign, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look } from '#lib/design.ts';
 import { linksIn } from '#lib/markdown.ts';
 import { assertWritable, change, exclusive, readText, titleFromName, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
 import { resolveInside } from './paths.ts';
+import { addQuestion } from './questions.ts';
 
 const MAX = 1_000_000;
 
 /** What is proposed is not part of the project yet: it goes in .cache. */
 const draftsFile = async () => path.join(await cacheDir('designs'), 'drafts.json');
 
-async function readDrafts(): Promise<Record<string, DesignDraft>> {
+async function readDrafts(): Promise<Record<string, DesignDraft[]>> {
 	try {
-		return JSON.parse(await readFile(await draftsFile(), 'utf8'));
+		const all: Record<string, DesignDraft[] | DesignDraft> = JSON.parse(await readFile(await draftsFile(), 'utf8'));
+		// Before, a design had only one.
+		return Object.fromEntries(Object.entries(all).map(([rel, d]) => [rel, Array.isArray(d) ? d : [{ ...d, id: d.id ?? 'first', at: d.at ?? '' }]]));
 	} catch (e) {
 		if ((e as NodeJS.ErrnoException).code === 'ENOENT' || e instanceof SyntaxError) return {};
 		throw e;
@@ -43,46 +47,69 @@ const checkSize = (look: Look) => {
 export async function readDesign(rel: string): Promise<DesignFile> {
 	await check(rel);
 	const [html, css, drafts] = await Promise.all([readText(rel), readText(STYLE_PATH), readDrafts()]);
-	return { html: html || null, css, draft: drafts[rel] ?? null };
+	return { html: html || null, css, drafts: drafts[rel] ?? [] };
 }
 
 /** The proposals that wait. The ones whose folder is gone can no longer be decided. */
 export async function listDrafts(): Promise<DesignWaiting[]> {
 	const drafts = Object.entries(await readDrafts());
 	const there = await Promise.all(drafts.map(([rel]) => check(rel).then(() => true, () => false)));
-	return drafts.filter((_, i) => there[i]).map(([path, { session, at }]) => ({ path, session, at }));
+	return drafts.filter((_, i) => there[i]).flatMap(([path, list]) => list.map(({ id, session, talk, at }) => ({ path, id, session, talk, at })));
 }
 
-/** A design written by the chat. change receives what it says now: what waits for the person or, if nothing does, the file. */
+/** What a conversation has proposed for a design and still waits. */
+export const draftOf = async (rel: string, session: string | null) => {
+	const { drafts } = await readDesign(rel);
+	return session === null ? undefined : drafts.findLast((d) => belongs(d, session));
+};
+
+/** A design written by the chat. change receives what it says now: what this conversation proposed or, if nothing waits, the file. */
 export async function proposeDesign(rel: string, request: string, session: string | null, change: (now: string) => string): Promise<void> {
-	const { html, css, draft } = await readDesign(rel);
+	const { html, css } = await readDesign(rel);
+	const draft = await draftOf(rel, session);
 	const now = draft?.html ?? html ?? '';
 	const next = change(now).trim();
 	if (next === now.trim()) throw new AppError('The design already says that.');
 	if (!/<body[\s>][\s\S]*<\/html>\s*$/i.test(next)) throw new AppError('A design is the whole page, from <!doctype html> to </html>.');
-	await saveDraft(rel, { html: `${next}\n`, css: draft?.css || css || STARTER_CSS, request, ...(session ? { session } : {}), at: new Date().toISOString() });
-}
-
-/** Call only inside exclusive(). */
-async function putDraft(rel: string, draft: DesignDraft | null): Promise<void> {
-	const drafts = await readDrafts();
-	if (!draft && !drafts[rel]) return;
-	if (draft) drafts[rel] = draft;
-	else delete drafts[rel];
-	await writeText(await draftsFile(), JSON.stringify(drafts));
-}
-
-export async function saveDraft(rel: string, draft: DesignDraft | null): Promise<{ ok: true }> {
-	await check(rel);
-	if (draft) checkSize(draft);
-	return exclusive(async () => {
-		await putDraft(rel, draft);
-		return { ok: true };
+	await saveDraft(rel, {
+		id: draft?.id ?? randomUUID(), html: `${next}\n`, css: draft?.css || css || STARTER_CSS, request, at: new Date().toISOString(),
+		// One that was made in the editor is still from there.
+		...(draft?.talk ? { talk: draft.talk, ...(draft.session ? { session: draft.session } : {}) } : session ? { session } : {})
 	});
 }
 
-/** Saves the design and the shared look, and links the design from its document. The proposal is decided with this. */
-export async function saveDesign(rel: string, look: Look): Promise<DesignFile> {
+/** Call only inside exclusive(). */
+async function putDrafts(rel: string, next: (list: DesignDraft[]) => DesignDraft[]): Promise<void> {
+	const drafts = await readDrafts();
+	drafts[rel] = next(drafts[rel] ?? []);
+	if (!drafts[rel].length) delete drafts[rel];
+	await writeText(await draftsFile(), JSON.stringify(drafts));
+}
+
+/** A proposal with the same id is changed in its place. */
+export async function saveDraft(rel: string, draft: DesignDraft): Promise<{ ok: true }> {
+	await check(rel);
+	checkSize(draft);
+	await exclusive(() => putDrafts(rel, (list) => (list.some((d) => d.id === draft.id) ? list.map((d) => (d.id === draft.id ? draft : d)) : [...list, draft])));
+	return { ok: true };
+}
+
+/** The conversation where the person talks a proposal over. */
+export async function talkOver(rel: string, id: string, talk: string): Promise<{ ok: true }> {
+	await check(rel);
+	await exclusive(() => putDrafts(rel, (list) => list.map((d) => (d.id === id ? { ...d, talk } : d))));
+	return { ok: true };
+}
+
+export async function dropDraft(rel: string, id: string): Promise<{ ok: true }> {
+	await check(rel);
+	await exclusive(() => putDrafts(rel, (list) => list.filter((d) => d.id !== id)));
+	return { ok: true };
+}
+
+/** Saves the design and the shared look, and links the design from its document. accepted: the proposal that is decided with this; what it asked and was not answered goes to Questions. */
+export async function saveDesign(rel: string, look: Look, accepted?: string): Promise<DesignFile> {
+	const draft = accepted ? (await readDesign(rel)).drafts.find((d) => d.id === accepted) : undefined;
 	await check(rel);
 	checkSize(look);
 	if (!look.html.trim()) throw new AppError('The design is empty');
@@ -91,9 +118,18 @@ export async function saveDesign(rel: string, look: Look): Promise<DesignFile> {
 		if (css && css !== (await readText(STYLE_PATH)).trim()) await writeNow(STYLE_PATH, `${css}\n`);
 		await writeNow(rel, `${look.html.trim()}\n`);
 		await linkDesign(rel);
-		await putDraft(rel, null);
+		if (draft) await putDrafts(rel, (list) => list.filter((d) => d.id !== draft.id));
 	});
+	if (draft?.note) await keepNote(rel, draft.note);
 	return readDesign(rel);
+}
+
+async function keepNote(rel: string, note: DesignNote): Promise<void> {
+	const offered = note.answers.length ? `\n\nAnswers offered:\n${note.answers.map((a) => `- ${a}`).join('\n')}` : '';
+	await addQuestion({ title: note.question, body: `About the design [${rel}](${pageOf(rel)}).${offered}`, from: 'design', target: docOf(rel), session: undefined }).catch((e) => {
+		// It was already there.
+		if (!(e instanceof AppError && e.status === 409)) throw e;
+	});
 }
 
 async function linkDesign(rel: string): Promise<void> {

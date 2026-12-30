@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { belongs } from '#lib/design.ts';
 import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import { showsCall, writtenCalls } from '#lib/written.ts';
@@ -8,11 +9,12 @@ import { describeWhere } from '#lib/where.ts';
 import { listDrafts } from '#lib/server/design.ts';
 import { proposedIn } from '#lib/server/proposals.ts';
 import { answeredInChat } from '#lib/server/questions.ts';
-import { assertFits, callModel, resolveModel, type LlmMessage, type Model, type ToolCall } from './client.ts';
+import { assertFits, callModel, ImagesRefused, named, resolveModel, type LlmMessage, type Model, type ToolCall } from './client.ts';
 import { messageOf } from './errors.ts';
+import { dropImages, saveImages, type NewImage } from './images.ts';
 import { askOptions } from './options.ts';
 import { history, proposalLog, systemPrompt } from './prompt.ts';
-import { loadSession, lockSession, saveSession, titleFrom, type StoredSession } from './sessions.ts';
+import { emptyTitle, loadSession, lockSession, saveSession, titleFrom, type StoredSession } from './sessions.ts';
 import { runTool, toolsNow } from './tools.ts';
 
 const MAX_ROUNDS = 25;
@@ -28,18 +30,24 @@ type Emit = (event: ChatEvent) => void;
  * an HTTP error and leaves no trace in the conversation. The returned function generates the answer and never throws.
  * panes: what the person has in view, the pane used last first. It only counts for this turn, so it is not saved.
  */
-export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = []): Promise<(emit: Emit) => Promise<void>> {
+export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = []): Promise<(emit: Emit) => Promise<void>> {
 	const release = await lockSession(id, signal);
 	try {
 		const session = await loadSession(id);
 		const model = await resolveModel();
-		if (!session.messages.length) session.title = titleFrom(content);
-		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString() });
+		const images = await saveImages(id, sent);
+		if (!session.messages.length) session.title = titleFrom(content || images[0].name);
+		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString(), ...(images.length ? { images } : {}) });
 		const tools = await toolsNow();
 		const log = [describeWhere(panes), await proposalLog(session)].filter(Boolean).join('\n\n');
-		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), personalityOf(session.personality)), ...history(session, log)];
-		assertFits(messages, model, tools);
-		await saveSession(session);
+		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), personalityOf(session.personality)), ...await history(session, log)];
+		try {
+			assertFits(messages, model, tools);
+			await saveSession(session);
+		} catch (e) {
+			await dropImages(id, images);
+			throw e;
+		}
 		await answeredInChat(id);
 		return async (emit) => {
 			try {
@@ -48,6 +56,11 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 				await saveSession(session);
 				emit({ type: 'done', message });
 			} catch (e) {
+				if (e instanceof ImagesRefused) {
+					await takeBack(session);
+					emit({ type: 'refused', message: e.message });
+					return;
+				}
 				console.error(e);
 				emit({ type: 'error', message: `Could not save the answer: ${messageOf(e)}` });
 			} finally {
@@ -58,6 +71,15 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 		release();
 		throw e;
 	}
+}
+
+/** The message goes back to the person, and what the AI had asked before it is open again. */
+async function takeBack(session: StoredSession): Promise<void> {
+	const message = session.messages.pop();
+	if (!session.messages.length) session.title = emptyTitle(session.parentId);
+	delete session.left;
+	await saveSession(session);
+	await dropImages(session.id, message?.images);
 }
 
 async function answer(session: StoredSession, model: Model, messages: LlmMessage[], tools: unknown[], signal: AbortSignal, emit: Emit): Promise<ChatMessage> {
@@ -74,13 +96,19 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 				throw new Error(`The AI reached the limit of ${MAX_ROUNDS} steps in one turn. The changes made are kept; write "continue" to make it go on.`);
 			}
 			let first = true;
-			let reply = await callModel({
+			const call = () => callModel({
 				model, messages, tools, signal, purpose: 'chat', sessionId: session.id,
 				onDelta: (text) => {
 					if (first && message.content) write('\n\n');
 					first = false;
 					write(text);
 				}
+			});
+			let reply = await call().catch((e) => {
+				// With images only in earlier messages, sent to another model, the conversation goes on with their names.
+				if (!(e instanceof ImagesRefused) || session.messages.at(-1)?.images) throw e;
+				messages.splice(0, messages.length, ...named(messages));
+				return call();
 			});
 			if (!reply.toolCalls.length && showsCall(reply.content)) {
 				// Written instead of called: it is taken out of the answer and made. What does not fit goes back to the model as any other error.
@@ -122,7 +150,7 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 				}
 				if (options.length) message.options = options;
 				if (checked && !proposed && showsCall(message.content)) message.unproposed = true;
-				else if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length && !(await listDrafts()).some((d) => d.session === session.id)) message.unproposed = true;
+				else if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length && !(await listDrafts()).some((d) => belongs(d, session.id))) message.unproposed = true;
 				break;
 			}
 			const parsed = reply.toolCalls.map((call) => ({ call, args: parseArgs(call) }));
@@ -144,6 +172,7 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 			signal.throwIfAborted();
 		}
 	} catch (e) {
+		if (e instanceof ImagesRefused && !signal.aborted) throw e;
 		message.content = withoutOptions(message.content);
 		message.error = signal.aborted ? 'Answer stopped.' : messageOf(e);
 		if (!signal.aborted) emit({ type: 'error', message: message.error });

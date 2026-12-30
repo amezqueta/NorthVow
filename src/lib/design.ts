@@ -1,5 +1,6 @@
 /** Designs: a screen drawn in HTML and CSS next to its document. Shared by the server and the interface; everything here is text. */
 
+import { endsAsking, questionOf, splitOptions } from './options.ts';
 import type { FolderNode } from './types.ts';
 
 /** Look shared by all designs: colors, type and common pieces. */
@@ -26,27 +27,52 @@ export interface Look {
 	css: string;
 }
 
+/** Something the AI wants to know about its proposal: one single question. */
+export interface DesignNote {
+	question: string;
+	/** Recommended first. */
+	answers: string[];
+	/** Way to the part of the design it talks about, if it talks about one. */
+	way?: number[];
+}
+
+/** The only element a proposal changes, before and after. */
+export interface DesignPart {
+	way: number[];
+	name: string;
+	before: string;
+	after: string;
+}
+
 /** What the AI has proposed and the person has not decided yet. */
 export interface DesignDraft extends Look {
+	id: string;
 	request: string;
 	/** Chat conversation where it was proposed. */
 	session?: string;
-	/** When, to tell a new proposal from one already seen. */
-	at?: string;
+	/** Chat conversation opened from the editor to talk it over: it goes on from it. */
+	talk?: string;
+	/** When it was made or changed, to tell a new version from one already seen. */
+	at: string;
+	/** Without it, it changes the whole design. */
+	part?: DesignPart;
+	note?: DesignNote;
 }
 
 /** A proposal that waits, without its text. */
-export interface DesignWaiting {
+export interface DesignWaiting extends Pick<DesignDraft, 'id' | 'session' | 'talk' | 'at'> {
 	path: string;
-	session?: string;
-	at?: string;
 }
+
+/** Whether a conversation can change that proposal. */
+export const belongs = (d: Pick<DesignDraft, 'session' | 'talk'>, session: string) => d.session === session || d.talk === session;
 
 export interface DesignFile {
 	/** null: it has not been created yet. */
 	html: string | null;
 	css: string;
-	draft: DesignDraft | null;
+	/** The proposals that wait, the newest last. */
+	drafts: DesignDraft[];
 }
 
 /** What the model returns: a whole design, or only the element that was asked about. */
@@ -54,10 +80,14 @@ export interface DesignAnswer {
 	html: string;
 	/** null: the shared look stays the same. */
 	css: string | null;
+	/** What it asks about it. Its part comes marked in the design with ASKED. */
+	note?: DesignNote;
 }
 
 /** Attribute that tells the model which element it has to change. */
 export const TARGET = 'data-change-this';
+/** Attribute with which the model says which element its question is about. */
+export const ASKED = 'data-asked-about';
 
 /** From a design to the shared look: "../../design.css". */
 export const styleHref = (path: string) => '../'.repeat(path.split('/').length - 1) + STYLE_PATH;
@@ -100,6 +130,14 @@ export const cleanCss = (css: string) => css
 // --- What the model writes ---
 
 const fence = (text: string, lang: string) => new RegExp('```' + lang + '[^\\n]*\\n([\\s\\S]*?)(?:```|$)', 'i').exec(text)?.[1].trim() ?? null;
+
+const MAX_ANSWERS = 3;
+
+/** The question that may come with a design, outside its blocks of code. */
+export function readNote(text: string): DesignNote | null {
+	const { text: rest, options } = splitOptions(text.replace(/```(?:html|css)\b[\s\S]*?(?:```|$)/gi, ''));
+	return /<\/html>/i.test(rest) || !endsAsking(rest) ? null : { question: questionOf(rest), answers: options.slice(0, MAX_ANSWERS) };
+}
 
 /** Takes the design out of the model's answer, with or without code blocks. null if there is none. */
 export function readAnswer(text: string, part: boolean): DesignAnswer | null {

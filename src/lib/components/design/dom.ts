@@ -1,4 +1,4 @@
-import { cleanCss, dropSpot, styleHref, TARGET, type Area, type Look } from '#lib/design.ts';
+import { ASKED, cleanCss, dropSpot, styleHref, TARGET, type Area, type DesignDraft, type DesignPart, type Look } from '#lib/design.ts';
 
 /** Nothing in a design can run or load anything: neither what the model writes nor a file that came with Git. */
 const GUARD = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
@@ -141,6 +141,88 @@ export function replacePart(html: string, way: number[], part: string, path: str
 	return write(doc.documentElement, path);
 }
 
+/** Finds the element the model's question is about and leaves the design without its mark. */
+export function takeAsked(html: string, path: string): { html: string; way?: number[] } {
+	const { doc } = open(html);
+	const marked = [...doc.querySelectorAll(`[${ASKED}]`)];
+	if (!marked.length) return { html };
+	marked.forEach((el) => el.removeAttribute(ASKED));
+	const way = wayTo(marked[0]);
+	return { html: write(doc.documentElement, path), ...(way.length ? { way } : {}) };
+}
+
+/** What a proposal does to one element. */
+export function partOf(before: string, after: string, way: number[], name: string): DesignPart | null {
+	const [a, b] = [before, after].map((html) => follow(open(html).doc, way)?.outerHTML);
+	return a && b ? { way, name, before: a, after: b } : null;
+}
+
+/**
+ * How the design would be with a proposal. One that changes a single element is put into the design as it is now, so what was accepted or done by hand since then stays.
+ * way: to that element. whole: it is no longer as it was, and the proposal brings the whole design it was made from.
+ */
+export function applied(now: Look | null, draft: DesignDraft, path: string): Look & { way: number[]; whole: boolean } {
+	const { part } = draft;
+	if (now && part) {
+		const { doc } = open(now.html);
+		const there = follow(doc, part.way);
+		const old = there?.outerHTML === part.before ? there : [...doc.body.querySelectorAll('*')].find((el) => el.outerHTML === part.before);
+		if (old) {
+			const way = wayTo(old);
+			old.outerHTML = part.after;
+			return { html: write(doc.documentElement, path), css: now.css, way, whole: false };
+		}
+	}
+	return { html: tidy(draft.html, path).html, css: draft.css, way: part?.way ?? [], whole: !!part };
+}
+
+const CHANGED = 'data-changed';
+const REMOVED = 'data-removed';
+
+/** The design with a proposal, for its miniature: what it adds or changes marked, and what it removes dashed in its place. */
+export function previewOf(before: Look | null, after: Look): { page: string; changed: boolean; removed: boolean } {
+	const doc = open(after.html).doc;
+	let [changed, removed] = [false, false];
+	if (before) {
+		const own = (el: Element) => (el.localName === 'svg' ? el.outerHTML : [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent!.trim()).filter(Boolean).join(' '));
+		const key = (el: Element) => [el.localName, el.getAttribute('class'), el.getAttribute('style'), own(el)].join('|');
+		const all = (d: Document) => [...d.body.querySelectorAll('*')].filter((el) => el.localName !== 'style' && !el.parentElement!.closest('svg'));
+		const old = open(before.html).doc;
+		const left = Map.groupBy(all(old), key);
+		/** Each element of before with the one that is the same after. */
+		const same = new Map<Element, Element>([[old.body, doc.body]]);
+		const fresh = new Set<Element>();
+		for (const el of all(doc)) {
+			const twin = left.get(key(el))?.shift();
+			if (twin) same.set(twin, el);
+			else fresh.add(el);
+		}
+		for (const el of all(old)) {
+			const parent = same.get(el.parentElement!);
+			// Without its place, or with something of its kind there instead, it is a change and not something removed.
+			if (same.has(el) || !parent || [...parent.children].some((c) => fresh.has(c) && c.localName === el.localName)) continue;
+			// What it held may still be there, in another place.
+			if ([...el.querySelectorAll('*')].some((c) => same.has(c))) continue;
+			const ghost = doc.importNode(el, true);
+			ghost.setAttribute(REMOVED, '');
+			let next = el.nextElementSibling;
+			while (next && !same.has(next)) next = next.nextElementSibling;
+			const spot = next && same.get(next)!;
+			parent.insertBefore(ghost, spot?.parentElement === parent ? spot : null);
+			removed = true;
+		}
+		for (const el of fresh) if (![...fresh].some((o) => o !== el && o.contains(el))) {
+			el.setAttribute(CHANGED, '');
+			changed = true;
+		}
+	}
+	dress(doc, after.css).head.insertAdjacentHTML('afterbegin', HEAD);
+	const mark = doc.createElement('style');
+	mark.textContent = `[${CHANGED}] { outline: 5px solid #8b7cf6 !important; outline-offset: -2px !important; } [${REMOVED}] { outline: 5px dashed #9a97a8 !important; outline-offset: -2px !important; opacity: 0.35 !important; }`;
+	doc.head.append(mark);
+	return { page: `<!doctype html>${doc.documentElement.outerHTML}`, changed, removed };
+}
+
 /** What is taken when touching a point: a drawing counts as one piece, and the page itself is not taken. */
 export function pick(frame: Document, x: number, y: number): HTMLElement | null {
 	const el = frame.elementFromPoint(x, y);
@@ -214,15 +296,14 @@ export function changesOf(before: Look, after: Look): string[] {
 			return at < 0;
 		});
 	};
-	const say = (verb: string, list: string[]) => [
-		...list.slice(0, 3).map((t) => `${verb} "${t.length > 60 ? `${t.slice(0, 59)}…` : t}"`), ...(list.length > 3 ? [`${verb} ${list.length - 3} more texts`] : [])
-	];
+	const say = (what: string, list: string[]) => (list.length
+		? [`${what}: ${list.slice(0, 3).map((t) => `“${t.length > 60 ? `${t.slice(0, 59)}…` : t}”`).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`] : []);
 	const [added, removed] = [without(is, was), without(was, is)];
 	return [
-		...say('Adds', added), ...say('Removes', removed),
-		...(!added.length && !removed.length && was.join('\n') !== is.join('\n') ? ['Changes the order'] : []),
-		...(styles(a) !== styles(b) ? ['Changes how it looks'] : []),
-		...(before.css !== after.css ? ['Changes the shared look, which all the designs use'] : [])
+		...say('Added', added), ...say('Removed', removed),
+		...(!added.length && !removed.length && was.join('\n') !== is.join('\n') ? ['Order: the same texts, in other places'] : []),
+		...(styles(a) !== styles(b) ? ['Look: shapes, sizes or colors change'] : []),
+		...(before.css !== after.css ? ['Look: the shared one changes, which all the designs use'] : [])
 	];
 }
 
@@ -297,6 +378,99 @@ export const placeOf = (el: Element) => {
 	const s = styleOf(el);
 	return { left: parseFloat(s.left) || 0, top: parseFloat(s.top) || 0 };
 };
+
+// --- Text ---
+
+/** Everything that shows text of its own, from an element down. */
+const wordsIn = (el: Element) => [el, ...el.querySelectorAll('*')].filter((e): e is HTMLElement =>
+	!e.closest('svg') && (/^(?:input|textarea|select)$/.test(e.localName) || [...e.childNodes].some((n) => n.nodeType === 3 && !!n.textContent!.trim())));
+
+export type Align = 'left' | 'center' | 'right';
+
+export interface TextLook {
+	align: Align;
+	/** null: there is no text in it. */
+	size: number | null;
+	bold: boolean;
+	italic: boolean;
+	/** null: it cannot become a list. */
+	list: boolean | null;
+}
+
+const listOf = (el: Element) => (/^(?:ul|ol)$/.test(el.localName) ? el : el.localName === 'li' && el.parentElement && /^(?:ul|ol)$/.test(el.parentElement.localName) ? el.parentElement : null);
+/** A list cannot go inside a line of text, and what already has another use stays. */
+const canList = (el: Element) => /^(?:p|div|section|article)$/.test(el.localName) && !!el.parentElement && !/^(?:ul|ol)$/.test(el.parentElement.localName) && !!el.textContent?.trim();
+
+export function textLook(el: Element): TextLook {
+	const s = styleOf(el);
+	const across = s.display.includes('flex') ? (s.flexDirection.startsWith('column') ? s.alignItems : s.justifyContent) : s.textAlign;
+	const first = wordsIn(el)[0];
+	const words = first && styleOf(first);
+	return {
+		align: /center/.test(across) ? 'center' : /right|end$/.test(across) ? 'right' : 'left',
+		size: words ? Math.round(parseFloat(words.fontSize)) : null,
+		bold: !!words && Number(words.fontWeight) >= 600,
+		italic: !!words && words.fontStyle !== 'normal',
+		list: listOf(el) ? true : canList(el) ? false : null
+	};
+}
+
+export function alignTo(el: HTMLElement, to: Align): void {
+	el.style.textAlign = to;
+	const s = styleOf(el);
+	if (s.display.includes('flex')) el.style[s.flexDirection.startsWith('column') ? 'alignItems' : 'justifyContent'] = { left: 'flex-start', center: 'center', right: 'flex-end' }[to];
+}
+
+export function setBold(el: Element, on: boolean): void {
+	for (const e of wordsIn(el)) e.style.fontWeight = on ? '700' : '400';
+}
+export function setItalic(el: Element, on: boolean): void {
+	for (const e of wordsIn(el)) e.style.fontStyle = on ? 'italic' : 'normal';
+}
+/** All its texts grow or shrink together, each from its own size. */
+export function growText(el: Element, by: number): void {
+	// Measured before touching any: some sizes depend on the one above.
+	const sizes = wordsIn(el).map((e) => [e, Math.round(parseFloat(styleOf(e).fontSize))] as const);
+	for (const [e, px] of sizes) e.style.fontSize = `${Math.min(200, Math.max(8, px + by))}px`;
+}
+
+/** The same element with another tag. */
+function retag(el: Element, tag: string): HTMLElement {
+	const next = el.ownerDocument.createElement(tag);
+	for (const { name, value } of [...el.attributes]) next.setAttribute(name, value);
+	next.append(...el.childNodes);
+	return next;
+}
+
+/** Turns an element into a bullet list, one item per line or per piece it holds, or a list back into its pieces. Returns what takes its place. */
+export function toggleList(el: HTMLElement): HTMLElement {
+	const old = listOf(el);
+	if (old) {
+		for (const li of [...old.children]) li.replaceWith(retag(li, [...li.children].some((c) => !INLINE.test(c.localName)) ? 'div' : 'p'));
+		const box = retag(old, 'div');
+		box.style.removeProperty('list-style');
+		box.style.removeProperty('padding-left');
+		old.replaceWith(box);
+		return box;
+	}
+	const list = retag(el, 'ul');
+	Object.assign(list.style, { listStyle: 'disc', paddingLeft: '20px' });
+	const pieces: Node[][] = [[]];
+	for (const n of [...list.childNodes]) {
+		const block = n.nodeType === 1 && !INLINE.test((n as Element).localName);
+		if (block || (n as Element).localName === 'br') pieces.push(...(block && (n as Element).localName !== 'br' ? [[n], []] : [[]]));
+		else pieces.at(-1)!.push(n);
+	}
+	list.replaceChildren(...pieces.filter((p) => p.some((n) => n.nodeType === 1 || n.textContent?.trim())).map((p) => {
+		const only = p.length === 1 && /^(?:p|div)$/.test((p[0] as Element).localName) ? (p[0] as Element) : null;
+		if (only) return retag(only, 'li');
+		const li = list.ownerDocument.createElement('li');
+		li.append(...p);
+		return li;
+	}));
+	el.replaceWith(list);
+	return list;
+}
 
 export function resizeTo(el: HTMLElement, w: number | null, h: number | null): void {
 	const s = styleOf(el);

@@ -232,11 +232,47 @@ test('designs: the chat draws them, reads its own proposal and knows that it wai
 	replies = [say('Yes.')];
 	await turn(s.id, 'Sure?');
 	assert.match(requests.at(-1)!.messages.at(-1).content, /Design functions\/list\.html: waits for the person in the editor/);
-	const { saveDraft } = await import('#lib/server/design.ts');
-	await saveDraft(path, null);
+	const { dropDraft, readDesign } = await import('#lib/server/design.ts');
+	await dropDraft(path, (await readDesign(path)).drafts[0].id);
 	replies = [say('Yes.')];
 	await turn(s.id, 'And now?');
 	assert.match(requests.at(-1)!.messages.at(-1).content, /list\.html: the person already decided it/);
+});
+
+test('images: they travel with every turn, stay with the conversation and come back if the model does not accept them', async () => {
+	const s = await sessions.createSession(null);
+	const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64').toString('base64');
+	const folder = path.join(root, '_projectbook/.cache/chat', s.id);
+	const send = async (text: string, sent: { name: string; data: string }[] = []) => {
+		const events: ChatEvent[] = [];
+		await (await agent.startTurn(s.id, text, new AbortController().signal, [], sent))((e) => events.push(e));
+		return events;
+	};
+	await assert.rejects(send('x', [{ name: 'a.txt', data: Buffer.from('text').toString('base64') }]), { status: 415 });
+	assert.equal((await sessions.loadSession(s.id)).messages.length, 0);
+
+	replies = [say('A dot.'), say('Still a dot.')];
+	await send('What is this?', [{ name: 'dot.png', data: png }]);
+	const [part, image] = requests[0].messages.at(-1).content;
+	assert.deepEqual([part.text, image.image_url.url], ['What is this?', `data:image/png;base64,${png}`]);
+	const [saved] = (await sessions.loadSession(s.id)).messages;
+	assert.deepEqual([saved.images![0].name, await readdir(folder)], ['dot.png', [saved.images![0].id]]);
+	assert.ok(!JSON.stringify((await debug.readCalls())[0]).includes(png), 'the log keeps only its name');
+	await send('Sure?');
+	assert.equal(requests[1].messages[1].content[1].type, 'image_url');
+
+	// Another model, only of text: the earlier ones go by name, and a new one gives the message back.
+	const refuse: Reply = (res) => void res.end(event({ error: { message: 'image input is not supported' } }));
+	replies = [refuse, say('Fine.')];
+	assert.equal((await send('And now?')).at(-1)!.type, 'done');
+	assert.match(requests.at(-1)!.messages[1].content, /\[Image: dot\.png\]/);
+	replies = [refuse];
+	const events = await send('Look', [{ name: 'b.png', data: png }]);
+	assert.deepEqual(events.map((e) => e.type), ['refused']);
+	assert.deepEqual([(await sessions.loadSession(s.id)).messages.length, (await readdir(folder)).length], [6, 1]);
+
+	await sessions.removeSession(s.id);
+	await assert.rejects(readdir(folder), { code: 'ENOENT' });
 });
 
 test('each turn says where the person is, and it is not saved', async () => {
@@ -984,6 +1020,14 @@ test('design: the whole screen with its look, and then only the marked element',
 	const part = await design.askDesign({ ...ask, html: '<body><p data-change-this="">Hi</p></body>', css: ':root { --bg: #000; }', part: true }, signal);
 	assert.deepEqual(part, { html: '<p style="color: red">Hi</p>', css: null });
 	assert.match(requests[1].messages[0].content, /Change only the element/);
+
+	// A question about it, with its element marked, and the answer of the person.
+	replies = [say('```html\n<p>Hi</p>\n```\nIt is short. Formal or close?\n```options\nClose\nFormal\n```')];
+	const base = { ...ask, html: '<body><p data-change-this="">Hi</p></body>', part: true };
+	assert.deepEqual((await design.askDesign(base, signal)).note, { question: 'Formal or close?', answers: ['Close', 'Formal'] });
+	replies = [say('```html\n<p>Hello</p>\n```')];
+	assert.equal((await design.askDesign({ ...base, request: 'Close', follows: { request: 'The map', question: 'Formal or close?' } }, signal)).note, undefined);
+	assert.match(requests.at(-1)!.messages[1].content, /You asked: Formal or close\?\nThe person answers: Close/);
 
 	replies = [say('I cannot draw')];
 	await assert.rejects(design.askDesign(ask, signal), { status: 502 });

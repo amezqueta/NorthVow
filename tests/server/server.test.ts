@@ -10,7 +10,7 @@ const dir = path.join(root, '_projectbook');
 process.env.PROJECTBOOK_ROOT = root;
 const files = await import('../../src/lib/server/files.ts');
 const { createProject, readBrief, saveBrief } = await import('../../src/lib/server/brief.ts');
-const { listDrafts, proposeDesign, readDesign, saveDesign, saveDraft } = await import('../../src/lib/server/design.ts');
+const { dropDraft, listDrafts, proposeDesign, readDesign, saveDesign, saveDraft, talkOver } = await import('../../src/lib/server/design.ts');
 const { readEntries, saveEntries } = await import('../../src/lib/server/entries.ts');
 const { checkProject, getHandoff, writeHandoff } = await import('../../src/lib/server/handoff.ts');
 const { addFindings, draftText, listProposals, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
@@ -542,11 +542,20 @@ test('design: a proposal stays outside the project; saving links it, moving fixe
 	const html = '<!doctype html>\n<html><head><link rel="stylesheet" href="../../design.css"></head><body><p>Lighthouse keeper</p></body></html>\n';
 	const look = { html, css: ':root { --bg: #000; }' };
 	const doc = await disk('screens/map/map.md');
-	await saveDraft(at, { ...look, request: 'The map' });
-	assert.deepEqual(await readDesign(at), { html: null, css: '', draft: { ...look, request: 'The map' } });
+	const draft = { ...look, id: 'd1', request: 'The map', at: '1', note: { question: 'One color or two?', answers: ['One', 'Two'] } };
+	const other = { ...look, id: 'd2', request: 'Another', at: '2' };
+	await saveDraft(at, draft);
+	await saveDraft(at, other);
+	await saveDraft(at, { ...other, request: 'Another way' });
+	assert.deepEqual(await readDesign(at), { html: null, css: '', drafts: [draft, { ...other, request: 'Another way' }] });
 	assert.ok(!(await files.getProject()).paths.includes(at));
 
-	assert.deepEqual(await saveDesign(at, look), { html, css: `${look.css}\n`, draft: null });
+	assert.deepEqual((await saveDesign(at, look)).drafts.length, 2, 'saving by hand decides nothing');
+	assert.deepEqual(await saveDesign(at, look, 'd1'), { html, css: `${look.css}\n`, drafts: [{ ...other, request: 'Another way' }] });
+	const asked = (await listQuestions()).find((x) => x.title === draft.note.question)!;
+	assert.deepEqual([asked.from, asked.target, /- One\n- Two$/.test(asked.body)], ['design', 'screens/map/map.md', true], 'what was not answered goes to Questions');
+	await removeQuestion(asked.id);
+	await dropDraft(at, 'd2');
 	assert.match(await disk('screens/map/map.md'), /## How it will look\n[\s\S]*\n\[Design of [^\]]+\]\(map\.html\)\n/);
 	const linked = await disk('screens/map/map.md');
 	await saveDesign(at, look);
@@ -570,9 +579,17 @@ test('design: a proposal stays outside the project; saving links it, moving fixe
 	await proposeDesign(view, 'Shorter', 's1', (now) => now.replace('Nothing yet', 'Nothing'));
 	await assert.rejects(proposeDesign(view, 'x', 's1', (now) => now), /already says/);
 	assert.deepEqual((await listDrafts()).map((d) => [d.path, d.session]), [[view, 's1']]);
-	const { draft } = await readDesign(view);
-	assert.deepEqual([draft!.request, /Nothing</.test(draft!.html)], ['Shorter', true]);
-	await saveDesign(view, draft!);
+	const [drawn] = (await readDesign(view)).drafts;
+	assert.deepEqual([drawn.request, /Nothing</.test(drawn.html)], ['Shorter', true]);
+
+	// One made in the editor and talked over in a conversation: what it changes there stays in the same proposal.
+	await saveDraft(view, { ...look, id: 'e1', request: 'Mine', at: '1', note: draft.note });
+	await talkOver(view, 'e1', 's2');
+	await proposeDesign(view, 'Redone', 's2', (now) => now.replace('Lighthouse keeper', 'Keeper'));
+	const { drafts } = await readDesign(view);
+	assert.deepEqual(drafts.map((d) => [d.id === 'e1' ? 'e1' : 'chat', d.request, d.session, d.talk, !!d.note]), [['chat', 'Shorter', 's1', undefined, false], ['e1', 'Redone', undefined, 's2', false]]);
+	await dropDraft(view, 'e1');
+	await saveDesign(view, drawn, drawn.id);
 	assert.deepEqual(await listDrafts(), []);
 	assert.match(await disk(`${moved}/${moved}.md`), /\[Design of [^\]]+: empty state\]\(empty-state\.html\)/);
 

@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { PenTool } from '@lucide/svelte';
+	import { belongs } from '#lib/design.ts';
 	import { pageOf } from '#lib/doc.ts';
 	import { review } from '#lib/state/review.svelte.ts';
+	import { chat } from './chat.svelte.ts';
 
 	/** A design the AI drew in this answer. It is compared and accepted in its editor. */
 	let { path }: { path: string } = $props();
-	const waits = $derived(review.designs.some((d) => d.path === path));
+	const waits = $derived(review.designs.some((d) => d.path === path && chat.current && belongs(d, chat.current.id)));
 </script>
 
 <section class="drawn" aria-label={`Design: ${path}`}>

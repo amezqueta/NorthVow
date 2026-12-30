@@ -2,7 +2,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Area, Look, Size } from '#lib/design.ts';
 	import {
-		areaOf, backToFlow, draw, follow, isFree, landing, moveTo, nameOf, outlineOf, pick, placeOf, plain, read, resizeTo, setFree, SHELL, wayTo, type Landing, type Part
+		alignTo, areaOf, backToFlow, draw, follow, growText, isFree, landing, moveTo, nameOf, outlineOf, pick, placeOf, plain, read, resizeTo, setBold, setFree, setItalic, SHELL, textLook, toggleList, wayTo, type Align, type Landing, type TextLook, type Part
 	} from './dom.ts';
 
 	export interface Picked {
@@ -13,15 +13,18 @@
 		free: boolean;
 		/** It is inside something that can also be taken. */
 		nested: boolean;
+		look: TextLook;
 	}
 
-	let { look, path, size, editable, picked = $bindable(null), parts = $bindable([]), dragging = $bindable(false), onchange }: {
+	let { look, path, size, editable, picked = $bindable(null), marked = null, parts = $bindable([]), dragging = $bindable(false), onchange }: {
 		look: Look;
 		path: string;
 		size: Size;
 		/** false: it is only looked at. */
 		editable: boolean;
 		picked?: Picked | null;
+		/** Way to the part the AI asks about: it stays marked. */
+		marked?: number[] | null;
 		/** Its hierarchy, as it is drawn. */
 		parts?: Part[];
 		/** What is chosen is being dragged. */
@@ -41,6 +44,7 @@
 	let box = $state<Area | null>(null);
 	let hover = $state<Area | null>(null);
 	let line = $state<Area | null>(null);
+	let asked = $state<Area | null>(null);
 	/** The text being written over the design. */
 	let writing = $state<string | null>(null);
 
@@ -59,6 +63,13 @@
 			select(way && editable ? (follow(frame(), way) as HTMLElement | null) : null);
 			parts = outlineOf(frame());
 		});
+	});
+	$effect(() => {
+		void look;
+		if (!ready) return;
+		const part = marked && follow(frame(), marked);
+		part?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		untrack(measure);
 	});
 	$effect(() => {
 		if (!editable) untrack(() => select(null));
@@ -83,9 +94,11 @@
 
 	function measure() {
 		box = el ? areaOf(el) : null;
+		const part = marked && follow(frame(), marked);
+		asked = part ? areaOf(part) : null;
 		picked = el && {
 			way: wayTo(el), name: nameOf(el), text: plain(el) ? el.textContent : null,
-			free: isFree(el), nested: !!el.parentElement && el.parentElement !== frame().body
+			free: isFree(el), nested: !!el.parentElement && el.parentElement !== frame().body, look: textLook(el)
 		};
 	}
 
@@ -130,6 +143,21 @@
 		if (!el) return;
 		if (isFree(el)) backToFlow(el);
 		else setFree(el);
+		done();
+	}
+	/** Changes something of what is chosen and keeps it. */
+	const tool = <T,>(change: (el: HTMLElement, value: T) => void) => (value: T) => {
+		if (!el) return;
+		change(el, value);
+		done();
+	};
+	export const align = tool<Align>(alignTo);
+	export const bold = tool<boolean>(setBold);
+	export const italic = tool<boolean>(setItalic);
+	export const grow = tool<number>(growText);
+	export function list() {
+		if (!el) return;
+		select(toggleList(el));
 		done();
 	}
 	/** Writes the text of what is chosen in its own place. */
@@ -266,7 +294,7 @@
 			const scroller = at && at !== frame().body ? at : frame().scrollingElement;
 			scroller?.scrollBy(e.deltaX, by);
 			hover = null;
-			if (el) box = areaOf(el);
+			if (el || asked) measure();
 		};
 		glass.addEventListener('wheel', onwheel, { passive: false });
 		return () => glass.removeEventListener('wheel', onwheel);
@@ -289,6 +317,7 @@
 			class={['glass', { editable, dragging }]} bind:this={glass} onpointerdown={(e) => onpointerdown(e)} {onpointermove} {onpointerup} onpointercancel={onpointerup}
 			onpointerleave={() => (hover = null)} {ondblclick}
 		>
+			{#if asked}{@render mark(asked, 'asked')}{/if}
 			{#if hover}{@render mark(hover, 'hover')}{/if}
 			{#if box}
 				{@render mark(box, 'chosen')}
@@ -327,6 +356,7 @@
 	.glass.dragging { cursor: grabbing; }
 	.mark { position: absolute; pointer-events: none; }
 	.hover { outline: 1px solid var(--accent); }
+	.asked { outline: 2px dashed var(--accent); outline-offset: 3px; background: rgb(139 124 246 / 0.12); }
 	.chosen { outline: 2px solid var(--accent); }
 	.line { width: 0; outline: 1px dashed var(--accent); }
 	.handle { position: absolute; width: 11px; height: 11px; margin: -6px 0 0 -6px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; }

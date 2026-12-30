@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { BRIEF_PATH } from '#lib/brief.ts';
-import { readAnswer, sizeOf, STYLE_PATH, TARGET, type DesignAnswer, type Look } from '#lib/design.ts';
+import { ASKED, readAnswer, readNote, sizeOf, STYLE_PATH, TARGET, type DesignAnswer, type Look } from '#lib/design.ts';
+import { spokenLanguage } from '#lib/server/settings.ts';
+import { OPTIONS } from './options.ts';
 import { INDEX, setSection, splitFront } from '#lib/doc.ts';
 import { readEntries } from '#lib/server/entries.ts';
 import { docOf } from '#lib/server/design.ts';
@@ -26,6 +28,10 @@ const NEW_STYLE = `${STYLE_PATH} does not exist yet: write it first, in one \`\`
 const SAME_STYLE = `Only if the request is about the look of the whole project, also write the complete new ${STYLE_PATH} in one \`\`\`css block. Otherwise leave it out.`;
 const PART = `Change only the element marked with ${TARGET}. Answer with only that element and what it contains, in one \`\`\`html block, without the rest of the page. Style it with the classes and variables that exist, or with style attributes.`;
 
+/** One question at most: it goes beside the proposal, which already stands without the answer. */
+const note = (language: string | null) => `Always deliver the design, with what you would choose. Only if the documents leave open something that would really change it, ask it after the blocks of code: one single question, short, in ${language ?? 'the language of the request'}, with two or three answers. If it is about a concrete element, mark that element in the design with ${ASKED}. If nothing is open, write nothing outside the blocks.
+${OPTIONS}`;
+
 /** The documents that speak about a design: the project, the folders above and its own, without their indexes. */
 async function context(rel: string): Promise<string> {
 	const [variables, rules] = await Promise.all([readVariables().catch(() => []), readEntries('rules').catch(() => [])]);
@@ -46,6 +52,8 @@ export interface DesignRequest extends Partial<Look> {
 	size: string;
 	/** The design carries an element marked with TARGET: only that one changes. */
 	part: boolean;
+	/** The proposal it goes on from: what was asked for and, if the person answers it, what the AI asked. */
+	follows?: { request: string; question?: string };
 }
 
 export async function askDesign(o: DesignRequest, signal: AbortSignal): Promise<DesignAnswer> {
@@ -56,19 +64,21 @@ export async function askDesign(o: DesignRequest, signal: AbortSignal): Promise<
 	const { content } = await callModel({
 		model: await resolveModel(), signal, purpose: 'design',
 		messages: [
-			{ role: 'system', content: `${PROMPT}\n\n${part ? PART : `${WHOLE}\n${css ? SAME_STYLE : NEW_STYLE}`}` },
+			{ role: 'system', content: `${PROMPT}\n\n${part ? PART : `${WHOLE}\n${css ? SAME_STYLE : NEW_STYLE}`}\n\n${note(await spokenLanguage())}` },
 			{
 				role: 'user', content: [
 					await context(o.path),
 					css && `<file path="${STYLE_PATH}">\n${css}\n</file>`,
 					html && `<file path="${o.path}">\n${html}\n</file>`,
 					`The screen is ${size.w} × ${size.h} pixels (${size.label.toLowerCase()}).`,
-					`${html ? 'Change' : 'Design'}: ${o.request.trim()}`
+					o.follows && `This design is your proposal for: ${o.follows.request}`,
+					o.follows?.question ? `You asked: ${o.follows.question}\nThe person answers: ${o.request.trim()}\nChange the design so it follows that answer, and do not ask the same again.` : `${html ? 'Change' : 'Design'}: ${o.request.trim()}`
 				].filter(Boolean).join('\n\n')
 			}
 		]
 	});
 	const answer = readAnswer(content, part);
 	if (!answer) throw new AppError('The model did not return a design. Try describing it another way.', 502);
-	return part ? { ...answer, css: null } : answer;
+	const asked = readNote(content);
+	return { ...answer, ...(part ? { css: null } : {}), ...(asked ? { note: asked } : {}) };
 }

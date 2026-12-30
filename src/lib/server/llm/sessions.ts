@@ -5,7 +5,8 @@ import type { ChatMessage, ChatSession, ChatSessionMeta } from '#lib/types.ts';
 import { cacheDir } from './cache.ts';
 import { AppError } from '#lib/server/http.ts';
 import { personalityOf } from '#lib/personalities.ts';
-import { endsAsking } from '#lib/options.ts';
+import { endsAsking, questionOf } from '#lib/options.ts';
+import { copyFolder, dropFolder } from './images.ts';
 import { addQuestion, listQuestions } from '#lib/server/questions.ts';
 
 /**
@@ -20,7 +21,7 @@ export interface StoredSession extends ChatSession {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const emptyTitle = (parentId: string | null) => (parentId ? 'New subsection' : 'New conversation');
+export const emptyTitle = (parentId: string | null) => (parentId ? 'New subsection' : 'New conversation');
 
 async function fileOf(id: string): Promise<string> {
 	if (!UUID.test(id)) throw new AppError('The conversation identifier is not valid.', 400);
@@ -84,6 +85,7 @@ export async function createSession(parentId: string | null, personality: string
 		id: randomUUID(), title: emptyTitle(parentId), personality: parent ? (parent.personality ?? null) : personality, parentId, createdAt: now, updatedAt: now, messages: [],
 		inherited: parent ? [...parent.inherited, ...parent.messages] : []
 	};
+	if (session.inherited.some((m) => m.images)) await copyFolder(parentId!, session.id);
 	await saveSession(session);
 	return session;
 }
@@ -118,10 +120,10 @@ async function keepQuestion(session: StoredSession): Promise<boolean> {
 	// What is asked while talking about a question is that same question.
 	if ((await listQuestions()).some((q) => q.talk === session.id)) return false;
 	// The question goes at the end: what comes before is its context.
-	const sentence = last.content.replace(/\s+/g, ' ').split(/(?<=[.!?:？])\s+/).findLast((s) => /[?？]/.test(s)) ?? last.content;
+	const sentence = questionOf(last.content);
 	const offered = last.options?.length ? `Answers offered:\n${last.options.map((o) => `- ${o}`).join('\n')}` : '';
 	await addQuestion({
-		title: sentence.replace(/\*\*|__|`/g, ''), body: [last.content, offered].filter(Boolean).join('\n\n'), from: 'chat', target: '', session: session.id
+		title: sentence, body: [last.content, offered].filter(Boolean).join('\n\n'), from: 'chat', target: '', session: session.id
 	}).catch((e) => {
 		if (!(e instanceof AppError && e.status === 409)) throw e;
 	});
@@ -150,6 +152,7 @@ export async function removeSession(id: string): Promise<void> {
 		await keepQuestion(await loadSession(id));
 		// Windows rejects it while another process is reading the file; without recursive it would not try again.
 		await rm(await fileOf(id), { recursive: true, maxRetries: 5, retryDelay: 30 });
+		await dropFolder(id);
 	} finally {
 		release();
 	}

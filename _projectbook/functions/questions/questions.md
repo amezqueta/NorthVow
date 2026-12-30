@@ -6,7 +6,7 @@ description: The doubts the AI has, outside the documents, each with suggested a
 
 A doubt is not part of the project, so it is stored in `_projectbook/.cache/` and reaches neither the documents nor `AGENTS.md`.
 
-The AI writes every question. It comes from a [review](../review/review.md) note the person does not know how to resolve yet, or from a [chat](../chat/chat.md) question they left unanswered. Each one carries two to five suggested answers, with the one it recommends first.
+The AI writes every question. It comes from a [review](../review/review.md) note the person does not know how to resolve yet, from a [chat](../chat/chat.md) question they left unanswered, or from what it asked about a proposal of a [design](../../screens/design/design.md) that was accepted without answering. Each one carries two to five suggested answers, with the one it recommends first.
 
 - They are seen as a list of cards, one open at a time. Each one says what depends on it and shows its answers in full view, and below them what the chosen one changes in its document.
 - Answering writes the text in the document the AI chose, in the place of the phrase that was in doubt if there is one, and the question disappears. If writing fails, it stays in the list.

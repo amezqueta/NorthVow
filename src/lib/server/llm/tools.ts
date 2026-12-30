@@ -4,7 +4,7 @@ import { inProject } from '#lib/code.ts';
 import { codeText, listCode, searchCode } from '#lib/server/code.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
 import { isDesign } from '#lib/design.ts';
-import { proposeDesign, readDesign } from '#lib/server/design.ts';
+import { draftOf, proposeDesign, readDesign } from '#lib/server/design.ts';
 import { applyEdit } from '#lib/server/edits.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
 import { draftText, proposeEdit, proposeRule } from '#lib/server/proposals.ts';
@@ -121,7 +121,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 		case 'read_file': {
 			const path = clean(str(args, 'path'));
 			if (isDesign(path)) {
-				const { html, draft } = await readDesign(path);
+				const [{ html }, draft] = await Promise.all([readDesign(path), draftOf(path, session)]);
 				if (draft || html) return read(page((draft?.html ?? html)!, Math.max(1, Number(args.from_line) || 1)));
 			}
 			const draft = /\.md$/i.test(path) ? await draftText(path, session) : '';

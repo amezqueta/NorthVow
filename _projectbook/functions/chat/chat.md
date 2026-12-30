@@ -8,6 +8,7 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - A server that asks for a key also needs the model to be chosen. It is never replaced by another one, because each call may cost money.
 - It answers in the language chosen in [Settings](../../screens/settings/settings.md) or, if none is chosen, in the one the person writes in. What it proposes for the documents is in English.
 - When it asks something, it offers two to five answers to choose from, with the one it recommends first and marked as such. They stay inside its message. Choosing one sends it, and the person can always write another.
+- While the AI answers, the conversation is busy: the composer shows a loading icon in place of Send and a button to stop it, matching the state of the [AI bar](../../screens/status-bar/status-bar.md). The text already written stays editable.
 - The chat holds several threads and has two states: the thread list and the conversation. It opens in the list, the most recent first, with one entry per thread showing its title, personality, date and how many decisions wait, the ones with something to decide marked in violet. A new thread is created from there.
 - Choosing an entry opens the conversation. A back button returns to the list.
 - A thread is deleted from its entry in the list, with the whole conversation. It asks first, because it cannot be undone. What it proposed still waits.
@@ -17,7 +18,7 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - A question from [Questions](../questions/questions.md) can be talked over here. Accepting what the AI proposes in that conversation answers it.
 - It only proposes inside `_projectbook`. It reads the code only if the person allows it in [Settings](../../screens/settings/settings.md), and never changes it. Each proposal is shown inside the message that made it, with the file it changes and what it will say. It is accepted there or in Review, and the chat says how many decisions are waiting.
 - It also draws and changes [designs](../../screens/design/design.md). A design it proposes opens in its editor beside, with the changes in view, and is accepted there. With something unsaved in a pane it does not open by itself: its message leads to it.
-- The person attaches images by pasting or picking them, and the images of the folder open in a pane can be sent with a message. They travel to the model with it and stay with the conversation in `_projectbook/.cache/`. They are not written into the documents: what an image becomes is a proposal like any other.
+- The person attaches images by pasting or picking them, and the images of the folder open in a pane can be sent with a message. A message carries up to six, which are reduced if they are large. They travel to the model with it and stay with the conversation in `_projectbook/.cache/`; deleting the thread deletes them. They are not written into the documents: what an image becomes is a proposal like any other.
 - It stores the conversations in `_projectbook/.cache/`.
 - The chat does not write to the documents. It leaves proposals that the person accepts or rejects.
 - A proposal exists only when there is a change to accept. If an answer says it proposed something and did not, the AI is asked at once to propose it. A change written in the answer instead of proposed is taken out of it and proposed, so it is always seen with its comparison. If nothing is left to accept even so, the answer says it.
@@ -33,7 +34,7 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - With the server down, it says so and the message can be retried without writing it again.
 - If the model asks without valid options, they are requested once more. If they do not arrive within 20 seconds, the question stays and is answered by writing.
 - If the conversation does not fit in the context, it says so, without silently trimming it.
-- If the chosen model does not accept images, the chat says so and keeps the text to send or rewrite.
+- If the chosen model does not accept images, the chat says so and keeps the text and the images to send or rewrite. The images of earlier messages do not stop the conversation: that model receives only their names.
 - The key never appears on screen, in the log or in the documents.
 
 ## How it will look
