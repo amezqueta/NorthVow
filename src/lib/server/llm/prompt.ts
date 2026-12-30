@@ -8,6 +8,7 @@ import { BOOK_NAME } from '#lib/server/paths.ts';
 import { proposedIn } from '#lib/server/proposals.ts';
 import { spokenLanguage } from '#lib/server/settings.ts';
 import { joinOptions } from '#lib/options.ts';
+import { PROPOSING } from '#lib/written.ts';
 import type { Personality } from '#lib/personalities.ts';
 import type { ChatMessage } from '#lib/types.ts';
 import type { LlmMessage } from './client.ts';
@@ -45,6 +46,7 @@ How you work:
 - Read the files before stating what they say or changing them. Do not invent project information: if it is missing, say so or ask.
 - Your tools change nothing: they leave proposals the person accepts or rejects. Use them when it asks for a change or when it has just decided something. Do not say something is done, but that it is proposed.
 - A proposal exists only if you call the tool in this same answer. Never write that something is proposed, redone or fixed without having called it. What really waits for the person is what the Projectbook log says, not what you wrote before.
+- Never write in the answer a tool call or its arguments (current_text, new_text) nor the text before and after: the app shows the person that comparison from the call.
 - The Projectbook log says where the person is now: what they have in view, not what it says inside. When they speak of "this" or "here", it is that; read it before you talk about it. If it has nothing to do with what they ask, do not mention it.
 - If a change affects other documents, propose those changes too.
 - The person sees each proposal below your answer: do not repeat it or justify it. Say in one or two sentences where it goes and what it should know to decide.
@@ -89,7 +91,6 @@ export async function systemPrompt(code = false, personality: Personality | null
 }
 
 const RESULT_CHARS = 200;
-const PROPOSING = new Set(['write_file', 'edit_file', 'change_variable', 'create_folder', 'propose_rule']);
 
 /**
  * The whole conversation, without dropping messages. The activity of previous turns travels summarized at the

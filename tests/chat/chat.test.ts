@@ -282,6 +282,51 @@ test('an answer that says it proposed without doing it is made to do it', async 
 	assert.deepEqual([(await last()).content, (await last()).error, (await last()).unproposed], ['I proposed it.', undefined, true]);
 });
 
+test('a change written in the answer instead of proposed becomes a proposal', async () => {
+	const { showsCall, writtenCalls } = await import('#lib/written.ts');
+	const target = 'vision/vision.md';
+	const args = { current_text: 'A "new" one.', new_text: 'A new one, or `another`.' };
+	const real = `Propoco cambiar la frase en [vision.md](${target}):\n\n\`current_text\`: "${args.current_text}"\n\n\`new_text\`: "${args.new_text}"\n\nQueda una duda. ¿Es eso?`;
+	assert.deepEqual(writtenCalls(real), { calls: [{ name: 'edit_file', args: { ...args, path: target } }], text: `Propoco cambiar la frase en [vision.md](${target}):\n\nQueda una duda. ¿Es eso?` });
+	const json = JSON.stringify({ path: target, ...args });
+	for (const text of [
+		`**path**: \`${target}\`\n**current_text**:\n\`\`\`\n${args.current_text}\n\`\`\`\n**new_text**:\n\`\`\`\n${args.new_text}\n\`\`\``,
+		`\`\`\`json\n${json}\n\`\`\``, `edit_file(${json})`, `<tool_call>{"name": "edit_file", "arguments": ${json}}</tool_call>`
+	]) {
+		assert.ok(showsCall(text) || text.includes('json'), text);
+		assert.deepEqual(writtenCalls(text), { calls: [{ name: 'edit_file', args: { path: target, ...args } }], text: '' }, text);
+	}
+	const two = `In ${target}:\ncurrent_text: a\nnew_text: b\n\ncurrent_text: c\nnew_text: d`;
+	assert.deepEqual(writtenCalls(two).calls.map((c) => c.args), [{ current_text: 'a', new_text: 'b', path: target }, { current_text: 'c', new_text: 'd', path: target }]);
+	for (const text of ['Path: the one in the map.\nReason: none.', 'It uses `{"path": "a.md"}`.', 'All good.']) assert.deepEqual([writtenCalls(text).calls, showsCall(text)], [[], false], text);
+
+	const s = await sessions.createSession(null);
+	const last = async () => (await sessions.loadSession(s.id)).messages.at(-1)!;
+	const line = (await read(target)).split('\n').find((l) => l.startsWith('- '))!;
+	const written = `Cambio la frase de ${target}:\n\n\`current_text\`: "${line}"\n\n\`new_text\`: "- Other."\n\nEso es todo.`;
+	replies = [say(written), say('Ahí abajo lo tienes.')];
+	const events = await turn(s.id, 'Change it');
+	assert.ok(events.some((e) => e.type === 'proposed'));
+	const [change] = (await proposals.listProposals()).filter((p) => p.session === s.id);
+	assert.deepEqual(change.edits, [{ path: target, before: line, after: '- Other.' }]);
+	assert.doesNotMatch((await last()).content, /_text/);
+
+	// Explaining it again proposes nothing twice, and one that does not fit goes back to the model.
+	replies = [use('edit_file', { path: target, current_text: '- Other.', new_text: '- Other. More.', reason: 'r' }), say(`In ${target}\ncurrent_text: - Other.\nnew_text: - Other. More.\n\nThat is it.`)];
+	await turn(s.id, 'More');
+	assert.equal((await proposals.listProposals()).find((p) => p.id === change.id)!.edits.length, 2);
+	assert.match((await last()).content, /^In vision\/vision\.md\n\nThat is it\.$/);
+	replies = [say(`In ${target}\ncurrent_text: not there\nnew_text: x`), say('It could not be done.')];
+	await turn(s.id, 'Again');
+	assert.deepEqual((await last()).tools!.map((t) => t.ok), [false]);
+
+	// What cannot be read is asked for once and, if it insists, the person knows.
+	replies = [say('```diff\n- a\n+ b\n```'), say('NONE')];
+	await proposals.resolveProposal(change.id, false);
+	await turn(s.id, 'Diff');
+	assert.equal((await last()).unproposed, true);
+});
+
 test('a rule proposed again in its conversation takes the place of the earlier one', async () => {
 	const s = await sessions.createSession(null);
 	replies = [use('propose_rule', { rule: 'Keep it whole', reason: 'en castellano' }), use('propose_rule', { rule: 'Keep it whole', reason: 'in English' }), say('There it is.')];

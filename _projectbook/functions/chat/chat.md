@@ -20,7 +20,7 @@ description: "Talk with the AI: it critiques, interviews and proposes changes"
 - The person attaches images by pasting or picking them, and the images of the folder open in a pane can be sent with a message. They travel to the model with it and stay with the conversation in `_projectbook/.cache/`. They are not written into the documents: what an image becomes is a proposal like any other.
 - It stores the conversations in `_projectbook/.cache/`.
 - The chat does not write to the documents. It leaves proposals that the person accepts or rejects.
-- A proposal exists only when there is a change to accept. If an answer says it proposed something and did not, the AI is asked at once to propose it. If nothing is left to accept even so, the answer says it.
+- A proposal exists only when there is a change to accept. If an answer says it proposed something and did not, the AI is asked at once to propose it. A change written in the answer instead of proposed is taken out of it and proposed, so it is always seen with its comparison. If nothing is left to accept even so, the answer says it.
 - In each turn the AI knows which of its proposals still wait and which were accepted or rejected.
 - In each turn the app tells the AI where the person is: the current view, the open folder and the document or design open in a pane. Only their names and paths travel, and they are not stored in the conversation.
 - The changes of one conversation to the same file are decided together. Some depend on others.

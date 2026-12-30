@@ -1,7 +1,7 @@
 /** An answer can say it proposed something it never proposed: small local models write it without calling the tool. */
 
 /** "Propose", "redo" and their relatives in the languages the AI talks in. It only decides whether to ask the model, so one too many is cheap. */
-const PROPOSES = /propos|propon|propuest|proposat|propost|rehag|rehec|rehic|refaig|refet|refai|redo(?:ne|ing)?\b|redid|vorschl[aä]g|vorgeschlagen|voorstel|voorgesteld|propozyc|пропон|предл|öner|اقتر|प्रस्ताव|提案|建议|建議|제안/i;
+const PROPOSES = /\bpropo(?!r[ct])|propuest|rehag|rehec|rehic|refaig|refet|refai|redo(?:ne|ing)?\b|redid|vorschl[aä]g|vorgeschlagen|voorstel|voorgesteld|propozyc|пропон|предл|öner|اقتر|प्रस्ताव|提案|建议|建議|제안/i;
 
 /** Without its quotes and its questions: "Shall I propose it?" says nothing has been done. */
 const stated = (text: string) => text.replace(/```[\s\S]*?(?:```|$)/g, '').split(/(?<=[.!?:？。])\s+|\n+/).filter((s) => !/[?？][\s*_)"'»”]*$/.test(s)).join('\n');

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
+import { showsCall, writtenCalls } from '#lib/written.ts';
 import type { ChatEvent, ChatMessage, ToolRun } from '#lib/types.ts';
 import { personalityOf } from '#lib/personalities.ts';
 import { describeWhere } from '#lib/where.ts';
@@ -81,7 +82,19 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 					write(text);
 				}
 			});
-			if (!reply.toolCalls.length && !proposed && !checked && mayClaim(splitOptions(reply.content).text)) {
+			if (!reply.toolCalls.length && showsCall(reply.content)) {
+				// Written instead of called: it is taken out of the answer and made. What does not fit goes back to the model as any other error.
+				const { calls, text } = writtenCalls(reply.content);
+				if (calls.length) {
+					const made = (args: Record<string, unknown>) => message.tools!.some((t) => t.ok && ['new_text', 'content', 'rule', 'value'].some((k) => k in args && t.args[k] === args[k]));
+					message.content = message.content.slice(0, message.content.length - reply.content.length) + text;
+					reply = {
+						...reply, content: text,
+						toolCalls: calls.filter((c) => !made(c.args)).map((c) => ({ id: randomUUID(), type: 'function' as const, function: { name: c.name, arguments: JSON.stringify(c.args) } }))
+					};
+				}
+			}
+			if (!reply.toolCalls.length && !checked && (showsCall(reply.content) || (!proposed && mayClaim(splitOptions(reply.content).text)))) {
 				checked = true;
 				emit({ type: 'checking' });
 				const asked: LlmMessage[] = [{ role: 'assistant', content: reply.content }, { role: 'user', content: NOTHING_PROPOSED }];
@@ -108,7 +121,8 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 					});
 				}
 				if (options.length) message.options = options;
-				if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length && !(await listDrafts()).some((d) => d.session === session.id)) message.unproposed = true;
+				if (checked && !proposed && showsCall(message.content)) message.unproposed = true;
+				else if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length && !(await listDrafts()).some((d) => d.session === session.id)) message.unproposed = true;
 				break;
 			}
 			const parsed = reply.toolCalls.map((call) => ({ call, args: parseArgs(call) }));
