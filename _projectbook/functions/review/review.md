@@ -1,5 +1,5 @@
 ---
-description: The AI reviews each change in the background and opens a thread with what it found
+description: The AI reviews each change in the background, and what waits for a decision is seen in one list
 ---
 
 # Change review
@@ -8,11 +8,12 @@ Four seconds after the last change, the AI compares what is new with the rest of
 
 - Each review runs in the background and arrives as its own thread in the [chat](../chat/chat.md), marked in violet until its findings are decided; one that finds nothing opens no thread. It never takes over the thread the person is writing in.
 - Each finding is in its message with the change it proposes. It is accepted, rejected or left for later, which takes it to [Questions](../questions/questions.md).
+- **Review**, in the menu with the number of what waits, lists at a glance everything that waits for a decision: one block per thread, the ones with a conflict first, and one with the designs proposed. Pressing something opens its thread in the chat, right at it, or the design in its editor. It is only a list: deciding and talking happen there, in one place.
 - "Talk it over" makes the thread go on about that finding: the person asks before deciding or says what to change, and the change that waits is replaced by the new one.
 - When a document changes, the findings that are still true stay in the thread that told them, and the ones that are no longer true leave it.
 - Changes made outside the web app also count: they are looked at when coming back to it.
 - The thread explains what it finds in the language chosen in [Settings](../../screens/settings/settings.md). The text it proposes for the documents is in English.
-- "Review the whole project", in the thread list, looks at all documents. If they do not fit in the model together, they are compared in parts.
+- "Review the whole project", in Review, looks at all documents. If they do not fit in the model together, they are compared in parts.
 - If the project has personas, each review checks friction against every persona and names the one it affects.
 - Before reviewing the whole project, the person chooses one reviewer: all at once would be too many findings and, with a local model, too long a wait. Each review runs as a thread with that reviewer:
   - **General:** contradictions, what was left behind and friction.
@@ -35,5 +36,7 @@ Four seconds after the last change, the AI compares what is new with the rest of
 - With the AI server off, changes stay saved and are reviewed when it returns.
 
 ## How it will look
+
+[Design of Review](review.html)
 
 [The thread list](../chat/threads.html)

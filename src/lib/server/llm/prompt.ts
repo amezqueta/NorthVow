@@ -1,7 +1,8 @@
 import { BRIEF_PATH } from '#lib/brief.ts';
 import { mayClaim } from '#lib/claims.ts';
 import { describeTool } from '#lib/components/chat/activity.ts';
-import { belongs, isDesign } from '#lib/design.ts';
+import { belongs, isDesign, type OnScreen } from '#lib/design.ts';
+import { spansOf } from '#lib/markup.ts';
 import { inProject, isCode } from '#lib/code.ts';
 import { listDrafts } from '#lib/server/design.ts';
 import { getProject, readText } from '#lib/server/files.ts';
@@ -149,6 +150,20 @@ export async function proposalLog(session: StoredSession, about: string | null =
 			? `The person now talks about the finding "${waiting.find((p) => p.id === about)!.title}". What you propose with a tool changes that finding, and the files you read already carry its change: if they want another solution, edit that text so it says the new one. The others stay as they are.`
 			: 'Findings are decided one by one. What you propose now is one more change: it does not alter them.'] : []),
 		...(waiting.length || open.size ? [] : ['- Nothing waits for the person now. What you want them to accept has to be proposed with a tool.'])
+	].join('\n');
+}
+
+const PART_CHARS = 2000;
+
+/** The design the message is about: what is not saved yet is only here. */
+export function describeScreen({ path, html, width, draft, part }: OnScreen): string {
+	const span = part && spansOf(html).find((s) => s.way.join() === part.way.join());
+	const own = span ? html.slice(span.start, span.end) : '';
+	return [
+		'[Projectbook log about the design they talk about]',
+		`The person has ${path} open in the design editor, ${Math.round(width)} pixels wide, and this message is about it. ${!html ? 'It is not drawn yet.' : draft ? 'In view they have a proposal that waits: what you draw changes that proposal.' : 'What you draw waits as a new proposal.'}`,
+		...(part ? [`Only this element changes: ${part.name}\n${own.length > PART_CHARS ? `${own.slice(0, PART_CHARS)}…` : own}`] : []),
+		'If they ask for something to be drawn or changed, call draw_design. If they only ask or want your opinion, answer without drawing.'
 	].join('\n');
 }
 

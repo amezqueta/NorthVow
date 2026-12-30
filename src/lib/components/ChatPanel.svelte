@@ -1,19 +1,19 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { ArrowLeft, Paperclip, Plus, RefreshCw, SendHorizontal, Sparkles, Square, Upload, X } from '@lucide/svelte';
+	import { ArrowLeft, Paperclip, Plus, SendHorizontal, Sparkles, Square, Upload, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import { panes } from '#lib/state/panes.svelte.ts';
 	import { pointAt } from '#lib/point.ts';
 	import { PERSONALITIES, personalityOf, STANDARD } from '#lib/personalities.ts';
 	import { project } from '#lib/state/project.svelte.ts';
+	import { editors } from '#lib/state/editors.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import { chat } from './chat/chat.svelte.ts';
 	import Message from './chat/Message.svelte';
 	import Proposed from './chat/Proposed.svelte';
 	import Threads from './chat/Threads.svelte';
-	import { errorMessage, parentOf } from './pages/util.ts';
+	import { parentOf } from './pages/util.ts';
 	import AcceptedNotice from './pages/AcceptedNotice.svelte';
-	import ReviewerDialog from './pages/ReviewerDialog.svelte';
 	import { readyFor } from './pages/proposals.ts';
 
 	const starters = [
@@ -48,6 +48,8 @@
 	const nameOf = (tab: typeof chat.tab) => (tab.session ? (chat.sessions.find((s) => s.id === tab.id) ?? tab.session).title : 'New thread');
 
 	const about = $derived(chat.aboutOf());
+	/** The design they talk about, as its editor shows it. */
+	const drawing = $derived(editors.of(chat.tab.design));
 
 	const measure = () => !chat.listing && (atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40);
 	const pin = () => { list.scrollTop = list.scrollHeight; atBottom = true; };
@@ -134,20 +136,14 @@
 		if (id && !chat.listing) return pointAt(list, () => list.querySelector(`[data-point="${CSS.escape(id)}"]`));
 	});
 
+	$effect(() => {
+		if (chat.writing) void tick().then(() => input.focus());
+	});
+
 	function talk(id: string) {
 		chat.tab.about = id;
 		input.focus();
 	}
-	let dialog = $state<ReviewerDialog>();
-	async function reviewAll(by: string) {
-		chat.error = null;
-		try {
-			await api.reviewAll(by);
-		} catch (e) {
-			chat.error = errorMessage(e);
-		}
-	}
-
 	async function startNew() {
 		chat.startNew();
 		await tick();
@@ -177,10 +173,8 @@
 			<Sparkles size={20} color="var(--accent)" aria-hidden="true" />
 			<h2>AI chat</h2>
 			{@render server()}
-			<button class="btn new" disabled={review.state?.status === 'thinking'} title={review.state?.status === 'thinking' ? 'The AI is already reviewing something' : 'The AI looks at all the documents. What it finds arrives as a thread'} aria-label="Review the whole project" onclick={() => dialog?.open()}><RefreshCw size={15} /> Review{#if !narrow} the whole project{/if}</button>
 			<button class="btn new" onclick={startNew}><Plus size={16} /> New thread</button>
 		</header>
-		<ReviewerDialog bind:this={dialog} choose={reviewAll} />
 		<Threads />
 	{:else}
 		<header>
@@ -256,6 +250,11 @@
 				{#if !chat.running && !chat.draft && !asking}{#each readyFor(about) as q (q)}<button type="button" class="ready" onclick={() => { chat.tab.about = about.id; send(q); }}>{q}</button>{/each}{/if}
 			</div>
 		{/if}
+		{#if drawing}
+			{const { path, part } = $derived(drawing.screen)}
+			{const what = $derived(`${path.split('/').at(-1)}${part ? ` · Only: ${part.name}` : ''}${drawing.proposal ? ` · “${drawing.proposal}”` : ''}`)}
+			<div class="about design"><p>Design <b title={`${path}: ${what}`}>{what}</b> <button type="button" aria-label="Stop talking about this design" title="Stop talking about this design" onclick={() => { chat.tab.design = null; input.focus(); }}><X size={13} /></button></p></div>
+		{/if}
 		{#if chat.attached.length}
 			<ul class="attached" aria-label="Images of the message">
 				{#each chat.attached as i (i.id)}<li><img src={i.url} alt={i.name} title={i.name} /><button type="button" aria-label={`Take out ${i.name}`} title="Take out" onclick={() => chat.detach(i.id)}><X size={12} /></button></li>{/each}
@@ -268,7 +267,7 @@
 			</div>
 		{/if}
 		<input bind:this={files} type="file" accept="image/*" multiple hidden onchange={(e) => { void chat.attach([...(e.currentTarget.files ?? [])].map((f) => ({ name: f.name, blob: f }))); e.currentTarget.value = ''; input.focus(); }} />
-		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} {onpaste} rows="1" placeholder={asking ? 'Write another answer…' : 'Write a message…'} aria-label="Message"></textarea>
+		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} {onpaste} rows="1" placeholder={asking ? 'Write another answer…' : !drawing ? 'Write a message…' : drawing.screen.html ? 'What to change, or ask about it…' : 'What you want to see…'} aria-label="Message"></textarea>
 		<button type="button" class="btn icon" aria-label="Attach an image" title="Attach an image" aria-expanded={nearby.length ? choosing : undefined} onclick={pick}><Paperclip size={17} /></button>
 		{#if chat.running}
 			<div class="busy-send">

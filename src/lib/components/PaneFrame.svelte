@@ -5,6 +5,7 @@
 	import { findText, phrases, pointAt } from '#lib/point.ts';
 	import { Here, panes, setHere } from '#lib/state/panes.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
+	import ReviewView from '#lib/views/ReviewView.svelte';
 	import SearchView from '#lib/views/SearchView.svelte';
 	import DebugView from '#lib/views/DebugView.svelte';
 	import DesignView from '#lib/views/DesignView.svelte';
@@ -23,7 +24,7 @@
 	let { leaf, main, count }: { leaf: Leaf; main: boolean; count: number } = $props();
 
 	const VIEWS: Record<string, Component> = {
-		'/': MapView, '/read': ReadView, '/gallery': GalleryView, '/variables': VariablesView, '/questions': QuestionsView, '/search': SearchView,
+		'/': MapView, '/read': ReadView, '/gallery': GalleryView, '/variables': VariablesView, '/review': ReviewView, '/questions': QuestionsView, '/search': SearchView,
 		'/handoff': HandoffView, '/debug': DebugView, '/settings': SettingsView, '/document': DocumentView, '/design': DesignView, '/project': ProjectView, '/rules': RulesView
 	};
 	const ALL = [...SECTIONS, ...TOOLS];

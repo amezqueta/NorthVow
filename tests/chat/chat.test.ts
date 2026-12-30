@@ -1047,6 +1047,57 @@ test('design: the whole screen with its look, and then only the marked element',
 	await assert.rejects(design.askDesign({ ...ask, request: ' ' }, signal), { status: 400 });
 });
 
+test('design: asked for in the chat, it is drawn from what the editor shows', async () => {
+	const { dropDraft, readDesign } = await import('#lib/server/design.ts');
+	const at = 'screens/map/map.html';
+	const s = await sessions.createSession();
+	const page = (body: string) => `<!doctype html>\n<html><head><meta name="projectbook-size" content="phone"></head><body><h1>Map</h1>${body}</body></html>\n`;
+	const ask = async (content: string, screen: object) => {
+		const run = await agent.startTurn(s.id, content, new AbortController().signal, [], [], null, { path: at, css: ':root { --bg: #000; }', width: 375, ...screen } as never);
+		const events: ChatEvent[] = [];
+		await run((e) => events.push(e));
+		return events;
+	};
+
+	// Only the chosen element, from what is on screen and not saved. The person hears what it asks in the editor.
+	replies = [
+		use('edit_file', { path: at, current_text: 'Hi', new_text: 'Bye', reason: '' }), use('draw_design', { request: 'Make it shorter' }),
+		say('```html\n<style>p {}</style>\n<p data-change-this="" data-asked-about="">Hey</p>\n```\nFormal or close?\n```options\nClose\nFormal\n```'), say('It waits in the editor.')
+	];
+	const events = await ask('Cut it', { html: page('<p>Hi, not saved</p>'), part: { way: [1], name: 'Text "Hi"' } });
+	assert.match(String(requests[0].messages.at(-1)!.content), /has screens\/map\/map\.html open[\s\S]*Only this element changes: Text "Hi"\n<p>Hi, not saved<\/p>/);
+	assert.match(String(requests[1].messages.at(-1)!.content), /Use draw_design/, 'the file would lose what is not saved');
+	assert.match(String(requests[2].messages[1].content), /<p data-change-this="">Hi, not saved<\/p>[\s\S]*Make it shorter\n\nThe person said: Cut it/);
+	assert.ok(events.some((e) => e.type === 'proposed' && e.design === at));
+	const [first] = (await readDesign(at)).drafts;
+	assert.deepEqual(
+		[first.html, first.session, first.request, first.part, first.note],
+		[page('<p>Hey</p>'), s.id, 'Make it shorter', { way: [1], name: 'Text "Hi"', before: '<p>Hi, not saved</p>', after: '<p>Hey</p>' }, { question: 'Formal or close?', answers: ['Close', 'Formal'], way: [1] }]
+	);
+
+	// With a proposal in view, that one changes, and it still says what it changes of the design.
+	replies = [use('draw_design', { request: 'Bigger' }), say('```html\n<p><b>Hey</b></p>\n```'), say('Done, it waits.')];
+	await ask('bigger', { html: first.html, draft: first.id, part: { way: [1], name: 'Text "Hi"', before: '<p>Hi, not saved</p>' } });
+	const changed = (await readDesign(at)).drafts;
+	assert.deepEqual([changed.length, changed[0].id, changed[0].part?.before, changed[0].part?.after, changed[0].note], [1, first.id, '<p>Hi, not saved</p>', '<p><b>Hey</b></p>', undefined]);
+
+	// The whole design keeps the size it opens at.
+	replies = [use('draw_design', { request: 'Another one' }), say('```html\n<!doctype html><html><head></head><body><p>New</p></body></html>\n```'), say('Done, it waits.')];
+	await ask('another', { html: page('') });
+	const both = (await readDesign(at)).drafts;
+	assert.match(both[1].html, /content="phone"[\s\S]*<p>New/);
+
+	// Only asked about, nothing is drawn. Without an editor there is no such tool.
+	replies = [say('I like it.')];
+	await ask('What do you think?', { html: page('') });
+	assert.equal((await readDesign(at)).drafts.length, 2);
+	replies = [say('Fine.')];
+	await turn(s.id, 'And now?');
+	assert.ok(!JSON.stringify(requests.at(-1)).includes('"draw_design"'));
+	for (const d of both) await dropDraft(at, d.id);
+	await sessions.removeSession(s.id);
+});
+
 test('debug keeps the last 200 calls', async () => {
 	const file = path.join(root, '_projectbook/.cache/debug/calls.jsonl');
 	const [sample] = await debug.readCalls();

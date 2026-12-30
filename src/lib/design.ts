@@ -74,6 +74,17 @@ export interface DesignWaiting extends Pick<DesignDraft, 'id' | 'session' | 'tal
 /** Whether a conversation can change that proposal. */
 export const belongs = (d: Pick<DesignDraft, 'session' | 'talk'>, session: string) => d.session === session || d.talk === session;
 
+/** What the person has in view in the editor when they talk about it in the chat, with what is not saved yet. */
+export interface OnScreen extends Look {
+	path: string;
+	/** Pixels wide it is seen at. */
+	width: number;
+	/** The proposal in view. Without it, it is the design itself. */
+	draft?: string;
+	/** The only element that changes. before: how it was in the design the proposal was made from. */
+	part?: Pick<DesignPart, 'way' | 'name'> & { before?: string };
+}
+
 export interface DesignFile {
 	/** null: it has not been created yet. */
 	html: string | null;

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { BRIEF_PATH } from '#lib/brief.ts';
-import { ASKED, cleanCss, readAnswer, readNote, sizeOf, STARTER_CSS, STYLE_PATH, TARGET, type DesignAnswer, type Look } from '#lib/design.ts';
+import { ASKED, cleanCss, readAnswer, readNote, sizeFor, sizeOf, STARTER_CSS, STYLE_PATH, TARGET, type DesignAnswer, type DesignPart, type Look, type OnScreen } from '#lib/design.ts';
+import { spansOf } from '#lib/markup.ts';
 import { spokenLanguage } from '#lib/server/settings.ts';
 import { OPTIONS } from './options.ts';
 import { INDEX, setSection, splitFront } from '#lib/doc.ts';
@@ -90,11 +91,59 @@ export async function redoDesign(rel: string, o: { request: string; question: st
 	if (!html) throw new AppError(`${rel} no longer exists`, 404);
 	const size = /projectbook-size"[^>]*content="([^"]*)"/i.exec(html)?.[1];
 	const made = await askDesign({ path: rel, html, css, width: sizeOf(size).w, part: false, request: o.answer, follows: { request: o.request, question: o.question } }, signal);
-	if (!/<body[\s>][\s\S]*<\/html>\s*$/i.test(made.html)) throw new AppError('The model did not return a design. Try it again.', 502);
 	signal.throwIfAborted();
-	const sized = size && !made.html.includes('projectbook-size') ? made.html.replace(/<head[^>]*>/i, (head) => `${head}<meta name="projectbook-size" content="${size}">`) : made.html;
+	const { html: next, way } = finish(made.html, size);
 	return saveDraft(rel, {
-		id: randomUUID(), request: o.request, at: new Date().toISOString(), html: `${sized.replaceAll(new RegExp(` ${ASKED}(?:="[^"]*")?`, 'g'), '')}\n`,
-		css: cleanCss(made.css ?? (css || STARTER_CSS)), ...(made.note ? { note: made.note } : {})
+		id: randomUUID(), request: o.request, at: new Date().toISOString(), html: next,
+		css: cleanCss(made.css ?? (css || STARTER_CSS)), ...(made.note ? { note: { ...made.note, ...(way ? { way } : {}) } } : {})
 	});
+}
+
+const tagOf = (html: string, start: number) => html.slice(start, html.indexOf('>', start));
+
+/** The whole page the model wrote, with the size it is first seen at and without the mark of what it asks about. */
+function finish(html: string, size?: string): { html: string; way?: number[] } {
+	if (!/<body[\s>][\s\S]*<\/html>\s*$/i.test(html)) throw new AppError('The model did not return a design. Try it again.', 502);
+	const sized = size && !html.includes('projectbook-size') ? html.replace(/<head[^>]*>/i, (head) => `${head}<meta name="projectbook-size" content="${size}">`) : html;
+	const way = spansOf(sized).find((s) => tagOf(sized, s.start).includes(ASKED))?.way;
+	return { html: `${sized.replaceAll(new RegExp(` ${ASKED}(?:="[^"]*")?`, 'g'), '').trim()}\n`, ...(way ? { way } : {}) };
+}
+
+/** The element the model wrote, without what it may have put around it. */
+function pieceOf(answer: string): string {
+	const page = `<body>${answer}</body>`;
+	const spans = spansOf(page);
+	const own = spans.find((s) => tagOf(page, s.start).includes(TARGET)) ?? spans.find((s) => s.way.length === 1 && !/^<style\b/i.test(page.slice(s.start, s.end)));
+	if (!own) throw new AppError('The model did not return the element. Try it again.', 502);
+	return page.slice(own.start, own.end).replace(new RegExp(`\\s${TARGET}(?:="[^"]*")?`, 'g'), '');
+}
+
+/** Draws from the chat what the person has in view in the editor, and leaves it waiting there. What it draws is what it goes on from in the same answer. */
+export async function drawOnScreen(screen: OnScreen, request: string, words: string, session: string | null, signal: AbortSignal): Promise<void> {
+	const { path: rel, html, css, width, part } = screen;
+	const old = screen.draft ? (await readDesign(rel)).drafts.find((d) => d.id === screen.draft) : undefined;
+	const at = (text: string) => spansOf(text).find((s) => s.way.join() === part?.way.join());
+	const span = part && at(html);
+	if (part && !span) throw new AppError('The chosen element is no longer in the design. Ask the person to choose it again.');
+	const mark = span ? span.start + /^<[^\s/>]+/.exec(html.slice(span.start))![0].length : 0;
+	const made = await askDesign({
+		path: rel, css, width, part: !!part, html: span ? `${html.slice(0, mark)} ${TARGET}=""${html.slice(mark)}` : html,
+		request: !words || request.includes(words) ? request : `${request}\n\nThe person said: ${words}`,
+		...(old ? { follows: { request: old.request, question: old.note?.question } } : {})
+	}, signal);
+	signal.throwIfAborted();
+	const size = /projectbook-size"[^>]*content="([^"]*)"/i.exec(html)?.[1] ?? sizeFor(width).id;
+	const { html: next, way } = finish(span ? html.slice(0, span.start) + pieceOf(made.html) + html.slice(span.end) : made.html, size);
+	const now = part && at(next);
+	const changed: DesignPart | undefined = now && span ? { way: part.way, name: part.name, before: part.before ?? html.slice(span.start, span.end), after: next.slice(now.start, now.end) } : undefined;
+	const id = old?.id ?? randomUUID();
+	const look = { html: next, css: cleanCss(made.css ?? (css || STARTER_CSS)) };
+	await saveDraft(rel, {
+		id, ...look, request: old ? `${old.request} · ${request}` : request, at: new Date().toISOString(),
+		...(old?.session ? { session: old.session } : !old && session ? { session } : {}),
+		// One that was made in the editor or in another conversation goes on from this one.
+		...(old && session && !(old.session === session) ? { talk: session } : old?.talk ? { talk: old.talk } : {}),
+		...(changed ? { part: changed } : {}), ...(made.note ? { note: { ...made.note, ...(way ? { way } : {}) } } : {})
+	});
+	Object.assign(screen, look, { draft: id }, changed ? { part: { way: changed.way, name: changed.name, before: changed.before } } : {});
 }

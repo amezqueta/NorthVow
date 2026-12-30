@@ -71,14 +71,6 @@
 		}
 	}
 
-	/** Straight to the thread if it is all in one; if not, to the list, where the ones that wait are marked. */
-	function toDecide() {
-		chat.visible = true;
-		const [first, ...more] = review.waiting;
-		if (first && more.every((p) => p.session === first.session)) void chat.reveal(first);
-		else chat.listing = true;
-	}
-
 	function stop() {
 		if (chat.running) chat.stop();
 		else if (sketching.since) sketching.stop();
@@ -137,7 +129,7 @@
 			{:else if s && s.status !== 'idle'}
 				<button onclick={() => run('retry')}>{s.status === 'stopped' ? 'Review now' : 'Retry'}</button>
 			{/if}
-			{#if pending}<button class={{ bad: conflicts }} title="Open the threads of the chat" onclick={toDecide}>{pending} to review</button>
+			{#if pending}<a class={{ bad: conflicts }} href="/review">{pending} to review</a>
 			{:else if s?.status === 'idle' && !busy}<span>No pending proposals</span>{/if}
 		</div>
 	</footer>
@@ -155,7 +147,8 @@
 	.time { color: var(--text-faint); font-variant-numeric: tabular-nums; }
 	.right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 	button:not(.btn) { padding: 0; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
-	.right button.bad:not(.btn) { color: var(--warn); }
+	.right a { color: var(--accent-text); }
+	.right a.bad { color: var(--warn); }
 	.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 	.dot.ok { background: var(--ok); }
 	.dot.off { background: var(--danger); }

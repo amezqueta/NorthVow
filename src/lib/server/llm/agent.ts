@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { belongs } from '#lib/design.ts';
+import { belongs, type OnScreen } from '#lib/design.ts';
 import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import { showsCall, writtenCalls } from '#lib/written.ts';
@@ -13,10 +13,10 @@ import { assertFits, callModel, ImagesRefused, named, resolveModel, type LlmMess
 import { messageOf } from './errors.ts';
 import { dropImages, saveImages, type NewImage } from './images.ts';
 import { askOptions } from './options.ts';
-import { history, proposalLog, systemPrompt } from './prompt.ts';
+import { describeScreen, history, proposalLog, systemPrompt } from './prompt.ts';
 import { asReviewer } from './review.ts';
 import { emptyTitle, loadSession, lockSession, saveSession, titleFrom, type StoredSession } from './sessions.ts';
-import { runTool, toolsNow } from './tools.ts';
+import { runTool, toolsNow, type Drawing } from './tools.ts';
 
 const MAX_ROUNDS = 25;
 
@@ -31,8 +31,9 @@ type Emit = (event: ChatEvent) => void;
  * an HTTP error and leaves no trace in the conversation. The returned function generates the answer and never throws.
  * panes: what the person has in view, the pane used last first. It only counts for this turn, so it is not saved.
  * about: finding of the thread the message talks about: what the AI proposes changes that one.
+ * screen: the design it talks about, as the person sees it in the editor.
  */
-export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null): Promise<(emit: Emit) => Promise<void>> {
+export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null, screen: OnScreen | null = null): Promise<(emit: Emit) => Promise<void>> {
 	const release = await lockSession(id, signal);
 	try {
 		const session = await loadSession(id);
@@ -40,8 +41,8 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 		const images = await saveImages(id, sent);
 		if (!session.messages.length) session.title = titleFrom(content || images[0].name);
 		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString(), ...(images.length ? { images } : {}) });
-		const tools = await toolsNow();
-		const log = [describeWhere(panes), await proposalLog(session, about)].filter(Boolean).join('\n\n');
+		const tools = await toolsNow(!!screen);
+		const log = [describeWhere(panes), await proposalLog(session, about), screen && describeScreen(screen)].filter(Boolean).join('\n\n');
 		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), session.by ? await asReviewer(session.by) : personalityOf(session.personality)), ...await history(session, log)];
 		try {
 			assertFits(messages, model, tools);
@@ -53,7 +54,7 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 		await answeredInChat(id);
 		return async (emit) => {
 			try {
-				const message = await answer(session, model, messages, tools, signal, emit, about);
+				const message = await answer(session, model, messages, tools, signal, emit, about, screen && { screen, words: content, signal });
 				session.messages.push(message);
 				await saveSession(session);
 				emit({ type: 'done', message });
@@ -84,7 +85,7 @@ async function takeBack(session: StoredSession): Promise<void> {
 	await dropImages(session.id, message?.images);
 }
 
-async function answer(session: StoredSession, model: Model, messages: LlmMessage[], tools: unknown[], signal: AbortSignal, emit: Emit, about: string | null): Promise<ChatMessage> {
+async function answer(session: StoredSession, model: Model, messages: LlmMessage[], tools: unknown[], signal: AbortSignal, emit: Emit, about: string | null, drawing: Drawing | null): Promise<ChatMessage> {
 	const message: ChatMessage = { id: randomUUID(), role: 'assistant', content: '', at: '', tools: [] };
 	const write = (text: string) => {
 		message.content += text;
@@ -164,7 +165,7 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 			});
 			for (const { call, args } of parsed) {
 				signal.throwIfAborted();
-				const run = await execute(call, args, session.id, about, (e) => {
+				const run = await execute(call, args, session.id, about, drawing, (e) => {
 					proposed ||= e.type === 'proposed';
 					emit(e);
 				});
@@ -192,14 +193,16 @@ function parseArgs(call: ToolCall): Record<string, unknown> | null {
 	}
 }
 
-async function execute(call: ToolCall, args: Record<string, unknown> | null, session: string, about: string | null, emit: Emit): Promise<ToolRun> {
+async function execute(call: ToolCall, args: Record<string, unknown> | null, session: string, about: string | null, drawing: Drawing | null, emit: Emit): Promise<ToolRun> {
 	const run: ToolRun = { id: randomUUID(), name: call.function.name, args: args ?? {}, ok: false, result: '' };
 	emit({ type: 'tool-start', id: run.id, name: run.name, args: run.args });
 	try {
 		if (!args) throw new Error('The arguments are not a valid JSON object.');
-		const { result, proposed, design } = await runTool(run.name, args, session, about);
+		const { result, proposed, design } = await runTool(run.name, args, session, about, drawing);
 		run.ok = true;
 		run.result = result;
+		// draw_design does not say which one it is.
+		if (design) run.args = { ...run.args, path: design };
 		if (proposed) emit({ type: 'proposed', ...(design ? { design } : {}) });
 	} catch (e) {
 		// The model receives the error as a result and can fix itself.

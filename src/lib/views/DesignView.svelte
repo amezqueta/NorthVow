@@ -1,9 +1,10 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { AArrowDown, AArrowUp, Bold, ChevronDown, ChevronRight, Code, Copy, CornerLeftUp, GripVertical, Italic, List, ListTree, Palette, Redo2, Sparkles, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Undo2, X } from '@lucide/svelte';
+	import { AArrowDown, AArrowUp, Bold, ChevronDown, ChevronRight, Code, Copy, CornerLeftUp, GripVertical, Italic, List, ListTree, MessageSquare, Palette, Redo2, Sparkles, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Undo2, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
+	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import DesignCanvas, { type Picked } from '#lib/components/design/DesignCanvas.svelte';
 	import CodeBar from '#lib/components/design/CodeBar.svelte';
 	import ProposalCard from '#lib/components/design/ProposalCard.svelte';
@@ -14,6 +15,7 @@
 	import { cleanCss, hexColor, readTokens, setToken, sizeFor, sizeOf, STARTER_CSS, tokenLabel, type DesignAnswer, type DesignDraft, type DesignNote, type Look } from '#lib/design.ts';
 	import { mapPage } from '#lib/doc.ts';
 	import { appear } from '#lib/state/motion.svelte.ts';
+	import { editors } from '#lib/state/editors.svelte.ts';
 	import { getHere } from '#lib/state/panes.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
@@ -89,15 +91,14 @@
 	});
 	const fold = (id: string) => closed.delete(id) || closed.add(id);
 	let saving = $state(false);
-	let asking = $state(false);
-	/** What the proposal being prepared changes. */
-	let asked = $state('');
+	/** The AI answers in the chat about this design: what is changed by hand meanwhile would not be in what it draws. */
+	const asking = $derived(chat.running?.design === path);
+	const drawing = $derived(asking && !!chat.running?.drawing);
 	/** The proposal that is being redone with an answer. */
 	let redoing = $state<string | null>(null);
 	/** An answer given in Questions is redoing it. */
 	const answered = $derived(answers.list.some((r) => r.path === path && r.state === 'working'));
 	const busy = $derived(asking || redoing !== null || saving || sketching.since !== null);
-	let request = $state('');
 	const tokens = $derived(readTokens(now?.css ?? ''));
 
 	// --- Reading ---
@@ -130,7 +131,6 @@
 			current = null;
 			disk = { html: null, css: '' };
 			error = problem = null;
-			request = '';
 			seen.clear();
 		}
 		if (!target) return;
@@ -170,7 +170,7 @@
 	}
 	onDestroy(() => {
 		turn++;
-		if (asking || redoing) sketching.stop();
+		if (redoing) sketching.stop();
 	});
 
 	function view(id: string | null) {
@@ -254,36 +254,30 @@
 		view(next.id);
 	}
 
-	/** A new proposal, made from the design as it is now. */
-	async function ask(e: SubmitEvent) {
-		e.preventDefault();
-		const text = request.trim();
-		if (!text || busy) return;
-		const target = path;
-		const base = now;
-		const only = proposal ? null : picked;
-		const way = only?.way ?? null;
-		asking = true;
-		asked = only?.name ?? 'Whole design';
-		problem = null;
-		const signal = sketching.start(`Designing ${title}`);
-		try {
-			const answer = await api.askDesign(target, {
-				html: base ? (way ? markPart(base.html, way, target) : base.html) : '', css: base?.css ?? disk.css, request: text, width: wide, part: !!way
-			}, signal);
-			await keep(target, base, only, answer, { id: crypto.randomUUID(), request: text });
-			if (path === target && request.trim() === text) request = '';
-		} catch (err) {
-			if (!signal.aborted && path === target) problem = errorMessage(err);
-		} finally {
-			sketching.end();
-			asking = false;
+	/** What is asked for in the chat is made from what is in view here. */
+	onMount(() => editors.add({
+		get path() { return path; },
+		get proposal() { return viewed?.request ?? null; },
+		get screen() {
+			const look = proposal ?? now;
+			// A proposal for one element goes on changing only that one.
+			const part = proposal ? (viewed!.part && !proposal.whole ? { ...viewed!.part, way: proposal.way } : null) : picked;
+			return {
+				path, html: look?.html ?? '', css: look?.css ?? disk.css, width: wide, ...(viewed ? { draft: viewed.id } : {}),
+				...(part && look ? { part: { way: [...part.way], name: part.name, ...('before' in part ? { before: part.before } : {}) } } : {})
+			};
 		}
+	}));
+
+	/** A new proposal is made from the design, not from another one that waits. */
+	function askInChat() {
+		view(null);
+		void chat.askDesign(path, drafts);
 	}
 
-	/** What the person answers or asks about a proposal: it is redone, and the new one waits with the others. */
-	async function answerTo(draft: DesignDraft, text: string): Promise<boolean> {
-		if (busy) return false;
+	/** The answer to what a proposal asks: it is redone, and the new one waits with the others. */
+	async function answerTo(draft: DesignDraft, text: string): Promise<void> {
+		if (busy) return;
 		const target = path;
 		const base = looks.get(draft.id)!;
 		// If its element is no longer there, it goes on as a whole design.
@@ -305,10 +299,8 @@
 			}
 			// Its element is still the one of the design, not the one proposed before.
 			await keep(target, base, part ? { ...part, way: base.way } : null, answer, { id: crypto.randomUUID(), request: `${draft.request} · ${text}` });
-			return true;
 		} catch (err) {
 			if (!signal.aborted && path === target) problem = errorMessage(err);
-			return false;
 		} finally {
 			sketching.end();
 			redoing = null;
@@ -437,6 +429,7 @@
 			{#if shown}
 				<div class="over">
 					{#if theirs}<p class="hint">This is what is on disk.</p>
+					{:else if asking && !proposal}<p class="hint" role="status">The AI is answering in the chat. You can go on by hand when it finishes.</p>
 					{:else if proposal}<p class="hint">{before && now ? 'This is how it is now.' : 'This is how it would be.'} {#if now}<button class="link" onclick={() => view(null)}>Back to the design</button>{/if}</p>
 					{:else if picked}
 						<div class="tools" role="toolbar" aria-label="Chosen element">
@@ -473,7 +466,7 @@
 					/>
 				{/if}
 			{:else if loaded}
-				<div class="blank"><Sparkles size={26} aria-hidden="true" /><h2>Design {title}</h2><p>Say what you want to see. The AI already knows what the project and this folder say.</p></div>
+				<div class="blank"><Sparkles size={26} aria-hidden="true" /><h2>Design {title}</h2><p>Say what you want to see. The AI already knows what the project and this folder say.</p><button class="btn primary" onclick={askInChat}><MessageSquare size={15} /> Describe it in the chat</button></div>
 			{:else}<div class="blank">{#if !error}<p role="status">Loading…</p>{/if}</div>{/if}
 		</div>
 
@@ -494,31 +487,22 @@
 			{:else}
 				<div class="side-head quiet"><h2>AI proposals</h2></div>
 				<div class="proposals">
-					{#if asking || answered}<div class="preparing flowing" role="status" in:appear><div><span class="src">{asking ? 'Editor' : 'Questions'}</span> <span class="scope">{asking ? asked : 'Whole design'}</span></div><p>Preparing… It may take a couple of minutes.</p></div>{/if}
+					{#if drawing || answered}<div class="preparing flowing" role="status" in:appear><div><span class={['src', { chat: drawing }]}>{drawing ? 'Chat' : 'Questions'}</span> <span class="scope">{(drawing && (proposal ? viewed?.part?.name : picked?.name)) || 'Whole design'}</span></div><p>Preparing… It may take a couple of minutes.</p></div>{/if}
 					{#each drafts as d (d.id)}
 						<ProposalCard
 							draft={d} look={looks.get(d.id)!} {now} {path} {wide} settled={() => settled.has(d.id)} current={current === d.id} comparing={before} {busy} answering={redoing === d.id}
 							onview={() => view(current === d.id ? null : d.id)} onaccept={() => accept(d)} ondiscard={() => discard(d)}
 							oncompare={() => { if (current !== d.id) view(d.id); else before = !before; }}
-							onanswer={(text) => answerTo(d, text)} onstop={() => sketching.stop()}
+							onanswer={(text) => void answerTo(d, text)} onstop={() => sketching.stop()}
 						/>
 					{/each}
-					{#if !drafts.length && !asking && !answered}<p class="quiet">Nothing is waiting. What you ask for appears here before it is saved.</p>{/if}
+					{#if !drafts.length && !drawing && !answered}<p class="quiet">Nothing is waiting. What you ask for in the chat appears here before it is saved.</p>{/if}
 				</div>
 			{/if}
 			{#if lossy}<div class="note"><TriangleAlert size={14} aria-hidden="true" /><span>{path.split('/').at(-1)} has parts that a design cannot have, such as scripts. They are not shown, and saving removes them.</span></div>{/if}
 			{#if problem}<p class="error-text" role="alert">{problem}</p>{/if}
-			{#if loaded}
-				<form onsubmit={ask}>
-					{#if picked && !proposal}<span class="only"><span>Only: {picked.name}</span><button type="button" aria-label="Change the whole design" title="Change the whole design" onclick={() => canvas?.clear()}><X size={13} /></button></span>{/if}
-					<textarea
-						class="input" rows="1" bind:value={request} disabled={asking} aria-label="What you want"
-						placeholder={drafts.length ? 'Ask for another change…' : shown ? 'Ask for a change…' : 'The main screen, with the list on the left and the detail on the right'}
-						onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-					></textarea>
-					{#if asking}<button type="button" class="btn" onclick={() => sketching.stop()}>Stop</button>
-					{:else}<button class="btn" disabled={!request.trim() || busy}>Send</button>{/if}
-				</form>
+			{#if loaded && shown}
+				<button class="btn ask" title={picked && !proposal ? 'Only what is chosen changes' : 'It is made from the design as it is now'} onclick={askInChat}><MessageSquare size={14} /> <span>{picked && !proposal ? `Change in the chat: ${picked.name}` : 'Ask for a change in the chat'}</span></button>
 			{/if}
 		</aside>
 	</div>
@@ -598,11 +582,9 @@
 	.look label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; }
 	.look .input { width: 130px; min-height: 30px; padding: 3px 8px; }
 	.look input[type='color'] { width: 44px; height: 28px; padding: 2px; background: none; border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer; }
-	form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: auto; }
-	textarea { flex: 1 1 160px; width: auto; min-width: 0; min-height: 36px; resize: none; field-sizing: content; max-height: 140px; }
-	.only { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 10px; background: var(--accent-soft); border-radius: 14px; }
-	.only span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.only button { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; }
+	.ask { justify-content: center; min-width: 0; margin-top: auto; }
+	.ask > :global(svg) { flex: none; }
+	.ask span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 	/* With little room, what is asked goes below the design. */
 	@container panel (max-width: 939px) {

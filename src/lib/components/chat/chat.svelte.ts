@@ -1,4 +1,5 @@
 import { api } from '#lib/api.ts';
+import { editors } from '#lib/state/editors.svelte.ts';
 import { pageOf } from '#lib/doc.ts';
 import { panes } from '#lib/state/panes.svelte.ts';
 import { project } from '#lib/state/project.svelte.ts';
@@ -15,6 +16,10 @@ interface Running {
 	message: ChatMessage;
 	/** What it is doing right now; null while writing the answer. */
 	doing: string | null;
+	/** The design it talks about. */
+	design: string | null;
+	/** It is drawing it. */
+	drawing: boolean;
 	startedAt: number;
 	controller: AbortController;
 }
@@ -39,6 +44,8 @@ export class Tab {
 	personality = $state<string | null>(null);
 	/** Finding of its review the next message talks about. undefined: not chosen. */
 	about = $state<string | null | undefined>();
+	/** Design the messages talk about, while its editor is open. */
+	design = $state<string | null>(null);
 	/** Message that did not get sent. */
 	failed: { text: string; images: Attached[] } | null = null;
 	/** Turn it was last looked at. */
@@ -63,6 +70,8 @@ export class Chat {
 	private turn = 0;
 	/** Finding or proposal a link leads to, inside its thread. */
 	pointing = $state<{ id: string } | null>(null);
+	/** Goes up when the person has to be able to write right away. */
+	writing = $state(0);
 	/** The local model attends one at a time: there is at most one answer in progress. */
 	running = $state<Running | null>(null);
 	/** Address of the AI server. */
@@ -269,17 +278,37 @@ export class Chat {
 		].filter(Boolean).join('\n\n'));
 	});
 
+	/** Where a change to a design is asked for: the thread that is already about it or a new one. */
+	askDesign = (path: string, drafts: DesignDraft[]) => this.guard(async () => {
+		this.visible = true;
+		const tab = this.tab.design === path && this.tabs.includes(this.tab) ? this.tab : this.tabs.find((t) => t.design === path);
+		const old = drafts.map((d) => d.talk ?? d.session).find((id) => id && this.sessions.some((s) => s.id === id));
+		if (tab) this.show(tab);
+		else if (old) await this.open(old);
+		else this.startNew();
+		if (this.error) return;
+		this.tab.design = path;
+		this.writing++;
+	});
+
 	/** The conversation about a proposal of the design editor: the one it already had or a new one. What it changes there changes that proposal. */
 	discussDesign = (path: string, draft: DesignDraft) => this.guard(async () => {
 		this.visible = true;
 		if (this.running) return;
 		const old = [draft.talk, draft.session].find((id) => id && this.sessions.some((s) => s.id === id));
-		if (old) return this.open(old);
+		if (old) {
+			await this.open(old);
+			if (this.error) return;
+			this.tab.design = path;
+			this.writing++;
+			return;
+		}
 		const session = await api.createChatSession();
 		await api.talkOverDesign(path, draft.id, session.id);
 		void review.load();
 		this.show(new Tab(session));
 		this.sessions = [session, ...this.sessions];
+		this.tab.design = path;
 		const answers = draft.note?.answers.map((a) => `- ${a}`).join('\n');
 		await this.send([
 			`Let's talk about the proposal that waits in the design ${path}. I asked for: "${draft.request}"`,
@@ -291,7 +320,7 @@ export class Chat {
 	/** A new thread that nobody has written in yet is used again. */
 	startNew(personality: string | null = null) {
 		const blank = this.tabs.find((t) => !t.session && !t.draft && !t.attached.length && t !== this.running?.tab);
-		if (blank) blank.personality = personality;
+		if (blank) Object.assign(blank, { personality, design: null });
 		this.show(blank ?? new Tab(null, personality));
 	}
 
@@ -326,12 +355,13 @@ export class Chat {
 		this.error = null;
 		tab.failed = null;
 		const about = this.aboutOf(tab)?.id;
+		const design = editors.of(tab.design)?.screen;
 		const controller = new AbortController();
 		const now = () => new Date().toISOString();
 		const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text, at: now(), ...(images.length ? { images: images.map(({ id, name, url }) => ({ id, name, url })) } : {}) };
 		// The turn is taken before the first wait, so a double Enter does not send twice.
 		this.running = {
-			sessionId: tab.id ?? '', tab, doing: THINKING, startedAt: Date.now(), controller,
+			sessionId: tab.id ?? '', tab, doing: THINKING, design: design?.path ?? null, drawing: false, startedAt: Date.now(), controller,
 			message: { id: crypto.randomUUID(), role: 'assistant', content: '', at: '', tools: [] }
 		};
 		const running = this.running;
@@ -347,7 +377,7 @@ export class Chat {
 			const res = await fetch(`/api/chat/sessions/${running.sessionId}/messages`, {
 				method: 'POST', signal: controller.signal,
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ content: text, panes: panes.inView, ...(about ? { about } : {}), images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
+				body: JSON.stringify({ content: text, panes: panes.inView, ...(about ? { about } : {}), ...(design ? { design } : {}), images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
 			});
 			if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.message ?? `Error ${res.status}`);
 			accepted = true;
@@ -412,10 +442,12 @@ export class Chat {
 				break;
 			case 'tool-start':
 				running.doing = describeTool(event.name, event.args, 'doing');
+				running.drawing = event.name === 'draw_design';
 				break;
 			case 'tool-end':
 				message.tools!.push(event.run);
 				running.doing = THINKING;
+				running.drawing = false;
 				break;
 			case 'checking':
 				running.doing = CHECKING;

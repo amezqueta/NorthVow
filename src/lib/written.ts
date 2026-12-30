@@ -9,7 +9,7 @@ export interface WrittenCall {
 }
 
 /** The tools that leave something to accept. */
-export const PROPOSING = new Set(['write_file', 'edit_file', 'change_variable', 'create_folder', 'propose_rule']);
+export const PROPOSING = new Set(['write_file', 'edit_file', 'change_variable', 'create_folder', 'propose_rule', 'draw_design']);
 
 const FILE = /[\w./-]+\.(?:md|html?|json)\b/g;
 /** `current_text`: … on its own line, with the marks a model may put around it. */

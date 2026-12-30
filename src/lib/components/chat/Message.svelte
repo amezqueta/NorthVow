@@ -20,7 +20,7 @@
 	const html = $derived(renderAnswer(content));
 	const time = $derived(message.at ? new Date(message.at).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }) : '');
 	const tools = $derived(message.tools ?? []);
-	const designs = $derived([...new Set(tools.filter((t) => t.ok && /^(write|edit)_file$/.test(t.name) && isDesign(String(t.args.path))).map((t) => String(t.args.path).replace(/\\/g, '/').replace(/^\/+/, '')))]);
+	const designs = $derived([...new Set(tools.filter((t) => t.ok && /^(?:(?:write|edit)_file|draw_design)$/.test(t.name) && isDesign(String(t.args.path))).map((t) => String(t.args.path).replace(/\\/g, '/').replace(/^\/+/, '')))]);
 	const label = (t: (typeof tools)[number]) => describeTool(t.name, t.args, t.ok ? 'did' : 'failed');
 </script>
 

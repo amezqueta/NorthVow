@@ -63,11 +63,11 @@ The app is in English, but the AI answers in the language you write in. In **Set
 2. **Map:** drag it to move around and use the wheel to zoom. Click a card to read and edit everything in it. `Ctrl+F` searches the whole project.
 3. **Read everything, Variables and Questions:** the full text of the project, the data that repeats, and the doubts the AI has, each with answers to choose from.
 4. **Panes:** the two buttons at the top right of each section split it in two. Links open beside, at the exact spot.
-5. **Design:** from the card of a folder, say how a screen should look and the AI draws it. Drag and resize things by hand, or choose one and ask for a change.
-6. **Review:** the AI looks at each change and proposes what else would have to change, or warns about what clashes. What it finds arrives as a thread in the chat, where you can talk it over before deciding. You can also have the whole project reviewed by one of your personas, an engineer or a skeptic. Nothing changes until you accept it.
+5. **Design:** from the card of a folder, say how a screen should look and the AI draws it. Drag and resize things by hand, or choose one and ask for a change in the chat.
+6. **Review:** the AI looks at each change and proposes what else would have to change, or warns about what clashes. Everything that waits is listed there, and each one opens in the chat, where you can talk it over before deciding. You can also have the whole project reviewed by one of your personas, an engineer or a skeptic. Nothing changes until you accept it.
 7. **Hand off to the AI:** generates `AGENTS.md` at the root of your project.
 
-![A review of the whole project in a thread of the chat, with a conflict to decide](docs/review.png)
+![Everything that waits for a decision, and one conflict open in its thread of the chat](docs/review.png)
 
 ## Frequently asked questions
 

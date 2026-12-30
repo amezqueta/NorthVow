@@ -28,32 +28,15 @@
 		onaccept: () => void;
 		oncompare: () => void;
 		ondiscard: () => void;
-		/** Resolves to whether the proposal was updated. */
-		onanswer: (text: string) => Promise<boolean>;
+		onanswer: (text: string) => void;
 		onstop: () => void;
 	} = $props();
 
-	let text = $state('');
 	const changes = $derived(now ? changesOf(now, look) : []);
-
-	async function send() {
-		const own = text.trim();
-		if (!own || busy) return;
-		// What was written stays if it fails.
-		if (await onanswer(own) && text.trim() === own) text = '';
-	}
 </script>
 
-{#snippet line()}
-	<form onsubmit={(e) => { e.preventDefault(); void send(); }}>
-		<textarea
-			class="input" rows="1" bind:value={text} aria-label={draft.note ? 'Your answer' : 'What to change in this proposal'}
-			placeholder={draft.note ? 'Another answer, or a change…' : 'Change something in this one…'}
-			onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send(); } }}
-		></textarea>
-		<button class="btn" disabled={busy || !text.trim()}>Send</button>
-	</form>
-	<button class="talk" disabled={!!chat.running} title={chat.running ? 'The AI is answering in the chat' : 'Opens a thread about this proposal; the one you have open stays in the list'} onclick={() => chat.discussDesign(path, draft)}><MessageSquare size={13} aria-hidden="true" /> Discuss in chat</button>
+{#snippet discuss()}
+	<button class="talk" disabled={!!chat.running} title={chat.running ? 'The AI is answering in the chat' : 'Opens a thread about this proposal, to ask about it, give another answer or change it'} onclick={() => { if (!current) onview(); void chat.discussDesign(path, draft); }}><MessageSquare size={13} aria-hidden="true" /> Discuss in chat</button>
 {/snippet}
 
 <article class={{ current, flowing: answering }} in:appear out:shrink={settled} aria-label={`Proposal: ${draft.request}`} aria-current={current ? 'true' : undefined}>
@@ -67,15 +50,15 @@
 		<div class="note">
 			<h3>A question about it</h3>
 			<p class="question">{draft.note.question}</p>
-			{#if draft.note.answers.length}<Options options={draft.note.answers} disabled={busy} choose={(option) => void onanswer(option)} />{/if}
+			{#if draft.note.answers.length}<Options options={draft.note.answers} disabled={busy} choose={onanswer} />{/if}
 			<p>You can accept without answering: it stays in Questions.</p>
-			{@render line()}
+			{@render discuss()}
 		</div>
 	{/if}
 	{#if answering}
 		<div class="actions"><p role="status">Redoing it with your answer… It may take a couple of minutes.</p><button class="btn" onclick={onstop}>Stop</button></div>
 	{:else}
-		{#if current && !draft.note}{@render line()}{/if}
+		{#if current && !draft.note}{@render discuss()}{/if}
 		<div class="actions">
 			<button class="btn primary" disabled={busy} onclick={onaccept}>Accept</button>
 			{#if now}<button class="btn" aria-pressed={current && comparing} title="See how it is now" onclick={oncompare}>Compare</button>{/if}
@@ -109,8 +92,6 @@
 	h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
 	.question { font-size: 13px; color: var(--text); }
 	.note :global(.option) { min-height: 32px; font-size: 13px; }
-	form { display: flex; align-items: flex-end; gap: 7px; }
-	textarea { flex: 1; min-width: 0; min-height: 32px; padding: 5px 9px; font-size: 13px; resize: none; field-sizing: content; max-height: 120px; }
 	.btn { min-height: 32px; padding: 4px 11px; font-size: 13px; background: var(--bg-panel); border-color: var(--border); border-radius: var(--radius); }
 	.btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); }
 	.btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-strong); }

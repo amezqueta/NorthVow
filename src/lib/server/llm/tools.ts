@@ -3,7 +3,7 @@ import { assertWritable, getProject, newDoc, readProjectFile, slug } from '#lib/
 import { inProject } from '#lib/code.ts';
 import { codeText, listCode, searchCode } from '#lib/server/code.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
-import { isDesign } from '#lib/design.ts';
+import { isDesign, type OnScreen } from '#lib/design.ts';
 import { draftOf, proposeDesign, readDesign } from '#lib/server/design.ts';
 import { applyEdit } from '#lib/server/edits.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
@@ -12,6 +12,7 @@ import { variableEdit, VARIABLES_PATH } from '#lib/server/variables.ts';
 import { parseValue } from '#lib/components/pages/variables.ts';
 import { searchAll } from '#lib/server/search.ts';
 import { runValidation } from '#lib/server/validation.ts';
+import { drawOnScreen } from './design.ts';
 import { outline } from './outline.ts';
 
 /** Maximum delivered of a file at once; the rest is asked with from_line. */
@@ -73,7 +74,18 @@ const CODE_TOOLS = [
 	}, ['path']),
 	tool('search_code', 'Searches a text in the code.', { query: text('Text searched for.') }, ['query'])
 ];
-export const toolsNow = async () => ((await listCode()).length ? [...TOOLS, ...CODE_TOOLS] : TOOLS);
+/** Only offered when the person talks about the design they have open. */
+const DRAW = tool('draw_design', 'Draws or changes the design the person has open in the editor, from how they see it now. It waits there until they accept it.', {
+	request: text('What to draw or change, complete and on its own, in the language you talk to the person in. If they sent images, say what has to be taken from them.')
+}, ['request']);
+export const toolsNow = async (drawing = false) => [...TOOLS, ...(drawing ? [DRAW] : []), ...((await listCode()).length ? CODE_TOOLS : [])];
+
+/** The design the person talks about, with their words and what stops the answer. */
+export interface Drawing {
+	screen: OnScreen;
+	words: string;
+	signal: AbortSignal;
+}
 
 /** From a line on, up to what fits at once. */
 function page(own: string, from: number): string {
@@ -100,6 +112,8 @@ function str(args: Args, key: string, optional = false): string {
 	throw new Error(`The argument "${key}" is missing or is not text.`);
 }
 
+const DRAWS = 'The person has that design open and may have changes in it that are not saved. Use draw_design.';
+
 const clean = (path: string) => posix.normalize(path.replace(/\\/g, '/')).replace(/^\/+/, '');
 
 /** What the file would say with what is already proposed in this conversation. Empty if it does not exist. */
@@ -111,16 +125,24 @@ async function currentDraft(path: string, session: string | null, about: string 
 	return draftText(path, session, about);
 }
 
-/** about: finding of a review the person talks about. */
-export async function runTool(name: string, args: Args, session: string | null = null, about: string | null = null): Promise<ToolOutput> {
+/** about: finding of a review the person talks about. drawing: the design they have open and talk about. */
+export async function runTool(name: string, args: Args, session: string | null = null, about: string | null = null, drawing: Drawing | null = null): Promise<ToolOutput> {
 	const read = (result: string): ToolOutput => ({ result, proposed: false });
 	const drawn = (path: string): ToolOutput => ({ result: `Proposed the design ${path}. It opens in the editor, where the person sees it drawn and accepts it.`, proposed: true, design: path });
 	const proposed = (result: string): ToolOutput => ({ result: `${result} The person still has to accept it.`, proposed: true });
+	const onScreen = (path: string) => drawing?.screen.path === path;
 	switch (name) {
+		case 'draw_design': {
+			if (!drawing) throw new Error('No design is open in the editor. Use write_file or edit_file.');
+			await drawOnScreen(drawing.screen, str(args, 'request').trim(), drawing.words, session, drawing.signal);
+			return { result: `Proposed in the design ${drawing.screen.path}. The person sees it drawn in the editor and accepts it there.`, proposed: true, design: drawing.screen.path };
+		}
 		case 'list_project':
 			return read(outline((await getProject()).root).join('\n'));
 		case 'read_file': {
 			const path = clean(str(args, 'path'));
+			// What is not saved yet is only on their screen.
+			if (onScreen(path) && drawing!.screen.html) return read(page(drawing!.screen.html, Math.max(1, Number(args.from_line) || 1)));
 			if (isDesign(path)) {
 				const [{ html }, draft] = await Promise.all([readDesign(path), draftOf(path, session)]);
 				if (draft || html) return read(page((draft?.html ?? html)!, Math.max(1, Number(args.from_line) || 1)));
@@ -139,6 +161,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 		case 'write_file': {
 			const path = clean(str(args, 'path'));
 			const after = str(args, 'content');
+			if (onScreen(path)) throw new Error(DRAWS);
 			if (isDesign(path)) {
 				await proposeDesign(path, str(args, 'reason', true) || `Draw ${posix.basename(path)}`, session, () => after);
 				return drawn(path);
@@ -153,6 +176,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 			const lf = (s: string) => s.replace(/\r\n/g, '\n');
 			const before = lf(str(args, 'current_text'));
 			const after = lf(str(args, 'new_text'));
+			if (onScreen(path)) throw new Error(DRAWS);
 			const change = (own: string) => {
 				if (!own) throw new Error('That file does not exist. Use list_project to see the paths.');
 				if (!before) throw new Error('The argument "current_text" is empty.');

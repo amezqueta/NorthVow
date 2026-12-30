@@ -170,6 +170,7 @@ export function applied(now: Look | null, draft: DesignDraft, path: string): Loo
 		if (old) {
 			const way = wayTo(old);
 			old.outerHTML = part.after;
+			strip(doc);
 			return { html: write(doc.documentElement, path), css: now.css, way, whole: false };
 		}
 	}

@@ -21,9 +21,7 @@
 	let { children }: LayoutProps = $props();
 	/** The menu changes the first pane; the others carry their own icons. */
 	const current = $derived(homeOf(sectionOf(panes.main.at)));
-	/** What waits in the threads, seen even with the chat closed. */
-	const waiting = $derived(review.waiting.length + review.designs.filter((d) => d.session || d.talk).length);
-	const counts = $derived<Record<string, number>>({ '/questions': project.questions.length });
+	const counts = $derived<Record<string, number>>({ '/review': review.waiting.length + review.designs.length, '/questions': project.questions.length });
 
 	// When a document changes, a notice may stop fitting.
 	$effect(() => {
@@ -87,7 +85,7 @@
 		<a class="brand" href="/" data-menu aria-label="Go to the map"><Logo /></a>
 		<ProjectMenu />
 		{#if project.info?.type}<span class="meta">{project.info.type}</span>{/if}
-		<button class="btn toggle" aria-pressed={chat.visible} onclick={() => (chat.visible = !chat.visible)}><MessageSquare size={17} /> Chat{#if waiting}<b>{waiting}<span class="sr"> waiting</span></b>{/if}</button>
+		<button class="btn toggle" aria-pressed={chat.visible} onclick={() => (chat.visible = !chat.visible)}><MessageSquare size={17} /> Chat</button>
 	</header>
 
 	<nav aria-label="Main" data-menu>
@@ -95,7 +93,7 @@
 			{const count = $derived(counts[href] ?? 0)}
 			<a {href} title={label} aria-current={current === href ? 'page' : undefined}>
 				<Icon size={18} /> <span>{label}</span>
-				{#if count}<b>{count}<span class="sr"> pending</span></b>{/if}
+				{#if count}<b class={{ strong: href === '/review' }}>{count}<span class="sr"> pending</span></b>{/if}
 			</a>
 		{/each}
 		<hr />
@@ -148,7 +146,7 @@
 	nav a:hover { background: var(--bg-raised); }
 	nav a[aria-current] { background: var(--accent-soft); border-color: var(--accent-strong); }
 	nav b { min-width: 20px; margin-left: auto; padding: 0 5px; font-size: 12px; line-height: 20px; text-align: center; background: var(--border-strong); border-radius: 10px; }
-	.toggle b { min-width: 20px; padding: 0 5px; font-size: 12px; line-height: 20px; text-align: center; color: var(--bg); background: var(--accent); border-radius: 10px; }
+	nav b.strong { background: var(--warn); color: var(--bg); }
 	nav hr { flex: none; width: calc(100% - 16px); margin: auto 8px 8px; border: 0; border-top: 1px solid var(--border); }
 	nav .minor { min-height: 36px; font-size: 14px; color: var(--text-dim); }
 	.status { grid-area: status; min-width: 0; }

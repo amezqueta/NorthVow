@@ -2,7 +2,7 @@ import { MAX_PANES } from './panes.ts';
 
 /** Views that say everything with their name. */
 const VIEWS: Record<string, string> = {
-	'/read': 'Read everything', '/gallery': 'Gallery', '/variables': 'Variables', '/questions': 'Questions', '/search': 'Search',
+	'/read': 'Read everything', '/gallery': 'Gallery', '/variables': 'Variables', '/review': 'Review', '/questions': 'Questions', '/search': 'Search',
 	'/handoff': 'Hand off to the AI', '/debug': 'Debug', '/settings': 'Settings', '/project': 'The premises, project.md', '/rules': 'The rules, rules.md'
 };
 

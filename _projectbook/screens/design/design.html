@@ -187,7 +187,7 @@
       box-shadow:inset 2px 0 0 var(--accent); }
     .ln .no { width:22px; flex:none; text-align:right; color:var(--text-faint); user-select:none; }
 
-    /* Proposals, newest first, and the place to ask below them */
+    /* Proposals, newest first, and the way to the chat below them */
     .pane { width:330px; flex:none; border-left:1px solid var(--border);
       background:var(--bg-panel); padding:12px; display:flex; flex-direction:column; gap:10px; }
     .proposals { flex:1; min-height:0; display:grid; gap:10px; align-content:start;
@@ -256,9 +256,6 @@
       border-left:2px solid var(--warn); border-radius:var(--radius-sm); }
     .note svg { width:14px; height:14px; flex:none; margin-top:2px; }
 
-    .ask { display:flex; gap:8px; }
-    .ask .input { flex:1; min-width:0; padding:8px 10px; font-size:13px; }
-    .ask .button { flex:none; }
   </style>
 </head>
 <body>
@@ -460,7 +457,7 @@
       </section>
       </div>
 
-      <!-- Proposals, newest first, and the place to ask below them -->
+      <!-- Proposals, newest first, and the way to the chat below them -->
       <aside class="pane">
         <p class="panel-title">AI proposals</p>
 
@@ -468,7 +465,7 @@
 
           <article class="card proposal preparing">
             <div class="proposal-head">
-              <span class="src">Editor</span>
+              <span class="src chat">Chat</span>
               <span class="scope">Card: Index</span>
             </div>
             <p class="asked">Preparing…</p>
@@ -510,10 +507,6 @@
               <button class="answer is-first">Every section <small>Recommended</small></button>
               <button class="answer">Only the ones with text</button>
               <p class="fine">You can accept without answering: it stays in Questions.</p>
-              <div class="ask">
-                <input class="input" placeholder="Another answer, or a change…">
-                <button class="button sm">Send</button>
-              </div>
               <button class="talk">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H6l-3 3v-3H2z"></path></svg>
                 Discuss in chat
@@ -607,10 +600,10 @@
           <span>folder-card.html brings 2 scripts. They are removed before saving.</span>
         </div>
 
-        <div class="ask">
-          <input class="input" placeholder="Ask for a change…">
-          <button class="button">Send</button>
-        </div>
+        <button class="button" style="display: flex; align-items: center; justify-content: center; gap: 7px;">
+          <svg style="width: 14px; height: 14px; flex: none;" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H6l-3 3v-3H2z"></path></svg>
+          Ask for a change in the chat
+        </button>
       </aside>
 
     </div>
