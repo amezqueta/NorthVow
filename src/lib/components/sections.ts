@@ -3,7 +3,7 @@ import { BookOpen, CircleQuestionMark, Code, Download, LayoutGrid, Network, Refr
 export const SECTIONS = [
 	{ href: '/', label: 'Map', icon: Network },
 	{ href: '/read', label: 'Read everything', icon: BookOpen },
-	{ href: '/gallery', label: 'Gallery', icon: LayoutGrid },
+	{ href: '/style', label: 'Style', icon: LayoutGrid },
 	{ href: '/variables', label: 'Variables', icon: Table },
 	{ href: '/review', label: 'Review', icon: RefreshCw },
 	{ href: '/questions', label: 'Questions', icon: CircleQuestionMark },

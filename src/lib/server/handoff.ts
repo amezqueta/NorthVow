@@ -1,7 +1,7 @@
 import path, { posix } from 'node:path';
 import { BRIEF_PATH, commandLine, parseBrief, parseCommands, type Brief } from '#lib/brief.ts';
 import { ENTRY_DOCS, type Entry } from '#lib/entries.ts';
-import { isDesign, STYLE_PATH } from '#lib/design.ts';
+import { isDesign, readTokens, STYLE_PATH } from '#lib/design.ts';
 import { INDEX, mapPage, pageOf, pointTo, setSection, splitFront } from '#lib/doc.ts';
 import type { Doc, FileEntry, FolderNode, Handoff, Issue, IssueCheck, Proposal, Question, Variable } from '#lib/types.ts';
 import { readPackage, readRoot } from './detect.ts';
@@ -35,15 +35,17 @@ export interface Sources {
 	root: FolderNode;
 	paths: string[];
 	docs: (Doc & { text: string })[];
+	/** The look shared by the designs. */
+	css: string;
 }
 
 async function readSources(): Promise<Sources> {
-	const [brief, rules, questions, variables, proposals, project, texts] = await Promise.all([
+	const [brief, rules, questions, variables, proposals, project, texts, css] = await Promise.all([
 		readText(BRIEF_PATH).then(parseBrief), readEntries('rules'),
-		listQuestions(), readVariables().catch(() => []), listProposals(), getProject(), readMarkdown()
+		listQuestions(), readVariables().catch(() => []), listProposals(), getProject(), readMarkdown(), readText(STYLE_PATH)
 	]);
 	const docs = project.docs.map((d) => ({ ...d, text: texts.find((t) => t.path === d.path)?.text ?? '' }));
-	return { brief, rules, questions, variables, proposals, root: project.root, paths: project.paths, docs };
+	return { brief, rules, questions, variables, proposals, root: project.root, paths: project.paths, docs, css };
 }
 
 /** Copied into AGENTS.md: the AI does not need to open them. */
@@ -109,6 +111,8 @@ export function compile(s: Sources): string {
 	if (values.length > MAX_VALUES) add('Key values', `The \`{{keys}}\` of the documents live in \`${BOOK_NAME}/variables.json\`.`, true);
 	else add('Key values', values.map((v) =>
 		`- \`{{${v.key}}}\` = \`${typeof v.value === 'string' ? v.value : JSON.stringify(v.value)}\`${v.unit ? ` ${v.unit}` : ''}`).join('\n'), true);
+	const look = readTokens(s.css).map((t) => `${t.name}: ${t.value};`);
+	add('Colors and type', look.length ? `The interface uses these values, from \`:root\` in \`${BOOK_NAME}/${STYLE_PATH}\`. Do not invent others.\n\n\`\`\`css\n${look.join('\n')}\n\`\`\`` : '', true);
 	add('Environment variables', s.variables.filter((v) => v.type === 'env').map((v) =>
 		`- \`${v.key}\`${v.description ? `: ${v.description}` : ''}`).join('\n'));
 	return out.join('\n\n');

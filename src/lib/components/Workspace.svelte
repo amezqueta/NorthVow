@@ -94,7 +94,7 @@
 <div class="workspace" bind:this={box} bind:clientWidth={width} bind:clientHeight={height}>
 	{#each frames as { leaf, rect } (leaf.id)}
 		<section
-			class={{ left: rect.x > 0, top: rect.y > 0 }} data-panel={leaf.id} aria-label={`Pane ${layout.panes.findIndex((p) => p.leaf.id === leaf.id) + 1}`}
+			data-panel={leaf.id} aria-label={`Pane ${layout.panes.findIndex((p) => p.leaf.id === leaf.id) + 1}`}
 			style:left={pct(rect.x)} style:top={pct(rect.y)} style:width={pct(rect.w)} style:height={pct(rect.h)}
 			onpointerdowncapture={() => panes.touch(leaf.id)} onfocusin={() => panes.touch(leaf.id)}
 		>
@@ -115,11 +115,9 @@
 <style>
 	.workspace { position: relative; height: 100%; overflow: clip; }
 	section { position: absolute; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
-	section.left { border-left: 1px solid var(--border-strong); }
-	section.top { border-top: 1px solid var(--border-strong); }
 	.divider { position: absolute; z-index: 5; touch-action: none; }
-	.divider.row { width: 9px; margin-left: -4px; cursor: col-resize; }
-	.divider.column { height: 9px; margin-top: -4px; cursor: row-resize; }
+	.divider.row { width: 9px; margin-left: -4px; cursor: col-resize; background: linear-gradient(to right, transparent 3.5px, var(--border-strong) 3.5px 5.5px, transparent 5.5px); }
+	.divider.column { height: 9px; margin-top: -4px; cursor: row-resize; background: linear-gradient(to bottom, transparent 3.5px, var(--border-strong) 3.5px 5.5px, transparent 5.5px); }
 	.divider:hover, .divider:active { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 	.divider:focus-visible { outline: none; background: var(--accent); }
 </style>

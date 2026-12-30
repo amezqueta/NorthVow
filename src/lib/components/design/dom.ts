@@ -233,6 +233,9 @@ export function bringInside(el: Element): void {
 		if (a.top < b.top || a.height > b.height) box.scrollTop += a.top - b.top;
 		else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom;
 	}
+	const page = el.ownerDocument.scrollingElement;
+	const a = el.getBoundingClientRect();
+	if (page && (a.bottom < 40 || a.top > view.innerHeight - 40)) page.scrollTop += a.top - Math.max(20, (view.innerHeight - a.height) / 2);
 }
 
 /** What is taken when touching a point: a drawing counts as one piece, and the page itself is not taken. */
@@ -252,46 +255,8 @@ export function nameOf(el: Element): string {
 	return `${NAMES[el.localName] ?? 'Box'}${text && el.localName !== 'svg' ? ` "${text.length > 28 ? `${text.slice(0, 27)}…` : text}"` : ''}`;
 }
 
-/** A piece of the design in its hierarchy. */
-export interface Part {
-	way: number[];
-	name: string;
-	depth: number;
-	/** Parts right below it. */
-	kids: number;
-}
-
-/** There is usually one of each: its kind says enough. */
-const LANDMARKS = /^(?:header|nav|main|footer)$/;
-const ZONES = /^(?:header|nav|main|section|article|aside|footer|form|fieldset|ul|ol|table|figure)$/;
-const BLOCKS = /^(?:h[1-6]|p|img|textarea|pre|blockquote|li)$/;
-/** What goes inside a line of text or a button: too small for the hierarchy. */
+/** What goes inside a line of text or a button. */
 const INLINE = /^(?:a|b|strong|em|i|small|span|code|br|svg|button|input|select|label)$/;
-
-/** The sections and blocks of a design. Boxes that only wrap another one, or that are alone in theirs and read the same, are skipped, and what they hold takes their place. */
-export function outlineOf(frame: Document): Part[] {
-	const parts: Part[] = [];
-	const visit = (parent: Element, depth: number, above: string, over: Part | null) => {
-		const alone = [...parent.children].filter((c) => !INLINE.test(c.localName) && c.getClientRects().length).length === 1;
-		for (const el of parent.children) {
-			if (/^(?:style|script|svg)$/.test(el.localName) || !el.getClientRects().length) continue;
-			const inside = [...el.children].filter((c) => c.getClientRects().length);
-			const box = !INLINE.test(el.localName) && (inside.length > 1 || (!inside.length && !!el.textContent?.trim()));
-			const name = nameOf(el);
-			const words = name.slice(name.indexOf('"'));
-			const listed = ZONES.test(el.localName) || BLOCKS.test(el.localName) || (box && !(alone && words === above));
-			const part: Part | null = listed ? { way: wayTo(el), name: LANDMARKS.test(el.localName) ? NAMES[el.localName] : name, depth, kids: 0 } : null;
-			if (part) {
-				parts.push(part);
-				if (over) over.kids++;
-			}
-			// A block of text is the last step.
-			if (inside.some((c) => !INLINE.test(c.localName))) visit(el, depth + (listed ? 1 : 0), words, part ?? over);
-		}
-	};
-	visit(frame.body, 0, '', null);
-	return parts;
-}
 
 /** What a proposal changes, in a few lines: the texts it adds and removes and, apart from them, whether the look changes. */
 export function changesOf(before: Look, after: Look): { tag: 'Added' | 'Removed' | 'Look'; text: string }[] {

@@ -253,7 +253,7 @@
 					{const session = $derived(tab.session && (chat.sessions.find((s) => s.id === tab.id) ?? tab.session))}
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the menu key opens it from the tab) -->
 					<li class={{ on: tab === chat.tab }} oncontextmenu={(e) => openMenu(e, tab)}>
-						<button class="tab" aria-current={tab === chat.tab ? 'true' : undefined} title={name} onclick={() => chat.show(tab)}><Origin {session} /><span class="name">{name}</span>{#if count}<i class="dot" title={`${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}></i><span class="sr">, {count} waiting</span>{:else if chat.resolved(session)}<i class="dot done" title="Resolved"></i><span class="sr">, resolved</span>{/if}</button>
+						<button class="tab" aria-current={tab === chat.tab ? 'true' : undefined} title={name} onclick={() => chat.show(tab)}><Origin {session} done={chat.resolved(session)} /><span class="name">{name}</span>{#if count}<i class="dot" title={`${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}></i><span class="sr">, {count} waiting</span>{:else if chat.resolved(session)}<i class="dot done" title="Resolved"></i><span class="sr">, resolved</span>{/if}</button>
 						<button class="shut" aria-label={`Close the tab "${name}"`} title="Close tab" onclick={() => chat.close(tab)}><X size={13} /></button>
 					</li>
 				{/each}

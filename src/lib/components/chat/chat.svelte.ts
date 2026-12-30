@@ -299,7 +299,11 @@ export class Chat {
 		if (this.running) return;
 		const old = question.talk && this.sessions.some((s) => s.id === question.talk) ? question.talk : null;
 		if (old) await this.open(old);
-		if (old && (this.error || this.current?.messages.length)) return;
+		if (old && (this.error || this.current?.messages.length)) {
+			const asked = this.current?.messages.find((m) => m.role === 'user' && m.content.includes(`"${question.title}"`)) ?? this.current?.messages[0];
+			if (!this.error && asked) this.pointing = { id: asked.id };
+			return;
+		}
 		if (!old) {
 			const session = await api.createChatSession(null, null, 'questions');
 			project.setQuestions(await api.changeQuestion(question.id, { talk: session.id }));

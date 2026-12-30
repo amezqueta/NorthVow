@@ -26,7 +26,7 @@
 </script>
 
 {#if message.role === 'user'}
-	<article class="user" aria-label="Your message">
+	<article class="user" data-point={message.id} aria-label="Your message">
 		<div class="bubble" title={time}>
 			{#if message.images?.length}
 				<div class="images">{#each message.images as i (i.id)}{const url = $derived(i.url ?? api.chatImageUrl(session, i.id))}<a href={url} target="_blank" rel="noopener" title={i.name}><img src={url} alt={i.name} /></a>{/each}</div>
@@ -36,7 +36,7 @@
 		</div>
 	</article>
 {:else}
-	<article class="assistant" aria-label="AI answer">
+	<article class="assistant" data-point={message.id} aria-label="AI answer">
 		<div class={['bubble', { flowing: doing }]} title={time}>
 			{#if tools.length}
 				<details class="activity">

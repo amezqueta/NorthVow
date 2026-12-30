@@ -1006,6 +1006,22 @@ test('sketch: only an SVG made of shapes comes out', async () => {
 	}
 });
 
+test('chat: a document does not lose most of its text unless the person asked for it', async () => {
+	const { runTool } = await import('#lib/server/llm/tools.ts');
+	const doc = 'screens/map/map.md';
+	const was = await read(doc);
+	const { writeProjectFile } = await import('#lib/server/files.ts');
+	const long = `${was.trimEnd()}\n\n${Array.from({ length: 30 }, (_, i) => `- Point ${i}.`).join('\n')}\n`;
+	await writeProjectFile(doc, long);
+	const short = '---\ndescription: The map\n---\n\n# Map\n\nShort.\n';
+	await assert.rejects(runTool('write_file', { path: doc, content: short, reason: '' }, 's-lost'), /removes \d+ lines/);
+	await assert.rejects(runTool('edit_file', { path: doc, current_text: long, new_text: short, reason: '' }, 's-lost'), /removes \d+ lines/);
+	assert.ok((await runTool('edit_file', { path: doc, current_text: '- Point 3.', new_text: '- Point three.', reason: '' }, 's-lost')).proposed);
+	assert.ok((await runTool('write_file', { path: doc, content: short, reason: '', removes: 'The list' }, 's-lost')).proposed);
+	await clear();
+	await writeProjectFile(doc, was);
+});
+
 test('chat: what the person marks travels with the message and stays with it', async () => {
 	const s = await sessions.createSession(null, null, 'questions');
 	assert.equal((await sessions.listSessions()).find((m) => m.id === s.id)!.from, 'questions');

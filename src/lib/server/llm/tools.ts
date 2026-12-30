@@ -5,6 +5,7 @@ import { codeText, listCode, searchCode } from '#lib/server/code.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
 import { isDesign, type OnScreen } from '#lib/design.ts';
 import { draftOf, proposeDesign, readDesign } from '#lib/server/design.ts';
+import { linesLost, MANY_LINES } from '#lib/lost.ts';
 import { applyEdit } from '#lib/server/edits.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
 import { draftText, proposeEdit, proposeRule } from '#lib/server/proposals.ts';
@@ -24,6 +25,7 @@ const tool = (name: string, description: string, properties: Record<string, { ty
 	function: { name, description, parameters: { type: 'object', properties, required } }
 });
 const text = (description: string) => ({ type: 'string', description });
+const REMOVES = text('Only if the person asked to remove most of the file: what goes away, in their language. Never to shorten what they did not mention.');
 
 export const TOOLS = [
 	tool('list_project', `Lists all folders and files of ${BOOK_NAME} with their type and description.`, {}, []),
@@ -33,14 +35,16 @@ export const TOOLS = [
 	}, ['path']),
 	tool('write_file', 'Proposes a new file or replacing one entirely: a document or a design (.html). The person accepts or rejects it.', {
 		path: text(`Path relative to ${BOOK_NAME}, with "/". Example: lighthouse/energy/energy.md`),
-		content: text('Full content of the file, with its metadata.'),
-		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.')
+		content: text('Full content of the file, with its metadata. Of a file that exists, everything that does not change is copied whole.'),
+		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.'),
+		removes: REMOVES
 	}, ['path', 'content', 'reason']),
 	tool('edit_file', 'Proposes changing a fragment of a file. The current text must match exactly and appear only once. The person accepts or rejects it.', {
 		path: text(`Path relative to ${BOOK_NAME}, with "/". Example: lighthouse/energy/energy.md`),
 		current_text: text('Exact fragment that is in the file now.'),
 		new_text: text('Text that replaces it. Empty to delete the fragment.'),
-		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.')
+		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.'),
+		removes: REMOVES
 	}, ['path', 'current_text', 'new_text', 'reason']),
 	tool('change_variable', 'Proposes a value for a variable or creates a new one.', {
 		key: text('Key, like lighthouse.battery.'),
@@ -113,6 +117,13 @@ function str(args: Args, key: string, optional = false): string {
 	throw new Error(`The argument "${key}" is missing or is not text.`);
 }
 
+/** Rewriting a document from memory loses what nobody asked to remove: it has to be said on purpose. */
+function keepRest(args: Args, own: string, before: string, after: string): void {
+	const lost = linesLost(before, after);
+	if (lost < MANY_LINES || lost * 2 < own.split('\n').filter((l) => l.trim()).length || str(args, 'removes', true).trim()) return;
+	throw new Error(`This removes ${lost} lines that the file has now. Use edit_file with only the fragment that changes, and leave the rest as it is. Only if the person asked to remove them, call it again and say in "removes" what goes away.`);
+}
+
 const DRAWS = 'The person has that design open and may have changes in it that are not saved. Use draw_design.';
 
 const clean = (path: string) => posix.normalize(path.replace(/\\/g, '/')).replace(/^\/+/, '');
@@ -172,6 +183,7 @@ export async function runTool(name: string, args: Args, session: string | null =
 			}
 			const current = await currentDraft(path, session, about);
 			if (current === after) throw new Error('The file already says that.');
+			keepRest(args, current, current, after);
 			await proposeEdit(session, current ? `Rewrite ${path}` : `Create ${path}`, str(args, 'reason', true), { path, before: current || null, after }, about);
 			return proposed(`Proposed ${path}.`);
 		}
@@ -193,7 +205,9 @@ export async function runTool(name: string, args: Args, session: string | null =
 				await proposeDesign(path, str(args, 'reason', true) || `Change ${posix.basename(path)}`, session, (now) => change(lf(now)));
 				return drawn(path);
 			}
-			change(await currentDraft(path, session, about));
+			const own = await currentDraft(path, session, about);
+			change(own);
+			keepRest(args, own, before, after);
 			await proposeEdit(session, `Change ${path}`, str(args, 'reason', true), { path, before, after }, about);
 			return proposed(`Proposed the change in ${path}.`);
 		}

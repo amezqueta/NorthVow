@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { Maximize, ZoomIn, ZoomOut } from '@lucide/svelte';
-	import { sizeFor, WIDTHS, type Area, type Look } from '#lib/design.ts';
+	import { HEIGHTS, sizeFor, WIDTHS, type Area, type Look } from '#lib/design.ts';
 	import {
-		alignTo, areaOf, backToFlow, bringInside, draw, follow, growText, isFree, landing, moveTo, nameOf, outlineOf, pick, placeOf, plain, read, resizeTo, setBold, setFree, setItalic, SHELL, textLook, toggleList, wayTo, type Align, type Landing, type TextLook, type Part
+		alignTo, areaOf, backToFlow, bringInside, draw, follow, growText, isFree, landing, moveTo, nameOf, pick, placeOf, plain, read, resizeTo, setBold, setFree, setItalic, SHELL, textLook, toggleList, wayTo, type Align, type Landing, type TextLook
 	} from './dom.ts';
 
 	export interface Picked {
@@ -17,20 +17,20 @@
 		look: TextLook;
 	}
 
-	let { look, path, wide = $bindable(), editable, picked = $bindable(null), marked = null, parts = $bindable([]), dragging = $bindable(false), onchange }: {
+	let { look, path, wide = $bindable(), high = $bindable(), tall = $bindable(800), editable, picked = $bindable(null), marked = null, onchange }: {
 		look: Look;
 		path: string;
 		/** Pixels wide it is seen at. */
 		wide: number;
+		/** Pixels high it is seen at, with its own scroll. null: whole. */
+		high: number | null;
+		/** The ones it is seen at now, also when it is whole. */
+		tall?: number;
 		/** false: it is only looked at. */
 		editable: boolean;
 		picked?: Picked | null;
 		/** Way to the part the AI asks about: it stays marked. */
 		marked?: number[] | null;
-		/** Its hierarchy, as it is drawn. */
-		parts?: Part[];
-		/** What is chosen is being dragged. */
-		dragging?: boolean;
 		onchange: (html: string) => void;
 	} = $props();
 
@@ -39,8 +39,11 @@
 	let width = $state(0);
 	let height = $state(0);
 	let ready = $state(false);
-	/** Pixels high of the whole design: it is seen complete, without scrolling inside. */
-	let tall = $state(800);
+	/** How far down it is, if it does not fit in its height. */
+	let scroll = $state.raw({ top: 0, all: 0 });
+	const longer = $derived(scroll.all > tall + 1);
+	/** What is chosen is being dragged. */
+	let dragging = $state(false);
 	const size = $derived({ w: wide, h: tall });
 
 	// --- View: like a map, it is dragged and zoomed ---
@@ -50,8 +53,9 @@
 	let stage: HTMLElement;
 	/** Where the person has taken it. null: as wide as it fits, in the middle. */
 	let taken = $state.raw<{ x: number; y: number; scale: number } | null>(null);
-	/** The scale stays while the width is dragged: it has to follow the pointer. */
+	/** The scale stays while the size is dragged: it has to follow the pointer. */
 	let held = $state<number | null>(null);
+	let sizing = $state<'w' | 'h' | null>(null);
 	const at = $derived.by(() => {
 		if (taken) return taken;
 		const scale = held ?? Math.max(ZOOM.min, Math.min(1, (width - 56) / wide));
@@ -76,7 +80,10 @@
 		taken = { scale: to, x: (width - wide * to) / 2, y: (height - tall * to) / 2 };
 	}
 	/** Another design starts as wide as it fits. */
-	export const recenter = () => (taken = null);
+	export function recenter() {
+		taken = null;
+		if (ready && page()) page().scrollTop = 0;
+	}
 
 	let panning = $state(false);
 	function onpan(e: PointerEvent) {
@@ -112,12 +119,30 @@
 		if (hidden(x, w, width) || hidden(y, h, height)) take(at.x + (hidden(x, w, width) ? (width - w) / 2 - x : 0), at.y + (hidden(y, h, height) ? Math.max(20, (height - h) / 2) - y : 0));
 	}
 
-	/** Measured from the height of its screen: what is as tall as the screen would grow with each measure. */
+	/** Whole, it is measured from the height of its screen: what is as tall as the screen would grow with each measure. */
 	function spread() {
 		if (!ready) return;
+		if (high !== null) {
+			tall = high;
+			iframe.style.height = `${tall}px`;
+			scrolled();
+			return;
+		}
 		iframe.style.height = `${sizeFor(wide).h}px`;
 		tall = Math.min(20_000, Math.max(sizeFor(wide).h, frame().documentElement.scrollHeight));
 		iframe.style.height = `${tall}px`;
+		scrolled();
+	}
+	const page = () => frame().scrollingElement as HTMLElement;
+	const scrolled = () => (scroll = { top: page().scrollTop, all: page().scrollHeight });
+	/** Goes through the design inside its height. Returns whether it moved. */
+	function roll(by: number): boolean {
+		const from = page().scrollTop;
+		page().scrollTop += by;
+		scrolled();
+		hover = null;
+		if (el || asked) measure();
+		return page().scrollTop !== from;
 	}
 
 	const frame = () => iframe.contentDocument!;
@@ -143,11 +168,10 @@
 			hover = line = null;
 			select(way && editable ? (follow(frame(), way) as HTMLElement | null) : null);
 			spread();
-			parts = outlineOf(frame());
 		});
 	});
 	$effect(() => {
-		void wide;
+		void [wide, high];
 		if (ready) untrack(spread);
 	});
 	$effect(() => {
@@ -166,14 +190,6 @@
 		void size;
 		if (ready) void tick().then(measure);
 	});
-
-	/** The look that is being tried, before keeping it. */
-	export function tryCss(css: string) {
-		const style = frame().querySelector('[data-shared-look]');
-		if (style) style.textContent = css;
-		spread();
-		measure();
-	}
 
 	function select(next: HTMLElement | null) {
 		if (next !== el) writing = null;
@@ -196,7 +212,6 @@
 		measure();
 		const html = read(frame(), path);
 		if (html === look.html) return;
-		parts = outlineOf(frame());
 		drawn = { css: look.css, html };
 		onchange(html);
 	}
@@ -272,33 +287,57 @@
 		done();
 	}
 
-	// --- Width ---
+	// --- Width and height ---
 
 	export const setWidth = (to: number) => (wide = Math.round(Math.min(WIDTHS.max, Math.max(WIDTHS.min, to))));
-	/** Drags the width, from the edge or from its control. While it is centered, the other edge moves as much. */
-	export function dragWidth(e: PointerEvent, ended?: (moved: boolean) => void) {
+	export const setHeight = (to: number | null) => (high = to === null ? null : Math.round(Math.min(HEIGHTS.max, Math.max(HEIGHTS.min, to))));
+	export const dragWidth = (e: PointerEvent, ended?: (moved: boolean) => void) => drag(e, false, ended);
+	export const dragHeight = (e: PointerEvent, ended?: (moved: boolean) => void) => drag(e, true, ended);
+	/** Drags a size, from the edge or from its control. While it is centered, the other edge moves as much. */
+	function drag(e: PointerEvent, down: boolean, ended?: (moved: boolean) => void) {
 		if (e.button) return;
 		e.stopPropagation();
 		const grip = e.currentTarget as HTMLElement;
-		const [from, start, by] = [e.clientX, wide, (taken ? 1 : 2) / scale];
+		const along = (m: PointerEvent) => (down ? m.clientY : m.clientX);
+		// A design that does not fit starts at the top: only its lower edge moves.
+		const [from, start, by] = [along(e), down ? tall : wide, (taken || (down && tall * scale > height - 32) ? 1 : 2) / scale];
 		let moved = false;
 		const move = (m: PointerEvent) => {
-			if (!moved && Math.abs(m.clientX - from) < 3) return;
+			if (!moved && Math.abs(along(m) - from) < 3) return;
 			if (!moved) {
 				moved = true;
 				held = scale;
+				sizing = down ? 'h' : 'w';
 				grip.setPointerCapture(e.pointerId);
 			}
-			setWidth(start + (m.clientX - from) * by);
+			const to = start + (along(m) - from) * by;
+			if (down) setHeight(to);
+			else setWidth(to);
 		};
 		const end = () => {
-			held = null;
+			held = sizing = null;
 			for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, end);
 			window.removeEventListener('pointermove', move);
 			ended?.(moved);
 		};
 		window.addEventListener('pointermove', move);
 		for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, end);
+	}
+
+	function onrail(e: PointerEvent) {
+		if (e.button) return;
+		e.stopPropagation();
+		e.preventDefault();
+		const rail = e.currentTarget as HTMLElement;
+		rail.setPointerCapture(e.pointerId);
+		const box = rail.getBoundingClientRect();
+		// The point pressed goes to the middle of what is seen.
+		const go = (m: PointerEvent) => roll(((m.clientY - box.top) / box.height) * scroll.all - tall / 2 - scroll.top);
+		if (!(e.target as Element).closest('i')) go(e);
+		const [from, start] = [e.clientY, scroll.top];
+		const move = (m: PointerEvent) => void roll(start + ((m.clientY - from) / box.height) * scroll.all - scroll.top);
+		rail.addEventListener('pointermove', move);
+		rail.addEventListener('lostpointercapture', () => rail.removeEventListener('pointermove', move), { once: true });
 	}
 
 	// --- Mouse ---
@@ -362,8 +401,10 @@
 		else if (grab.free) moveTo(target, Math.round(grab.left + dx), Math.round(grab.top + dy));
 		else {
 			const r = stage.getBoundingClientRect();
-			const near = e.clientY < r.top + 30 ? 12 : e.clientY > r.bottom - 30 ? -12 : 0;
-			if (near) take(at.x, at.y + near);
+			const f = iframe.getBoundingClientRect();
+			// Near the edge of what is seen, the design goes on inside its height and, at its end, the canvas.
+			const near = e.clientY < Math.max(r.top, f.top) + 30 ? 12 : e.clientY > Math.min(r.bottom, f.bottom) - 30 ? -12 : 0;
+			if (near && !roll(-near) && (e.clientY < r.top + 30 || e.clientY > r.bottom - 30)) take(at.x, at.y + near);
 			spot = landing(frame(), target, x, y);
 			line = spot.line;
 		}
@@ -405,6 +446,12 @@
 		const onwheel = (e: WheelEvent) => {
 			e.preventDefault();
 			const by = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : 1);
+			const over = iframe.getBoundingClientRect();
+			const inside = e.clientX >= over.left && e.clientX <= over.right && e.clientY >= over.top && e.clientY <= over.bottom;
+			if (!e.shiftKey && !e.ctrlKey && !e.metaKey && inside && longer) {
+				roll(by / scale);
+				return;
+			}
 			if (!e.shiftKey) {
 				const r = stage.getBoundingClientRect();
 				zoom(scale * Math.exp(-Math.max(-200, Math.min(200, by)) * 0.0015), e.clientX - r.left, e.clientY - r.top);
@@ -419,6 +466,7 @@
 				inner = inner.parentElement;
 			}
 			if (inner && inner !== frame().body && inner !== frame().documentElement) inner.scrollBy(0, by);
+			else roll(by / scale);
 			hover = null;
 			if (el || asked) measure();
 		};
@@ -431,7 +479,7 @@
 	<div class={['mark', kind]} style:left={`${a.x * scale}px`} style:top={`${a.y * scale}px`} style:width={`${a.w * scale}px`} style:height={`${a.h * scale}px`}></div>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions (the hierarchy and the zoom buttons do the same with the keyboard) -->
+<!-- svelte-ignore a11y_no_static_element_interactions (the code bar and the zoom buttons do the same with the keyboard) -->
 <div class={['stage', { panning }]} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height} onpointerdown={onpan}>
 	<div class="screen" style:transform={`translate(${at.x}px, ${at.y}px)`} style:width={`${size.w * scale}px`} style:height={`${size.h * scale}px`}>
 		<!-- allow-same-origin without allow-scripts: the app can read it and nothing inside can run. -->
@@ -472,7 +520,13 @@
 			{/if}
 		</div>
 		<!-- svelte-ignore a11y_no_static_element_interactions (the width in the header does the same with the keyboard) -->
-		<div class={['edge', { held: held !== null }]} title="Drag to change the width" onpointerdown={(e) => { e.preventDefault(); dragWidth(e); }}></div>
+		<div class={['edge', { held: sizing === 'w' }]} title="Drag to change the width" onpointerdown={(e) => { e.preventDefault(); dragWidth(e); }}></div>
+		<!-- svelte-ignore a11y_no_static_element_interactions (the height in the header does the same with the keyboard) -->
+		<div class={['edge', 'low', { held: sizing === 'h' }]} title="Drag to change the height" onpointerdown={(e) => { e.preventDefault(); dragHeight(e); }}></div>
+		{#if longer}
+			<!-- svelte-ignore a11y_no_static_element_interactions (the wheel does the same) -->
+			<div class="rail" title="Drag to scroll the design" onpointerdown={onrail}><i style:top={`${(scroll.top / scroll.all) * 100}%`} style:height={`${(tall / scroll.all) * 100}%`}></i></div>
+		{/if}
 	</div>
 	<div class="zoom" role="group" aria-label="Zoom" title="Drag empty space to move · scroll to zoom" onpointerdown={(e) => e.stopPropagation()}>
 		<button aria-label="Zoom out" title="Zoom out" disabled={scale <= ZOOM.min} onclick={() => stepZoom(-1)}><ZoomOut size={15} /></button>
@@ -497,6 +551,11 @@
 	.zoom span { min-width: 38px; text-align: center; font: 12px var(--mono); }
 	.edge { position: absolute; inset: 0 -20px 0 auto; width: 20px; cursor: ew-resize; touch-action: none; }
 	.edge::after { content: ''; position: absolute; top: 50%; left: 7px; width: 5px; height: 46px; margin-top: -23px; background: var(--border-strong); border-radius: 3px; }
+	.edge.low { inset: auto 0 -20px; width: auto; height: 20px; cursor: ns-resize; }
+	.edge.low::after { top: 7px; left: 50%; width: 46px; height: 5px; margin: 0 0 0 -23px; }
+	.rail { position: absolute; inset: 0 0 0 auto; width: 12px; cursor: default; touch-action: none; }
+	.rail i { position: absolute; right: 2px; width: 6px; min-height: 24px; background: var(--border-strong); border-radius: 3px; opacity: 0.85; }
+	.rail:hover i { background: var(--accent); }
 	.edge:hover::after, .edge.held::after { background: var(--accent); }
 	.mark { position: absolute; pointer-events: none; }
 	.hover { outline: 1px solid var(--accent); }

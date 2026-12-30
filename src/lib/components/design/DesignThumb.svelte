@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { api } from '#lib/api.ts';
-	import { sizeOf } from '#lib/design.ts';
+	import { sizeOf, type Look } from '#lib/design.ts';
 	import { still, tidy } from './dom.ts';
 
-	/** version: changes when the file changes, to read it again. */
-	let { path, version }: { path: string; version: unknown } = $props();
+	/** version: changes when the file changes, to read it again. css: the shared look, while it is being changed. */
+	let { path, version, css = null }: { path: string; version: unknown; css?: string | null } = $props();
 
 	let width = $state(0);
-	let page = $state('');
+	let look = $state.raw<Look | null>(null);
+	const page = $derived(look ? still(css === null ? look : { html: look.html, css }) : '');
 	let size = $state(sizeOf(null));
 
 	$effect(() => {
@@ -15,10 +16,10 @@
 		let alive = true;
 		api.design(path).then((d) => {
 			// A design that is only a proposal yet is seen as it was proposed.
-			const look = d.html ? { html: d.html, css: d.css } : d.drafts.at(-1);
-			if (!alive || !look) return;
-			size = sizeOf(tidy(look.html, path).size);
-			page = still(look);
+			const next = d.html ? { html: d.html, css: d.css } : d.drafts.at(-1);
+			if (!alive || !next) return;
+			size = sizeOf(tidy(next.html, path).size);
+			look = next;
 		}, () => {});
 		return () => (alive = false);
 	});

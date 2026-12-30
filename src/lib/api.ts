@@ -1,6 +1,6 @@
 import type { Brief } from './brief.ts';
 import type { Reads, ReadsInfo } from './code.ts';
-import type { DesignAnswer, DesignDraft, DesignFile, DesignWaiting, Look } from './design.ts';
+import type { DesignAnswer, DesignDraft, DesignFile, DesignWaiting, Look, Style } from './design.ts';
 import type { FolderList, Projects } from './projects.ts';
 import type { Animations, ServerInfo, Settings } from './settings.ts';
 import type { Entry, EntryKind } from './entries.ts';
@@ -62,6 +62,9 @@ export const api = {
 	},
 	sketch: (path: string, text: string, signal: AbortSignal) => request<{ svg: string }>('POST', '/api/sketch', { path, request: text }, signal),
 	design: (path: string) => request<DesignFile>('GET', `/api/design?path=${q(path)}`),
+	style: () => request<Style>('GET', '/api/design/style'),
+	/** was: what it said before, so as not to write over another change. */
+	saveStyle: (css: string, was: string) => request<Style>('PUT', '/api/design/style', { css, was }),
 	designsWaiting: () => request<DesignWaiting[]>('GET', '/api/design'),
 	/** part: the design carries a marked element and only that one is returned. */
 	askDesign: (path: string, body: Look & { request: string; width: number; part: boolean; follows?: { request: string; question?: string }; again?: boolean }, signal: AbortSignal) =>

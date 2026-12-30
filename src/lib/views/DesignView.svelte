@@ -1,18 +1,17 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
 	import { onDestroy, onMount, untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
-	import { AArrowDown, AArrowUp, Bold, ChevronDown, ChevronRight, Code, Copy, CornerLeftUp, GripVertical, Italic, List, ListTree, MessageSquare, MessageSquareQuote, Palette, Redo2, Sparkles, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Undo2, X } from '@lucide/svelte';
+	import { AArrowDown, AArrowUp, Bold, ChevronRight, Code, Copy, CornerLeftUp, Italic, List, MessageSquare, MessageSquareQuote, Redo2, Sparkles, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import DesignCanvas, { type Picked } from '#lib/components/design/DesignCanvas.svelte';
 	import CodeBar from '#lib/components/design/CodeBar.svelte';
 	import ProposalCard from '#lib/components/design/ProposalCard.svelte';
-	import WidthControl from '#lib/components/design/WidthControl.svelte';
-	import { applied, isBlank, markPart, partOf, replacePart, takeAsked, tidy, withSize, type Part } from '#lib/components/design/dom.ts';
+	import SizeControl from '#lib/components/design/SizeControl.svelte';
+	import { applied, isBlank, markPart, partOf, replacePart, takeAsked, tidy, withSize } from '#lib/components/design/dom.ts';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { errorMessage, parentOf } from '#lib/components/pages/util.ts';
-	import { cleanCss, hexColor, readTokens, setToken, sizeFor, sizeOf, STARTER_CSS, tokenLabel, type DesignAnswer, type DesignDraft, type DesignNote, type Look } from '#lib/design.ts';
+	import { cleanCss, HEIGHTS, HIGH, sizeFor, sizeOf, STANDARD, STARTER_CSS, TALL, WIDTHS, type DesignAnswer, type DesignDraft, type DesignNote, type Look } from '#lib/design.ts';
 	import { mapPage } from '#lib/doc.ts';
 	import { spansOf } from '#lib/markup.ts';
 	import { appear } from '#lib/state/motion.svelte.ts';
@@ -66,31 +65,14 @@
 
 	/** Pixels wide it is seen at, with a proposal in view too. Looking does not change the design. */
 	let wide = $state(sizeOf(null).w);
+	/** Pixels high it is seen at, with its own scroll. null: whole. */
+	let high = $state<number | null>(HIGH);
+	let tall = $state(HIGH);
 	let picked = $state<Picked | null>(null);
 	let canvas = $state<DesignCanvas>();
-	let styling = $state(false);
 	/** The code bar is open. */
 	let coding = $state(false);
 	let code = $state<CodeBar>();
-	let width = $state(0);
-	let parts = $state.raw<Part[]>([]);
-	/** null: the person has not said, so it is there if it fits. */
-	let listing = $state<boolean | null>(null);
-	const listed = $derived(listing ?? width >= 940);
-	/** The panel stays, without its list. */
-	let folded = $state(false);
-	let dragging = $state(false);
-	/** Folded parts, by their way. */
-	const closed = new SvelteSet<string>();
-	const rows = $derived.by(() => {
-		let under = Infinity;
-		return parts.filter((p) => {
-			if (p.depth > under) return false;
-			under = p.kids && closed.has(p.way.join()) ? p.depth : Infinity;
-			return true;
-		});
-	});
-	const fold = (id: string) => closed.delete(id) || closed.add(id);
 	let saving = $state(false);
 	/** The AI answers in the chat about this design: what is changed by hand meanwhile would not be in what it draws. */
 	const asking = $derived(chat.running?.design === path);
@@ -100,7 +82,6 @@
 	/** An answer given in Questions is redoing it. */
 	const answered = $derived(answers.list.some((r) => r.path === path && r.state === 'working'));
 	const busy = $derived(asking || redoing !== null || saving || sketching.since !== null);
-	const tokens = $derived(readTokens(now?.css ?? ''));
 
 	// --- Reading ---
 
@@ -122,9 +103,9 @@
 			opened = target;
 			loaded = lossy = before = theirs = false;
 			clash = null;
-			closed.clear();
 			canvas?.recenter();
 			wide = sizeOf(null).w;
+			high = HIGH;
 			steps = [];
 			at = -1;
 			kept = picked = null;
@@ -187,14 +168,6 @@
 	}
 	const undo = () => { code?.flush(); if (at > 0 && !proposal) at--; };
 	const redo = () => { if (at < steps.length - 1 && !proposal) at++; };
-
-	function token(name: string, value: string, keep: boolean) {
-		if (!now) return;
-		const css = setToken(now.css, name, cleanCss(value));
-		if (keep) {
-			if (css !== now.css) step({ ...now, css });
-		} else canvas?.tryCss(css);
-	}
 
 	/** accepted: the proposal that is decided with it. */
 	async function save(accepted?: string): Promise<boolean> {
@@ -404,7 +377,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="design" bind:clientWidth={width}>
+<div class="design">
 	<header>
 		<h1>Design</h1>
 		<nav aria-label="Location">
@@ -412,14 +385,14 @@
 		</nav>
 		{#if drafts.length}<span class="chip">{drafts.length} {drafts.length === 1 ? 'proposal' : 'proposals'} waiting</span>{/if}
 		{#if shown}
-			<WidthControl {wide} set={(to) => canvas?.setWidth(to)} drag={(e, ended) => canvas?.dragWidth(e, ended)} />
+			<SizeControl name="width" value={wide} limits={WIDTHS} options={STANDARD.map((s) => ({ label: s.label, size: s.w }))} set={(to) => canvas?.setWidth(to!)} drag={(e, ended) => canvas?.dragWidth(e, ended)} />
+			<SizeControl name="height" value={tall} whole={high === null} limits={HEIGHTS} options={TALL.map((s) => ({ label: s.label, size: s.h }))} set={(to) => canvas?.setHeight(to)} drag={(e, ended) => canvas?.dragHeight(e, ended)} />
 		{/if}
-		{#if shown}<button class="btn" title="The sections and blocks of the design" aria-pressed={listed} onclick={() => (listing = !listed)}><ListTree size={15} /> Hierarchy</button>
+		{#if shown}
 			<button class="btn" title="The HTML and CSS of the file, to see and change them" aria-pressed={coding} onclick={() => (coding = !coding)}><Code size={15} /> Code</button>{/if}
 		{#if now}
 			<button class="btn icon" aria-label={at > 0 ? `Undo, ${at} left` : 'Undo'} title="Undo (Ctrl+Z)" disabled={at < 1 || !!proposal} onclick={undo}><Undo2 size={15} />{#if at > 0}<small>{at}</small>{/if}</button>
 			<button class="btn icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={at >= steps.length - 1 || !!proposal} onclick={redo}><Redo2 size={15} /></button>
-			<button class="btn icon" aria-label="Palette" title="Palette: colors and type of all the designs" aria-pressed={styling} onclick={() => (styling = !styling)}><Palette size={15} /></button>
 			<button class="btn primary" disabled={!dirty || saving || !!proposal} title="Ctrl+S" onclick={() => save()}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
 		{/if}
 	</header>
@@ -435,29 +408,6 @@
 	{#if error}<div class="pg-notice danger" role="alert"><p>The design could not be opened: {error}</p><button class="btn" onclick={() => load(path)}>Retry</button></div>{/if}
 
 	<div class="body">
-		{#if shown && listed}
-			<aside class={['parts', { folded }]} aria-label="Hierarchy">
-				<div class="side-head">
-					<button class="fold box" aria-expanded={!folded} aria-label="Fold the hierarchy panel" title={folded ? 'Unfold' : 'Fold'} onclick={() => (folded = !folded)}><ChevronDown size={13} /></button>
-					{#if !folded}<h2>Hierarchy</h2>{/if}
-				</div>
-				{#if !folded}
-					<ul>
-						{#each rows as part (part.way.join())}
-							{const id = $derived(part.way.join())}
-							{const current = $derived(picked?.way.join() === id)}
-							<li class={{ current, dragged: current && dragging }} style:padding-left={`${part.depth * 14}px`}>
-								{#if part.kids}<button class="fold" aria-expanded={!closed.has(id)} aria-label={`Fold ${part.name}`} onclick={() => fold(id)}><ChevronDown size={12} /></button>
-								{:else if current && dragging}<GripVertical size={13} aria-hidden="true" />{:else}<span class="gap"></span>{/if}
-								<button class="part" title={part.name} aria-current={current ? 'true' : undefined} onclick={() => canvas?.show(part.way)}>{part.name}</button>
-								{#if part.kids && closed.has(id)}<span class="badge">{part.kids}</span>{/if}
-							</li>
-						{:else}<li class="none">There is nothing in it yet.</li>{/each}
-					</ul>
-				{/if}
-			</aside>
-		{/if}
-
 		<div class="stage">
 			{#if shown}
 				<div class="over">
@@ -491,8 +441,8 @@
 						</div>
 					{/if}
 				</div>
-				<DesignCanvas bind:this={canvas} look={shown} {path} bind:wide editable={!proposal && !asking && !theirs} marked={proposal && !before ? viewed?.note?.way : null} bind:picked bind:parts bind:dragging onchange={(html) => now && step({ ...now, html })} />
-				{#if !proposal && !theirs}<p class="hint">Drag to move · edges resize · double click edits text · arrows move · Del removes · empty space pans</p>{/if}
+				<DesignCanvas bind:this={canvas} look={shown} {path} bind:wide bind:high bind:tall editable={!proposal && !asking && !theirs} marked={proposal && !before ? viewed?.note?.way : null} bind:picked onchange={(html) => now && step({ ...now, html })} />
+				{#if !proposal && !theirs}<p class="hint">Drag to move · edges resize · double click edits text · arrows move · Del removes · empty space pans · Ctrl and the wheel zoom</p>{/if}
 				{#if coding}
 					<CodeBar
 						bind:this={code} look={shown} {path} editable={!proposal && !asking && !theirs && !!now} way={picked?.way ?? null}
@@ -504,35 +454,20 @@
 			{:else}<div class="blank">{#if !error}<p role="status">Loading…</p>{/if}</div>{/if}
 		</div>
 
-		<aside class="pane" aria-label={styling && now && !proposal ? 'Palette' : 'AI proposals'}>
-			{#if styling && now && !proposal}
-				<div class="side-head"><h2>Palette</h2><button class="fold" aria-label="Close" onclick={() => (styling = false)}><X size={14} /></button></div>
-				<div class="look">
-					<p>All the designs of the project use it.</p>
-					{#each tokens as t (t.name)}
-						{const color = $derived(hexColor(t.value))}
-						<label>
-							<span>{tokenLabel(t.name)}</span>
-							{#if color}<input type="color" value={color} oninput={(e) => token(t.name, e.currentTarget.value, false)} onchange={(e) => token(t.name, e.currentTarget.value, true)} />
-							{:else}<input class="input" value={t.value} onchange={(e) => token(t.name, e.currentTarget.value, true)} />{/if}
-						</label>
-					{:else}<p>design.css has no variables in ":root".</p>{/each}
-				</div>
-			{:else}
-				<div class="side-head quiet"><h2>AI proposals</h2></div>
-				<div class="proposals">
-					{#if drawing || answered}<div class="preparing flowing" role="status" in:appear><div><span class={['src', { chat: drawing }]}>{drawing ? 'Chat' : 'Questions'}</span> <span class="scope">{(drawing && (proposal ? viewed?.part?.name : picked?.name)) || 'Whole design'}</span></div><p>Preparing… It may take a couple of minutes.</p></div>{/if}
-					{#each drafts as d (d.id)}
-						<ProposalCard
-							draft={d} look={looks.get(d.id)!} {now} {path} {wide} settled={() => settled.has(d.id)} current={current === d.id} comparing={before} {busy} answering={redoing === d.id}
-							onview={() => view(current === d.id ? null : d.id)} onretry={() => void retry(d)} onaccept={() => accept(d)} ondiscard={() => discard(d)}
-							oncompare={() => { if (current !== d.id) view(d.id); else before = !before; }}
-							onanswer={(text) => void answerTo(d, text)} onstop={() => sketching.stop()}
-						/>
-					{/each}
-					{#if !drafts.length && !drawing && !answered}<p class="quiet">Nothing is waiting. What you ask for in the chat appears here before it is saved.</p>{/if}
-				</div>
-			{/if}
+		<aside class="pane" aria-label="AI proposals">
+			<h2 class="quiet">AI proposals</h2>
+			<div class="proposals">
+				{#if drawing || answered}<div class="preparing flowing" role="status" in:appear><div><span class={['src', { chat: drawing }]}>{drawing ? 'Chat' : 'Questions'}</span> <span class="scope">{(drawing && (proposal ? viewed?.part?.name : picked?.name)) || 'Whole design'}</span></div><p>Preparing… It may take a couple of minutes.</p></div>{/if}
+				{#each drafts as d (d.id)}
+					<ProposalCard
+						draft={d} look={looks.get(d.id)!} {now} {path} {wide} settled={() => settled.has(d.id)} current={current === d.id} comparing={before} {busy} answering={redoing === d.id}
+						onview={() => view(current === d.id ? null : d.id)} onretry={() => void retry(d)} onaccept={() => accept(d)} ondiscard={() => discard(d)}
+						oncompare={() => { if (current !== d.id) view(d.id); else before = !before; }}
+						onanswer={(text) => void answerTo(d, text)} onstop={() => sketching.stop()}
+					/>
+				{/each}
+				{#if !drafts.length && !drawing && !answered}<p class="quiet">Nothing is waiting. What you ask for in the chat appears here before it is saved.</p>{/if}
+			</div>
 			{#if lossy}<div class="note"><TriangleAlert size={14} aria-hidden="true" /><span>{path.split('/').at(-1)} has parts that a design cannot have, such as scripts. They are not shown, and saving removes them.</span></div>{/if}
 			{#if problem}<p class="error-text" role="alert">{problem}</p>{/if}
 			{#if loaded && shown}
@@ -562,26 +497,7 @@
 	.clash p { flex: 1 1 200px; }
 
 	.body { flex: 1; min-height: 0; display: flex; }
-	.side-head { display: flex; align-items: center; gap: 6px; }
-	h2 { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
-	.fold { flex: none; display: grid; place-items: center; width: 18px; height: 22px; padding: 0; color: var(--text-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
-	.fold:hover { color: var(--text); background: var(--bg-hover); }
-	.fold.box { width: 24px; height: 24px; border: 1px solid var(--border); }
-	.fold[aria-expanded='false'] { color: var(--accent-text); }
-	.fold[aria-expanded='false'] > :global(svg) { transform: rotate(-90deg); }
-
-	.parts { flex: none; width: 212px; overflow-y: auto; padding: 12px 10px; font-size: 13px; background: var(--bg-panel); border-right: 1px solid var(--border); }
-	.parts.folded { width: 45px; }
-	.parts ul { margin: 10px 0 0; padding: 0; list-style: none; }
-	.parts li { display: flex; align-items: center; gap: 4px; min-width: 0; padding-right: 6px; border: 1px solid transparent; border-radius: var(--radius-sm); }
-	.parts li:hover { background: var(--bg-hover); }
-	.parts li.current { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-	.parts li.dragged { background: none; border: 1px dashed var(--border-strong); box-shadow: none; }
-	.parts li > :global(svg), .gap { flex: none; width: 18px; }
-	.part { flex: 1; min-width: 0; min-height: 28px; padding: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); background: none; border: 0; cursor: pointer; }
-	.current .part { color: var(--accent-text); }
-	.badge { padding: 0 6px; font: 11px/16px var(--mono); color: var(--text-dim); border: 1px solid var(--border); border-radius: 999px; }
-
+	h2 { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
 	.stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 	/* Always the same height: choosing something does not move the design. */
 	.over { flex: none; display: flex; align-items: center; justify-content: safe center; height: 54px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
@@ -612,10 +528,6 @@
 	.proposals { flex: 1 1 auto; min-height: 0; display: grid; align-content: start; gap: 9px; overflow-y: auto; }
 	.note { display: flex; gap: 7px; padding: 8px 10px; font-size: 12px; color: var(--warn); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 	.note > :global(svg) { flex: none; margin-top: 2px; }
-	.look p { margin-bottom: 8px; color: var(--text-dim); }
-	.look label { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; }
-	.look .input { width: 130px; min-height: 30px; padding: 3px 8px; }
-	.look input[type='color'] { width: 44px; height: 28px; padding: 2px; background: none; border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer; }
 	.ask { justify-content: center; min-width: 0; margin-top: auto; }
 	.ask > :global(svg) { flex: none; }
 	.ask span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -623,11 +535,8 @@
 	/* With little room, what is asked goes below the design. */
 	@container panel (max-width: 939px) {
 		h1 { display: none; }
-		.body { display: grid; grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); }
-		.parts { width: 180px; }
-		.stage { grid-column: 2; }
-		.pane { grid-column: 1 / -1; width: auto; max-height: 45cqh; border-top: 1px solid var(--border); border-left: 0; }
+		.body { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+		.pane { width: auto; max-height: 45cqh; border-top: 1px solid var(--border); border-left: 0; }
 		.pane .quiet { display: none; }
 	}
-	@container panel (max-width: 520px) { .parts { width: 130px; } }
 </style>

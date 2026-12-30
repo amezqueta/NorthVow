@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { getSection, INDEX, pageOf, setSection, splitFront, VIEWS } from '#lib/doc.ts';
-import { belongs, cleanCss, isDesign, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look } from '#lib/design.ts';
+import { belongs, cleanCss, isDesign, offLook, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look, type Style } from '#lib/design.ts';
 import { linksIn } from '#lib/markdown.ts';
-import { assertWritable, change, exclusive, readText, titleFromName, writeNow, writeText } from './files.ts';
+import { assertWritable, change, exclusive, getProject, readText, titleFromName, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
 import { resolveInside } from './paths.ts';
@@ -55,6 +55,25 @@ export async function listDrafts(): Promise<DesignWaiting[]> {
 	const drafts = Object.entries(await readDrafts());
 	const there = await Promise.all(drafts.map(([rel]) => check(rel).then(() => true, () => false)));
 	return drafts.filter((_, i) => there[i]).flatMap(([path, list]) => list.map(({ id, session, talk, at }) => ({ path, id, session, talk, at })));
+}
+
+/** The look shared by all the designs, and the ones that do not follow it, with the reason. */
+export async function readStyle(): Promise<Style> {
+	const [css, { paths }] = await Promise.all([readText(STYLE_PATH), getProject()]);
+	const off = await Promise.all(paths.filter(isDesign).map(async (p) => [p, offLook(await readText(p), css)] as const));
+	return { css, off: Object.fromEntries(off.filter((o): o is [string, string] => o[1] !== null)) };
+}
+
+/** was: what it said when the person changed it. */
+export async function saveStyle(next: string, was: string): Promise<Style> {
+	const css = cleanCss(next).trim();
+	if (!css) throw new AppError('The look is empty');
+	if (css.length > MAX) throw new AppError('The look is too large', 413);
+	await change(async () => {
+		if ((await readText(STYLE_PATH)) !== was) throw new AppError(`${STYLE_PATH} has changed since then. It is shown again as it is now: repeat the change.`, 409);
+		await writeNow(STYLE_PATH, `${css}\n`);
+	});
+	return readStyle();
 }
 
 /** What a conversation has proposed for a design and still waits. */

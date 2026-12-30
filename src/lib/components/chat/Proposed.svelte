@@ -4,6 +4,7 @@
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
 	import { pointTo } from '#lib/doc.ts';
+	import { linesLost, MANY_LINES } from '#lib/lost.ts';
 	import Diff, { changedLines } from '../pages/Diff.svelte';
 	import { changeOf, hasToBeBuilt, labelOf } from '../pages/proposals.ts';
 	import { errorMessage } from '../pages/util.ts';
@@ -17,6 +18,8 @@
 	const version = $derived(changeOf(proposal));
 	const files = $derived([...Map.groupBy(version?.edits ?? [], (e) => e.path)]);
 	const count = $derived(version?.edits.length ?? 0);
+	/** Many lines that go away are said here: the summary only shows what is new. */
+	const lost = $derived((version?.edits ?? []).reduce((n, e) => n + linesLost(e.before ?? '', e.after), 0));
 	/** What the document will say, without the marks of the format. */
 	const plain = (line: string) => project.show(line).replace(/^\s*(?:#{1,6}|[-*•]|\d+[.)])\s+/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '');
 	const summary = (edit: Proposal['edits'][number]) => {
@@ -58,6 +61,7 @@
 			{/each}
 		{:else}<p class="muted">There is no change to accept yet. Talk it over and say what you want.</p>{/each}
 	{/if}
+	{#if lost >= MANY_LINES && !done}<p class="warn">Removes {lost} lines from what is written now. Look at the change before accepting.</p>{/if}
 	<div class="foot">
 		{#if version}
 			<details>

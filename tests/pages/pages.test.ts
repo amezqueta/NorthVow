@@ -332,17 +332,27 @@ test('personalities: the prompt is the one of its document, word for word', asyn
 });
 
 test('what an answer claims: only what it states, in several languages', () => {
-	for (const t of ['Propuesto con su cierre.\n\n¿Cerramos?', 'Lo rehago con apertura y cierre:', 'He vuelto a proponer el cambio.', 'I have proposed it.', 'Ich habe es vorgeschlagen.', '提案しました。']) assert.ok(mayClaim(t) && claimsDone(t), t);
+	for (const t of ['Propuesto con su cierre.\n\n¿Cerramos?', 'Lo rehago con apertura y cierre:', 'He vuelto a proponer el cambio.', 'I have proposed it.', 'Propuse una línea entre secciones.', 'Ich habe es vorgeschlagen.', '提案しました。']) assert.ok(mayClaim(t) && claimsDone(t), t);
 	assert.deepEqual([mayClaim('Antes de proponer nada, leo las reglas.'), claimsDone('Antes de proponer nada, leo las reglas.')], [true, false], 'asked, but without a notice');
 	for (const t of ['¿Lo propongo así?', 'La idea es buena.', 'Shall I propose it?\n\n```options\nYes, propose it\n```', '']) assert.ok(!mayClaim(t), t);
 });
 
-test('gallery: designs under their folders, with the proposed ones, and without empty folders', async () => {
-	const { designTree } = await import('../../src/lib/design.ts');
+test('style: designs in a section per main folder, with the proposed ones, and without empty folders', async () => {
+	const { designSections } = await import('../../src/lib/design.ts');
 	const folder = (path: string, files: string[], children: any[] = []): any => ({ path, title: path, files: files.map((f) => ({ path: `${path}/${f}` })), children });
-	const tree = designTree(folder('', [], [folder('a', ['a.md', 'a.png'], [folder('a/b', ['b.html', 'b.md'])]), folder('c', ['c.md']), folder('d', ['d.md'])]), ['d/d.html', 'a/b/b.html']);
-	assert.deepEqual(tree.children.map((f) => [f.path, f.count, f.designs]), [['a', 1, []], ['d', 1, ['d/d.html']]]);
-	assert.deepEqual(tree.children[0].children[0].designs, ['a/b/b.html']);
+	const sections = designSections(folder('', [], [folder('a', ['a.md', 'a.png'], [folder('a/b', ['b.html', 'b.md'])]), folder('c', ['c.md']), folder('d', ['d.md'])]), ['d/d.html', 'a/b/b.html']);
+	assert.deepEqual(sections.map((f) => [f.path, f.designs]), [['a', ['a/b/b.html']], ['d', ['d/d.html']]]);
+});
+
+test('style: a design is off the look when it takes nothing from it, has its own type or more colors than shared', async () => {
+	const { offLook } = await import('../../src/lib/design.ts');
+	const css = ':root {\n  --bg: #101010;\n  --accent: #7a3fd1;\n  --font: Inter;\n}\n';
+	const page = (style: string, link = '<link rel="stylesheet" href="../../design.css">') => `<!doctype html><html><head>${link}<style>${style}</style></head><body><p>#ff0000 is only text</p></body></html>`;
+	assert.equal(offLook(page('p { color: var(--accent); background: var(--bg); border-color: #245c3c; }'), css), null);
+	assert.equal(offLook(page('p { color: #fff; box-shadow: 0 0 9px rgb(0 0 0 / 0.4); background: #7A3FD1; }'), css), null, 'neutral, see-through and shared values');
+	assert.match(offLook(page('', ''), css)!, /does not use design\.css/);
+	assert.match(offLook(page('p { font-family: Georgia, serif; }'), css)!, /own type: Georgia/);
+	assert.match(offLook(page('p { color: #a96a45; background: #7a4a2f; border-color: var(--accent); }'), css)!, /2 colors of its own/);
 });
 
 test('the code of a design leads to its elements and back', () => {

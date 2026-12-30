@@ -1,9 +1,19 @@
 <script lang="ts">
-	import { ChevronDown, MoveHorizontal } from '@lucide/svelte';
-	import { STANDARD, WIDTHS } from '#lib/design.ts';
+	import { ChevronDown, MoveHorizontal, MoveVertical } from '@lucide/svelte';
 
 	/** drag: follows the pointer. Returns whether it moved when it ends. */
-	let { wide, set, drag }: { wide: number; set: (to: number) => void; drag: (e: PointerEvent, ended: (moved: boolean) => void) => void } = $props();
+	let { name, value, whole = false, limits, options, set, drag }: {
+		name: 'width' | 'height';
+		value: number;
+		/** It is as high as the design: the number is only what it measures. */
+		whole?: boolean;
+		limits: { min: number; max: number };
+		/** The ones of the list. null: whole. */
+		options: { label: string; size: number | null }[];
+		set: (to: number | null) => void;
+		drag: (e: PointerEvent, ended: (moved: boolean) => void) => void;
+	} = $props();
+	const Icon = $derived(name === 'width' ? MoveHorizontal : MoveVertical);
 
 	let open = $state(false);
 	let typing = $state<string | null>(null);
@@ -20,7 +30,7 @@
 	}
 	function type() {
 		open = false;
-		typing = String(wide);
+		typing = String(value);
 	}
 	function typed(keep: boolean) {
 		const to = Number(typing?.replace(/[^\d.]/g, ''));
@@ -29,8 +39,8 @@
 	}
 	function onkeydown(e: KeyboardEvent) {
 		if (typing !== null) return;
-		const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-		if (by && !(e.target as Element).closest('ul')) set(wide + by * (e.shiftKey ? 100 : 10));
+		const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1, ArrowDown: -1 }[e.key];
+		if (by && !(e.target as Element).closest('ul')) set(value + by * (e.shiftKey ? 100 : 10));
 		else if (e.key === 'Escape' && open) open = false;
 		else if (e.key === 'Enter' && (e.target as Element).closest('.value')) type();
 		else return;
@@ -42,29 +52,30 @@
 <svelte:window onpointerdown={(e) => { if (open && !control.contains(e.target as Node)) open = false; }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the number inside is the slider, with its keys) -->
-<div class="width" bind:this={control} title="Drag to resize the canvas · click the number to type a width" {onpointerdown} {onkeydown}>
-	<MoveHorizontal size={14} aria-hidden="true" />
+<div class={['size', name]} bind:this={control} title={`Drag to change the ${name} of the canvas · click the number to type it`} {onpointerdown} {onkeydown}>
+	<Icon size={14} aria-hidden="true" />
 	{#if typing !== null}
 		<input
-			aria-label="Width in pixels" inputmode="numeric" bind:value={typing} {@attach (node) => { node.focus(); node.select(); }} onblur={() => typed(true)}
+			aria-label={`${name === 'width' ? 'Width' : 'Height'} in pixels`} inputmode="numeric" bind:value={typing} {@attach (node) => { node.focus(); node.select(); }} onblur={() => typed(true)}
 			onkeydown={(e) => { if (e.key === 'Enter') typed(true); else if (e.key === 'Escape') typed(false); else return; e.stopPropagation(); }}
 		/>
 	{:else}
-		<span class="value" role="slider" tabindex="0" aria-label="Width of the design" aria-valuenow={wide} aria-valuemin={WIDTHS.min} aria-valuemax={WIDTHS.max} aria-valuetext={`${wide} pixels`}>{wide}</span>
+		<span class="value" role="slider" tabindex="0" aria-label={`${name === 'width' ? 'Width' : 'Height'} of the design`} aria-valuenow={value} aria-valuemin={limits.min} aria-valuemax={limits.max} aria-valuetext={whole ? 'Whole' : `${value} pixels`}>{whole ? 'Full' : value}</span>
 	{/if}
-	<span>px</span>
+	{#if !whole || typing !== null}<span>px</span>{/if}
 	<!-- Without the pointer, which the control itself handles, it opens with the keyboard. -->
-	<button aria-label="Standard sizes" aria-expanded={open} onclick={(e) => { if (!e.detail) open = !open; }}><ChevronDown size={13} /></button>
+	<button aria-label={`Standard ${name}s`} aria-expanded={open} onclick={(e) => { if (!e.detail) open = !open; }}><ChevronDown size={13} /></button>
 	{#if open}
 		<ul>
-			{#each STANDARD as s (s.w)}<li><button aria-current={s.w === wide ? 'true' : undefined} onclick={() => { set(s.w); open = false; }}>{s.label} <span>{s.w}</span></button></li>{/each}
+			{#each options as o (o.label)}<li><button aria-current={o.size === (whole ? null : value) ? 'true' : undefined} onclick={() => { set(o.size); open = false; }}>{o.label} <span>{o.size ?? 'auto'}</span></button></li>{/each}
 		</ul>
 	{/if}
 </div>
 
 <style>
-	.width { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 10px; font: 12px var(--mono); font-variant-numeric: tabular-nums; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); cursor: ew-resize; touch-action: none; user-select: none; }
-	.width > :global(svg) { color: var(--text-dim); }
+	.size { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 10px; font: 12px var(--mono); font-variant-numeric: tabular-nums; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); cursor: ew-resize; touch-action: none; user-select: none; }
+	.height { cursor: ns-resize; }
+	.size > :global(svg) { color: var(--text-dim); }
 	.value { min-width: 4ch; padding: 3px 2px; text-align: right; border-radius: 4px; cursor: text; }
 	.value:hover { background: var(--bg-hover); }
 	input { width: 5ch; padding: 3px 2px; font: inherit; text-align: right; color: var(--text); background: var(--bg); border: 0; outline: 1px solid var(--accent); border-radius: 4px; }

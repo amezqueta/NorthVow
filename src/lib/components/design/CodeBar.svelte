@@ -2,6 +2,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { ChevronDown } from '@lucide/svelte';
 	import { cleanCss, STYLE_PATH, type Look } from '#lib/design.ts';
+	import { project } from '#lib/state/project.svelte.ts';
 	import { elementAt, linesOf } from '#lib/markup.ts';
 	import { tidy } from './dom.ts';
 
@@ -20,6 +21,50 @@
 	/** Each pause while writing is a step that can be undone. */
 	const PAUSE = 500;
 	const LINE = 20;
+
+	// --- Height, remembered for each project in this browser ---
+
+	const LEAST = 90;
+	const key = $derived(`projectbook:code:${project.info?.name}`);
+	let drawer: HTMLElement;
+	/** null: the person has not chosen it. */
+	let tall = $state<number | null>(null);
+	$effect.pre(() => {
+		try {
+			tall = Number(localStorage.getItem(key)) || null;
+		} catch {
+			// It is only a convenience.
+		}
+	});
+	function keep() {
+		try {
+			localStorage.setItem(key, String(tall));
+		} catch {
+			// It is only a convenience.
+		}
+	}
+	/** What is seen, not what was asked for: with little room it is less. */
+	const stretch = (from: number, by: number) => (tall = Math.max(LEAST, Math.min(Math.round(from + by), drawer.parentElement!.clientHeight - 160)));
+	function ongrip(e: PointerEvent) {
+		if (e.button) return;
+		e.preventDefault();
+		const grip = e.currentTarget as HTMLElement;
+		grip.setPointerCapture(e.pointerId);
+		const [from, start] = [e.clientY, drawer.offsetHeight];
+		const move = (m: PointerEvent) => void stretch(start, from - m.clientY);
+		grip.addEventListener('pointermove', move);
+		grip.addEventListener('lostpointercapture', () => {
+			grip.removeEventListener('pointermove', move);
+			keep();
+		}, { once: true });
+	}
+	function ongripkey(e: KeyboardEvent) {
+		const by = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+		if (!by) return;
+		e.preventDefault();
+		stretch(drawer.offsetHeight, by * (e.shiftKey ? 100 : 20));
+		keep();
+	}
 
 	let tab = $state<'html' | 'css'>('html');
 	const says = $derived(look[tab]);
@@ -84,7 +129,9 @@
 	}
 </script>
 
-<section class="drawer" aria-label="Code of the design">
+<section class="drawer" aria-label="Code of the design" bind:this={drawer} style:height={tall ? `min(${tall}px, calc(100% - 160px))` : null}>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a movable separator is a control) -->
+	<div class="grip" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the code bar" title="Drag to change the height of the code bar" onpointerdown={ongrip} onkeydown={ongripkey}></div>
 	<div class="head">
 		<button class="fold" aria-expanded="true" aria-label="Fold the code bar" title="Fold" onclick={onclose}><ChevronDown size={14} /></button>
 		<span class="file">{tab === 'css' ? STYLE_PATH : path.split('/').at(-1)}</span>
@@ -108,7 +155,11 @@
 </section>
 
 <style>
-	.drawer { flex: none; display: flex; flex-direction: column; height: min(224px, 45%); min-width: 0; background: var(--bg-panel); border-top: 1px solid var(--border-strong); }
+	.grip { position: absolute; top: -5px; left: 0; right: 0; z-index: 5; height: 10px; cursor: ns-resize; touch-action: none; }
+	.grip::after { content: ''; position: absolute; top: 3px; left: calc(50% - 24px); width: 48px; height: 4px; background: var(--border-strong); border-radius: 2px; }
+	.grip:is(:hover, :active, :focus-visible)::after { background: var(--accent); }
+	.grip:focus-visible { outline: none; }
+	.drawer { position: relative; flex: none; display: flex; flex-direction: column; height: min(224px, 45%); min-height: 90px; min-width: 0; background: var(--bg-panel); border-top: 1px solid var(--border-strong); }
 	.head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 37px; padding: 4px 14px; font-size: 12px; border-bottom: 1px solid var(--border); }
 	.file { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }

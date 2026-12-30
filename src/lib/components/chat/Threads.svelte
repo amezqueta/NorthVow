@@ -7,6 +7,31 @@
 	/** Thread about to be deleted. */
 	let confirming = $state<string | null>(null);
 
+	const SORTS = { recent: 'Recent', oldest: 'Oldest', waiting: 'Most waiting' };
+	const KEY = 'projectbook:threads';
+	/** How the person looks at them, remembered in this browser. */
+	let only = $state(false);
+	let sort = $state<keyof typeof SORTS>('recent');
+	try {
+		const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+		only = kept.only === true;
+		if (kept.sort in SORTS) sort = kept.sort;
+	} catch {
+		// It is only a convenience.
+	}
+	function keep() {
+		try {
+			localStorage.setItem(KEY, JSON.stringify({ only, sort }));
+		} catch {
+			// It is only a convenience.
+		}
+	}
+	/** The most recent first, as they come. */
+	const listed = $derived.by(() => {
+		const list = only ? chat.sessions.filter((s) => chat.waitsIn(s.id)) : chat.sessions;
+		return sort === 'oldest' ? list.toReversed() : sort === 'waiting' ? list.toSorted((a, b) => chat.waitsIn(b.id) - chat.waitsIn(a.id)) : list;
+	});
+
 	const today = new Date().toDateString();
 	const when = (at: string) => {
 		const date = new Date(at);
@@ -14,13 +39,23 @@
 	};
 </script>
 
+<div class="threads">
+{#if chat.sessions.length}
+	<div class="bar">
+		<div class="show" role="group" aria-label="Which threads">
+			<button aria-pressed={!only} onclick={() => { only = false; keep(); }}>All</button>
+			<button aria-pressed={only} title="Only the ones with something to decide" onclick={() => { only = true; keep(); }}>Waiting</button>
+		</div>
+		<label>Sort <select bind:value={sort} onchange={keep}>{#each Object.entries(SORTS) as [id, name] (id)}<option value={id}>{name}</option>{/each}</select></label>
+	</div>
+{/if}
 <ul aria-label="Threads">
-	{#each chat.sessions as s (s.id)}
+	{#each listed as s (s.id)}
 		{const count = $derived(chat.waitsIn(s.id))}
 		{const answering = $derived(chat.running?.sessionId === s.id)}
 		<li class={{ waits: count }}>
 			<button class="thread" aria-current={s.id === chat.current?.id ? 'true' : undefined} title={s.title} onclick={() => chat.open(s.id)}>
-				<span class="title"><Origin session={s} size={15} /><b>{s.title}</b></span>
+				<span class="title"><Origin session={s} size={15} done={chat.resolved(s)} /><b>{s.title}</b></span>
 				<small>{(s.by ?? personalityOf(s.personality) ?? STANDARD).name} · {when(s.updatedAt)}</small>
 			</button>
 			{#if answering}<span class="state" role="status">Answering…</span>
@@ -37,11 +72,20 @@
 				</div>
 			{/if}
 		</li>
-	{:else}<li class="none">{chat.loading ? 'Loading threads…' : 'There are no threads yet.'}</li>{/each}
+	{:else}<li class="none">{chat.loading ? 'Loading threads…' : chat.sessions.length ? 'Nothing waits for you in any thread.' : 'There are no threads yet.'}</li>{/each}
 </ul>
+</div>
 
 <style>
-	ul { grid-area: messages; display: grid; align-content: start; gap: 10px; min-height: 0; margin: 0; padding: 16px 20px; overflow-y: auto; list-style: none; }
+	.threads { grid-area: messages; display: flex; flex-direction: column; min-height: 0; }
+	.bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 20px 0; font-size: 13px; }
+	.show { display: flex; gap: 6px; }
+	.show button { padding: 4px 12px; font-size: 13px; color: var(--text-dim); background: none; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+	.show button:hover { border-color: var(--border-strong); }
+	.show button[aria-pressed='true'] { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent-strong); }
+	label { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
+	select { padding: 5px 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+	ul { flex: 1; display: grid; align-content: start; gap: 10px; min-height: 0; margin: 0; padding: 16px 20px; overflow-y: auto; list-style: none; }
 	li { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; padding-right: 8px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); }
 	li:hover { border-color: var(--border-strong); }
 	li.waits { border-color: var(--accent); }

@@ -25,6 +25,10 @@ export const STANDARD: Pick<Size, 'label' | 'w'>[] = [...SIZES.toReversed(), { l
 export const sizeOf = (id: string | null | undefined): Size => SIZES.find((s) => s.id === id) ?? SIZES[0];
 
 export const WIDTHS = { min: 320, max: 2560 };
+/** The heights that are chosen from the list. null: as high as the design, which is seen whole. */
+export const HEIGHTS = { min: 240, max: 5000 };
+export const TALL: { label: string; h: number | null }[] = [{ label: 'Short', h: 640 }, { label: 'Medium', h: 800 }, { label: 'Standard', h: 900 }, { label: 'Full', h: null }];
+export const HIGH = 900;
 /** The one a new design is kept with. */
 export const sizeFor = (width: number): Size => SIZES[width < 600 ? 2 : width < 1024 ? 1 : 0];
 
@@ -93,6 +97,12 @@ export interface DesignFile {
 	drafts: DesignDraft[];
 }
 
+/** The shared look. off: the designs that do not follow it, and why. */
+export interface Style {
+	css: string;
+	off: Record<string, string>;
+}
+
 /** What the model returns: a whole design, or only the element that was asked about. */
 export interface DesignAnswer {
 	html: string;
@@ -114,21 +124,35 @@ export const styleHref = (path: string) => '../'.repeat(path.split('/').length -
 export const relinkStyle = (html: string, path: string) =>
 	html.replace(/(<link\b[^>]*\bhref=["'])(?:\.\.?\/)*design\.css(?=["'])/gi, (_, open) => open + styleHref(path));
 
-/** A folder of the gallery: only the ones with designs, inside or below. */
-export interface DesignFolder {
+/** The designs of a main folder, with the ones of the folders inside. */
+export interface DesignSection {
 	path: string;
 	title: string;
 	designs: string[];
-	children: DesignFolder[];
-	/** Designs in it and in the ones below. */
-	count: number;
 }
-/** waiting: the ones proposed, which may not have a file yet. */
-export function designTree(folder: FolderNode, waiting: string[]): DesignFolder {
-	const own = waiting.filter((p) => p.slice(0, Math.max(0, p.lastIndexOf('/'))) === folder.path);
-	const designs = [...new Set([...folder.files.map((f) => f.path).filter(isDesign), ...own])].sort((a, b) => a.localeCompare(b));
-	const children = folder.children.map((f) => designTree(f, waiting)).filter((f) => f.count);
-	return { path: folder.path, title: folder.title, designs, children, count: designs.length + children.reduce((n, f) => n + f.count, 0) };
+/** Without the ones that have no design. waiting: the ones proposed, which may not have a file yet. */
+export function designSections(root: FolderNode, waiting: string[]): DesignSection[] {
+	const all = (f: FolderNode): string[] => {
+		const own = waiting.filter((p) => p.slice(0, Math.max(0, p.lastIndexOf('/'))) === f.path);
+		return [...[...new Set([...f.files.map((x) => x.path).filter(isDesign), ...own])].sort((a, b) => a.localeCompare(b)), ...f.children.flatMap(all)];
+	};
+	return root.children.map((f) => ({ path: f.path, title: f.title, designs: all(f) })).filter((f) => f.designs.length);
+}
+
+const COLOR = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b|\b(?:rgb|hsl)a?\([^)]*\)|\b(?:oklch|oklab|lab|lch)\([^)]*\)/gi;
+/** Black, white, greys and what lets see through, such as a shadow, are not a look of their own. */
+const plain = (color: string) => /^#([\da-f]{1,2})\1\1$/i.test(color) || /[/,]\s*0?\.\d+\s*\)$/.test(color) || /^rgba?\(\s*(\d+)[\s,]+\1[\s,]+\1\b/i.test(color);
+/** Why a design does not follow the shared look, or null if it does: it takes nothing from it, has its own type, or more colors of its own than shared ones. */
+export function offLook(html: string, css: string): string | null {
+	const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n') + [...html.matchAll(/\s(?:style|fill|stroke)="([^"]*)"/gi)].map((m) => m[1]).join('\n');
+	if (!/<link\b[^>]*\bdesign\.css/i.test(html)) return `It does not use ${STYLE_PATH}`;
+	const font = [...styles.matchAll(/\bfont-family\s*:\s*([^;}]+)/gi)].map((m) => m[1].trim()).find((f) => !/^(?:var\(|inherit)/i.test(f));
+	if (font) return `It has its own type: ${font}`;
+	const shared = css.toLowerCase();
+	const own = new Set((styles.match(COLOR) ?? []).map((c) => c.toLowerCase()).filter((c) => !plain(c) && !shared.includes(c)));
+	const names = new Set(readTokens(css).filter((t) => hexColor(t.value)).map((t) => t.name));
+	const taken = new Set([...styles.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]).filter((n) => names.has(n)));
+	return own.size > taken.size ? `It has ${own.size} colors of its own: ${[...own].slice(0, 5).join(', ')}` : null;
 }
 
 /** Free name for a new design in a folder: map.html, map-2.html… */

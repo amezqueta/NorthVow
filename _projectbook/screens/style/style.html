@@ -20,10 +20,14 @@
   .sw-accent i { background: var(--accent); } .sw-text i { background: var(--text); }
   .sw-dim i { background: var(--text-dim); } .sw-ok i { background: var(--ok); }
 
-  .section { margin-bottom: 28px; }
-  .section > header { display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .section { padding-bottom: 20px; }
+  .section + .section { padding-top: 14px; border-top: 1px solid var(--border); }
+  .section > header { display: flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; }
+  .section > header svg { flex: none; color: var(--text-faint); }
+  .section > header[aria-expanded="false"] svg { transform: rotate(-90deg); }
   .section > header b { font-size: 16px; }
   .section > header span { font-size: 13px; color: var(--text-faint); }
+  .section > .grid { margin-top: 12px; }
 
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
   .tile { overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -60,7 +64,7 @@
   <div class="head">
     <div>
       <h1>Style</h1>
-      <p class="muted">All the designs of the project. Open one to change it.</p>
+      <p class="muted">All the designs of the project, with the colors and type they share. Open one to change it.</p>
     </div>
   </div>
 
@@ -77,25 +81,11 @@
   </div>
 
   <section class="section">
-    <header><b>Functions</b><span>3 designs</span></header>
-    <div class="grid">
-      <div class="tile">
-        <div class="thumb"><i class="bar"></i><i class="half"></i><i class="half on"></i><i class="tall"></i></div>
-        <div class="foot"><b>chat.html</b><small>functions/chat</small></div>
-      </div>
-      <div class="tile">
-        <div class="thumb"><i class="bar"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
-        <div class="foot"><b>threads.html</b><small>functions/chat</small><div class="states"><span class="state wait">Proposal waiting</span></div></div>
-      </div>
-      <div class="tile">
-        <div class="thumb"><i class="bar"></i><i class="tall"></i><i class="half"></i></div>
-        <div class="foot"><b>review.html</b><small>functions/review</small></div>
-      </div>
-    </div>
+    <header aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><b>Functions</b><span>3 designs</span></header>
   </section>
 
   <section class="section">
-    <header><b>Screens</b><span>9 designs</span></header>
+    <header aria-expanded="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><b>Screens</b><span>9 designs</span></header>
     <div class="grid">
       <div class="tile">
         <div class="thumb"><i class="box mid"></i><div class="row"><i class="box"></i><i class="box"></i><i class="box"></i></div></div>
@@ -103,7 +93,7 @@
       </div>
       <div class="tile">
         <div class="thumb"><i class="bar"></i><i class="tall"></i><i class="half"></i></div>
-        <div class="foot"><b>panes.html</b><small>screens/panes</small></div>
+        <div class="foot"><b>panes.html</b><small>screens/panes</small><div class="states"><span class="state wait">Proposal waiting</span></div></div>
       </div>
       <div class="tile own">
         <div class="thumb"><i class="bar off"></i><i class="off"></i><i class="off half"></i><i class="off"></i></div>
