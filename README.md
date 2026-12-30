@@ -11,7 +11,9 @@ It is all plain files inside a `_projectbook` folder in your project, so it trav
 
 ## Getting started
 
-Requires [Node](https://nodejs.org) 22.17 or later and Git.
+**On Windows,** without a terminal: download the project with **Code → Download ZIP**, extract all of it and double-click `Projectbook.bat`. It gets what is missing, starts Projectbook and opens the browser. The first time takes a few minutes and needs internet.
+
+**With a terminal,** on any system, with [Node](https://nodejs.org) 22.17 or later and Git:
 
 ```sh
 git clone https://github.com/amezqueta/NorthVow.git
@@ -20,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5273. On Windows you can also double-click `Projectbook.bat` instead of the last two commands: it installs what is missing, builds the app, starts it and opens the browser.
+Then open http://localhost:5273.
 
 You will see Projectbook's own project, which is a good example to look around in.
 
@@ -66,6 +68,22 @@ The app is in English, but the AI answers in the language you write in. In **Set
 7. **Hand off to the AI:** generates `AGENTS.md` at the root of your project.
 
 ![A conflict found by the AI, a question about it and another solution](docs/review.png)
+
+## Frequently asked questions
+
+**Do I have to install Node?** Not to open it with `Projectbook.bat`. If your computer has no Node, or one that is too old, Projectbook downloads its own copy, about 30 MB, into its folder. It does not install anything on the computer.
+
+**Do I need a terminal or to know how to program?** No. The window that opens with `Projectbook.bat` only has to stay open while you use Projectbook. Closing it stops it.
+
+**Why does it take so long the first time?** It downloads its parts and prepares the app. It happens again only after an update.
+
+**It says another program is using the port. What do I do?** Nothing: Projectbook uses the next free one and opens the browser there.
+
+**Does it work without an AI?** Yes. The map, the documents, the variables and the search work the same. Chat, reviews and drawing designs need [one](#the-ai).
+
+**Where is what I write?** In the `_projectbook` folder of your project, as plain files. To make a copy, copy that folder.
+
+**How do I remove it?** Delete the folder of Projectbook. Your projects stay in theirs.
 
 ## Privacy
 

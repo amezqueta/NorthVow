@@ -11,17 +11,20 @@ if not exist open.js (
 	exit /b 1
 )
 
-where node >nul 2>nul
+rem Without a recent enough Node, it uses its own copy, which is not installed on the computer.
+node open.js --node-ok >nul 2>nul
+if not errorlevel 1 goto open
+set "PATH=%~dp0.node;%PATH%"
+node open.js --node-ok >nul 2>nul
+if not errorlevel 1 goto open
+powershell -NoProfile -ExecutionPolicy Bypass -File get-node.ps1
 if errorlevel 1 (
-	echo Projectbook needs Node, a free program that is not on this computer yet.
-	echo.
-	echo 1. Download it from https://nodejs.org and install it.
-	echo 2. Open Projectbook again.
 	echo.
 	pause
 	exit /b 1
 )
 
+:open
 node open.js
 if errorlevel 1 (
 	echo.

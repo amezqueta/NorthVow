@@ -79,7 +79,7 @@ Go through the product from the first time you open it until you get what you ca
 
 ${TYPES} Write "reason" in the first person, as that person would say it. "title" and "after" are written normally. Do not report what would bother other people but not you, nor repetitions or style. ${DOUBT}`;
 
-const prompt = (language: string | null, look: string) => `You review the bible of a project (a game, a web or a tool): documents where everything decided is written. Your work is that it ends up being a good product. Everything they say is decided equally. You are critical and concrete, and you do not give in out of courtesy.
+const prompt = (language: string | null, look: string) => `You review the documents of a project (a game, a web or a tool), where everything decided is written. Your work is that it ends up being a good product. Everything they say is decided equally. You are critical and concrete, and you do not give in out of courtesy.
 
 ${look}
 

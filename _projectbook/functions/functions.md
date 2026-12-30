@@ -4,6 +4,9 @@ description: What the tool does and how it behaves
 
 # Functions
 
+- Review versions and text changes are listed below the chat, and the chat scrolls on its own so the page keeps its height.
+- A note or a question that is resolved leaves its card with a shrinking animation, so it is clear what happened and where it went.
+
 ## Index
 
 - [Open Projectbook](open/open.md): Start it with a double click, without a terminal

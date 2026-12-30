@@ -6,7 +6,7 @@ description: Start it with a double click, without a terminal
 
 On Windows, double-clicking `Projectbook.bat`, in the folder of Projectbook, starts it and opens the browser. Nothing has to be typed.
 
-- Node has to be installed. If it is missing or too old, the window says so in plain words and where to get it.
+- Nothing else has to be installed. If the computer has no Node, or one that is too old, Projectbook gets its own copy, about 30 MB, and keeps it in `.node`, inside its folder.
 - The first time, and after an update, it downloads what is missing and builds the app on its own. That takes a few minutes and needs internet; the rest of the times it opens in a moment.
 - It uses the compiled version, which starts sooner than the one for developing.
 - A window stays open while Projectbook is in use. Closing it stops Projectbook and the [projects opened from it](../../screens/projects/projects.md).

@@ -782,6 +782,38 @@ test('asking about a warning: it answers, offers another solution and that one i
 	assert.equal(await read(target), original.replace(line, 'Second.'));
 	assert.deepEqual(await proposals.listProposals(), []);
 
+	// Each version keeps what the earlier ones brought, also in other documents.
+	const [open, goal] = ['functions/functions.md', 'project.md'];
+	const [openWas, goalWas] = [await read(open), await read(goal)];
+	const say2 = (changes: object[]) => say('Done.\n\n```json\n' + JSON.stringify(changes) + '\n```');
+	await proposals.addFindings([{ ...finding, title: 'Several', quotes: [], edits: [] }], []);
+	const several = (await proposals.listProposals())[0].id;
+	const edits = async (q: string) => (await discuss.askAbout(several, q, new AbortController().signal, () => {}))[0].talk!.at(-1)!;
+	const files = (t: { edits: { path: string; after: string }[] }) => t.edits.map((e) => [e.path, e.after]);
+	const now = 'Second.';
+	replies = [
+		say2([{ path: target, before: now, after: 'Third.' }]),
+		say2([{ path: goal, before: '# ', after: '# x' }, { path: open, before: '# Functions', after: '# Functions\n\n- One.' }]),
+		say2([{ path: open, before: '# Functions', after: '# Functions\n\n- One.' }]),
+		say2([{ path: open, before: '# Functions', after: '# Functions\n\n- Two.' }]),
+		say2([{ path: target, drop: true }]),
+		say2([{ path: target, before: now, after: 'Fourth.' }])
+	];
+	assert.deepEqual(files(await edits('Give me another way to improve it')), [[target, 'Third.']]);
+	assert.equal((await edits('Badly aimed')).failed, true);
+	assert.deepEqual(files(await edits('And this too')), [[target, 'Third.'], [open, '# Functions\n\n- One.']]);
+	assert.deepEqual(files(await edits('Say two')), [[target, 'Third.'], [open, '# Functions\n\n- Two.']]);
+	assert.deepEqual(files(await edits('Leave the vision alone')), [[open, '# Functions\n\n- Two.']]);
+	assert.deepEqual(files(await edits('Give me another way to improve it')), [[target, 'Fourth.']]);
+	const saved = (await proposals.listProposals())[0].talk!;
+	await proposals.resolveProposal(several, true, saved[3].id);
+	assert.match(await read(target), /Third\./);
+	assert.match(await read(open), /# Functions\n\n- Two\./);
+	assert.equal(await read(goal), goalWas);
+	await proposals.undoProposal(several);
+	assert.equal(await read(open), openWas);
+	await proposals.resolveProposal(several, false);
+
 	// A rule is worded again whole; what the answer leaves out stays.
 	const rule = await proposals.proposeRule('Always save', { reason: 'nothing is lost', scope: 'src/**' });
 	replies = [say('Shorter.\n\n```json\n{"rule": "Save on closing", "reason": ""}\n```')];

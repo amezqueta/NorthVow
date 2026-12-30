@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 // @ts-expect-error: plain JavaScript, because it runs before anything is installed.
-import { needsBuild, needsInstall, sourceHash } from '../open.js';
+import { needsBuild, needsInstall, nodeIsEnough, sourceHash } from '../open.js';
 
 const app = await mkdtemp(path.join(os.tmpdir(), 'projectbook-open-'));
 const put = async (file: string, content: string) => {
@@ -22,6 +22,12 @@ test('it installs only when something is missing or has another version', async 
 	assert.equal(needsInstall(app), true);
 	await put('node_modules/.package-lock.json', lock({ 'node_modules/a': { version: '2.0.0' } }));
 	assert.equal(needsInstall(app), false);
+});
+
+test('the Node it gets when there is none can run it', async () => {
+	const own = /\$version = 'v([\d.]+)'/.exec(await readFile('get-node.ps1', 'utf8'))![1];
+	assert.equal(nodeIsEnough(own, '.'), true);
+	assert.deepEqual(['20.19.0', '22.16.0', '22.17.0', '24.0.0'].map((v) => nodeIsEnough(v, '.')), [false, false, true, true]);
 });
 
 test('it builds only when the sources are not the ones of the build', async () => {

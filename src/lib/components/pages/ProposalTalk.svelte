@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { SendHorizontal, Sparkles } from '@lucide/svelte';
 	import { renderAnswer } from '#lib/markdown.ts';
-	import { SKEPTIC, TECHNICAL } from '#lib/reviewers.ts';
+	import { ANOTHER_WAY, SKEPTIC, TECHNICAL } from '#lib/reviewers.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
 	import Options from '#lib/components/chat/Options.svelte';
 
-	/** showing: the answer whose change is the one seen above. */
+	/** showing: the answer whose change is the one seen below. */
 	let { proposal, showing, show }: {
 		proposal: Proposal; showing?: string; show: (answer: string) => void;
 	} = $props();
@@ -14,10 +14,10 @@
 
 	/** Three questions that help decide. The fourth is written by the person. */
 	const READY = {
-		conflict: ['Which of the two do I keep?', 'What changes for whoever uses it?', 'Give me another way to solve it'],
+		conflict: ['Which of the two do I keep?', 'What changes for whoever uses it?', `${ANOTHER_WAY} to solve it`],
 		code: ['Which of the two should change?', 'What does the code do exactly?', 'What changes for whoever uses it?'],
-		change: ['What happens if I do not change it?', 'What else does it affect?', 'Give me another way to do it'],
-		friction: ['Is it really that annoying for whoever uses it?', 'What do I lose if I change it?', 'Give me another way to improve it'],
+		change: ['What happens if I do not change it?', 'What else does it affect?', `${ANOTHER_WAY} to do it`],
+		friction: ['Is it really that annoying for whoever uses it?', 'What do I lose if I change it?', `${ANOTHER_WAY} to improve it`],
 		rule: ['What mistake does it prevent?', 'When would it get in the way?', 'Does not another document already say it?']
 	};
 	const talk = $derived(proposal.talk ?? []);
@@ -44,8 +44,18 @@
 		return () => clearInterval(timer);
 	});
 
+	let chat = $state<HTMLElement>();
+	let atEnd = true;
+	const nearEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+	$effect(() => {
+		// What is new only pulls down if the person was not reading further up.
+		void [talk.length, asking?.text, asking?.error];
+		if (chat && atEnd) chat.scrollTop = chat.scrollHeight;
+	});
+
 	async function ask(question: string, typed = false) {
 		if (waiting || !question.trim()) return;
+		atEnd = true;
 		if (typed) own = '';
 		// If the question could not be asked, the typed text goes back into the box.
 		if (!(await review.ask(proposal.id, question)) && typed) own ||= question;
@@ -54,18 +64,19 @@
 
 <section aria-labelledby={`${id}-title`}>
 	<div>
-		<h3 id={`${id}-title`}><Sparkles size={16} color="var(--accent-text)" aria-hidden="true" /> Want it another way?</h3>
-		<p class="help">Tell the AI what to change: the new version appears above, to accept or reject it. You can also ask before deciding.</p>
+		<h3 id={`${id}-title`}><Sparkles size={16} color="var(--accent-text)" aria-hidden="true" /> Talk it over with the AI</h3>
+		<p class="help">Ask before deciding, or say what to change: the new version appears below with everything you have asked for, to accept or reject it.</p>
 	</div>
 	{#if talk.length || asking}
-		<ol aria-live="polite">
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex: without it, the keyboard cannot scroll it. -->
+		<ol aria-live="polite" aria-label="Conversation" tabindex="0" bind:this={chat} onscroll={(e) => (atEnd = nearEnd(e.currentTarget))}>
 			{#each talk as t (t.id)}
 				<li>
 					<p class="question">{t.question}</p>
 					{#if t.answer}<div class="answer">{@html renderAnswer(t.answer)}</div>{/if}
 					{#if t.failed}<p class="note">It also proposed a change, but it does not fit what the documents say. Ask for it another way.</p>{/if}
 					{#if t.edits.length || t.rule}
-						<p class="note">{#if showing === t.id}Its change is the one above.{:else}It brought another change. <button class="link" onclick={() => show(t.id)}>See it above</button>{/if}</p>
+						<p class="note">{#if showing === t.id}Its change is the one below.{:else}It brought another change. <button class="link" onclick={() => show(t.id)}>See it below</button>{/if}</p>
 					{/if}
 				</li>
 			{/each}
@@ -95,7 +106,10 @@
 
 <style>
 section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
-ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
+ol {
+	display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; margin: 0; padding: 12px; list-style: none;
+	max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 8px;
+}
 li { display: grid; gap: 8px; min-width: 0; justify-items: start; }
 p { margin: 0; }
 h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 15px; }

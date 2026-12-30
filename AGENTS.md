@@ -3,7 +3,7 @@
 
 Local web app where everything about a game, a website or a tool lives in a single place before it is built
 
-It is the bible of the project. The person takes it in at a glance on a map, a critical AI helps define it better, and the AI that builds it works from those premises as if they were a constitution.
+It gathers everything the project has decided. The person takes it in at a glance on a map, a critical AI helps define it better, and another AI builds from it.
 
 ## Technology
 

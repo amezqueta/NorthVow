@@ -29,7 +29,8 @@ Four seconds after the last change, the AI compares what is new with the rest of
 - The buttons to decide go right under the change they act on, and each one says what it does: "Accept" writes the change in its document, "Reject" leaves everything as it is and "Decide later" moves the note to [Questions](../questions/questions.md).
 - Accepting only changes documents. If the change asks for something the product may not do yet, the note says that it still has to be built.
 - The last acceptance can be undone while its documents stay the same, and the note comes back to the list.
-- To have it another way, the person tells the AI in the proposal itself what to change. The new version takes the place of the change, to be accepted or rejected there, and the earlier ones can be seen again. It also works with a proposed rule.
+- To have it another way, the person tells the AI in the proposal itself what to change. Each new version keeps what the earlier ones brought, also in other documents, so accepting the last one writes everything asked for. A part goes away only if the person no longer wants it or asks for another way to solve it.
+- Choosing a version shows its change, and that is the one that is accepted. The newest comes first and is the one chosen. It also works with a proposed rule.
 - The same box is for asking before deciding, with three ready-made questions depending on the type of note.
 - If the AI answers with a question, it offers answers to choose from, as in the [chat](../chat/chat.md).
 - The conversation goes away with the proposal.

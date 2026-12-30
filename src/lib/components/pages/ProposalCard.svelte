@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChevronLeft, ChevronRight, Hammer } from '@lucide/svelte';
+	import { Hammer } from '@lucide/svelte';
 	import { pointTo } from '#lib/doc.ts';
 	import { isCode, inProject } from '#lib/code.ts';
 	import { raisedBy } from '#lib/reviewers.ts';
@@ -21,14 +21,15 @@
 	let chosen = $state<{ at: number; of: number } | null>(null);
 	const at = $derived(chosen?.of === versions.length ? chosen.at : versions.length - 1);
 	const version = $derived<ReturnType<typeof versionsOf>[number] | undefined>(versions[at]);
-	const names = $derived(version ? targets(version).map((p) => project.titleOf(p)).join(', ') : '');
+	const documents = (v: (typeof versions)[number]) => targets(v).map((p) => project.titleOf(p)).join(', ');
+	const names = $derived(version ? documents(version) : '');
 	const show = (n: number) => (chosen = { at: n, of: versions.length });
 
 	let change = $state<HTMLElement>();
 	// svelte-ignore state_referenced_locally
 	let seen = versions.length;
 	$effect(() => {
-		// The new version takes the place of the one above, which may be out of sight.
+		// The new version appears under the chat, which may be out of sight.
 		if (versions.length > seen) change?.scrollIntoView({ block: 'nearest' });
 		seen = versions.length;
 	});
@@ -67,19 +68,19 @@
 		</ul>
 	{/if}
 
+	<ProposalTalk {proposal} showing={version?.answer} show={(answer) => show(versions.findIndex((v) => v.answer === answer))} />
+
 	<section class="change" bind:this={change} aria-label="Proposed change">
 		{#if versions.length > 1}
-			<div class="versions">
-				<p role="status">{version?.asked ? `Changed as you asked: "${version.asked}"` : 'The initial change'}</p>
-				<span>
-					<button class="btn ghost icon" aria-label="Previous version" title="Previous version" disabled={at === 0} onclick={() => show(at - 1)}><ChevronLeft size={16} /></button>
-					Version {at + 1} of {versions.length}
-					<button class="btn ghost icon" aria-label="Next version" title="Next version" disabled={at === versions.length - 1} onclick={() => show(at + 1)}><ChevronRight size={16} /></button>
-				</span>
-			</div>
+			<!-- The last one first: it is the one that brings everything asked for. -->
+			<ol class="versions" aria-label="Versions of this change" reversed>
+				{#each versions.map((v, n) => ({ v, n })).toReversed() as { v, n } (v.answer ?? '')}
+					<li><button aria-pressed={n === at} onclick={() => show(n)}><b>Version {n + 1}</b> <span>{v.asked ?? 'The initial change'}</span> <small>{documents(v)}</small></button></li>
+				{/each}
+			</ol>
 		{/if}
 		{#if version}<Diff edits={version.edits} />
-		{:else}<p class="muted">The AI does not propose a concrete change: tell it below what you want.</p>{/if}
+		{:else}<p class="muted">The AI does not propose a concrete change: tell it above what you want.</p>{/if}
 		{#if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
 		{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>
 		{:else if proposal.stale === 'unread'}<p class="warn" role="status">The AI no longer reads that code: this note may be out of date.</p>{/if}
@@ -108,8 +109,6 @@
 		</div>
 		{#if error}<p class="error-text" role="alert">Could not apply. {error}</p>{/if}
 	</section>
-
-	<ProposalTalk {proposal} showing={version?.answer} show={(answer) => show(versions.findIndex((v) => v.answer === answer))} />
 </article>
 
 <style>
@@ -122,10 +121,17 @@
 	.code { font-family: var(--mono, monospace); font-size: 13px; }
 	.warn { color: var(--warn); }
 	ul { margin: 0; padding-left: 18px; font-size: 14px; }
-	.change { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
-	.versions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
-	.versions p { min-width: 0; overflow-wrap: anywhere; }
-	.versions span { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+	.change { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+	.versions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 184px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+	.versions button {
+		display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 34px; padding: 6px 12px; font-size: 13px; color: var(--text); text-align: left;
+		background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+	}
+	.versions button:hover { background: var(--bg-hover); }
+	.versions button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+	.versions b { flex: none; }
+	.versions span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.versions small { flex: 0 1 auto; max-width: 45%; }
 	.build { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
 	.build :global(svg) { flex: none; color: var(--accent-text); }
 	.decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 18px; }

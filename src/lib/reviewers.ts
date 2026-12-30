@@ -5,6 +5,9 @@ export const GENERAL: Reviewer = { id: 'general', name: 'General' };
 export const TECHNICAL: Reviewer = { id: 'technical', name: 'Technical' };
 export const SKEPTIC: Reviewer = { id: 'skeptic', name: 'Skeptic' };
 
+/** How the ready-made questions that ask for another solution start: theirs replaces the change instead of adding to it. */
+export const ANOTHER_WAY = 'Give me another way';
+
 /** The folder where each persona has its own. */
 export const personasFolder = (root: FolderNode) => root.children.find((f) => /^personas?$/i.test(f.name)) ?? null;
 

@@ -2,6 +2,9 @@
 node_modules/
 /.svelte-kit/
 /build/
+# Projectbook's own Node, when the computer has none
+/.node/
+/.node-*/
 
 # Local settings
 .env

@@ -20,6 +20,13 @@ class Problem extends Error {}
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
+/** Whether that version of Node can run Projectbook. */
+export function nodeIsEnough(version, app) {
+	const wanted = readJson(path.join(app, 'package.json')).engines.node.match(/(\d+)\.(\d+)/).slice(1).map(Number);
+	const [major, minor] = version.split('.').map(Number);
+	return major > wanted[0] || (major === wanted[0] && minor >= wanted[1]);
+}
+
 /** true if what is installed is not what package-lock.json asks for. */
 export function needsInstall(app) {
 	const lock = path.join(app, 'node_modules', '.package-lock.json');
@@ -184,10 +191,8 @@ async function start(port) {
 }
 
 async function main() {
-	const wanted = readJson(path.join(APP, 'package.json')).engines.node.match(/(\d+)\.(\d+)/).slice(1).map(Number);
-	const [major, minor] = process.versions.node.split('.').map(Number);
-	if (major < wanted[0] || (major === wanted[0] && minor < wanted[1])) {
-		throw new Problem(`Projectbook needs a newer version of Node. You have ${process.versions.node} and it needs ${wanted.join('.')} or later.\nInstall it from https://nodejs.org and open Projectbook again.`);
+	if (!nodeIsEnough(process.versions.node, APP)) {
+		throw new Problem(`Node ${process.versions.node} is too old for Projectbook. Open it with Projectbook.bat, which gets its own copy.`);
 	}
 	const { port, state } = await findPort();
 	if (state === 'preparing') {
@@ -204,6 +209,8 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	// Projectbook.bat asks this first, to know whether it needs its own copy.
+	if (process.argv[2] === '--node-ok') process.exit(nodeIsEnough(process.versions.node, APP) ? 0 : 1);
 	main().catch((e) => {
 		console.error(`\n${e instanceof Problem ? e.message : e.stack}`);
 		process.exitCode = 1;
