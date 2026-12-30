@@ -258,9 +258,9 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if viewNotes && main}<div class="prose" data-text>{@html renderMarkdown(viewNotes, main)}</div>{/if}
+				{#if viewNotes && main}<div class="prose" data-text={main}>{@html renderMarkdown(viewNotes, main)}</div>{/if}
 
-				{#if content && main}<div class="prose text" data-text>{@html renderMarkdown(content, main)}</div>
+				{#if content && main}<div class="prose text" data-text={main}>{@html renderMarkdown(content, main)}</div>
 				{:else if file && node.id && !images.length && !designs.length}
 					<div class="empty"><p>Nothing is written here yet.</p><button class="btn" onclick={edit}><Pencil size={16} /> Write</button></div>
 				{/if}

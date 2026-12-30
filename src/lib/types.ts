@@ -218,6 +218,16 @@ export interface ChatImage {
 	url?: string;
 }
 
+/** What the person marked in a document or in a design, to talk about it. */
+export interface Passage {
+	id: string;
+	path: string;
+	/** Its words or, in a design, the code of the element. */
+	text: string;
+	/** Name of the element, in a design. */
+	part?: string;
+}
+
 export interface ChatMessage {
 	id: string;
 	role: 'user' | 'assistant';
@@ -225,6 +235,7 @@ export interface ChatMessage {
 	/** ISO 8601 */
 	at: string;
 	images?: ChatImage[];
+	passages?: Passage[];
 	tools?: ToolRun[];
 	/** Answers to choose from, if it ends by asking something. */
 	options?: string[];
@@ -242,6 +253,8 @@ export interface ChatSessionMeta {
 	personality: string | null;
 	/** Who reviewed, if the thread comes from a review: it runs with that reviewer. */
 	by: Reviewer | null;
+	/** Section it was opened from, apart from the reviews. null: the chat itself. */
+	from: 'questions' | null;
 	/** If it is a subsection, id of the conversation it hangs from. */
 	parentId: string | null;
 	createdAt: string;

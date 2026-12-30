@@ -76,8 +76,9 @@ const CODE_TOOLS = [
 ];
 /** Only offered when the person talks about the design they have open. */
 const DRAW = tool('draw_design', 'Draws or changes the design the person has open in the editor, from how they see it now. It waits there until they accept it.', {
-	request: text('What to draw or change, complete and on its own, in the language you talk to the person in. If they sent images, say what has to be taken from them.')
-}, ['request']);
+	request: text('What to draw or change, complete and on its own, in the language you talk to the person in. If they sent images, say what has to be taken from them.'),
+	path: text('Path of the design it changes: only the one the log says is open. Any other goes with write_file or edit_file.')
+}, ['request', 'path']);
 export const toolsNow = async (drawing = false) => [...TOOLS, ...(drawing ? [DRAW] : []), ...((await listCode()).length ? CODE_TOOLS : [])];
 
 /** The design the person talks about, with their words and what stops the answer. */
@@ -134,6 +135,9 @@ export async function runTool(name: string, args: Args, session: string | null =
 	switch (name) {
 		case 'draw_design': {
 			if (!drawing) throw new Error('No design is open in the editor. Use write_file or edit_file.');
+			const path = clean(str(args, 'path', true)) || drawing.screen.path;
+			// What was asked for another screen would replace the one that is open.
+			if (path !== '.' && !onScreen(path)) throw new Error(`The design open is ${drawing.screen.path}, not ${path}. Change ${path} with write_file or edit_file.`);
 			await drawOnScreen(drawing.screen, str(args, 'request').trim(), drawing.words, session, drawing.signal);
 			return { result: `Proposed in the design ${drawing.screen.path}. The person sees it drawn in the editor and accepts it there.`, proposed: true, design: drawing.screen.path };
 		}

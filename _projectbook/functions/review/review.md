@@ -6,7 +6,7 @@ description: The AI reviews each change in the background, and what waits for a 
 
 Four seconds after the last change, the AI compares what is new with the rest of the project. It starts with the documents that cite the changed variable and the linked ones, and goes on with the others. What it finds is a conflict, something that would also have to change, or a point of friction.
 
-- Each review runs in the background and arrives as its own thread in the [chat](../chat/chat.md), marked in violet until its findings are decided; one that finds nothing opens no thread. The thread closes with its tab once all its findings are decided. It never takes over the thread the person is writing in.
+- Each review runs in the background and arrives as its own thread in the [chat](../chat/chat.md), marked in violet until its findings are decided; one that finds nothing opens no thread. Once all its findings are decided it is resolved, and its tab closes when the person leaves it. It never takes over the thread the person is writing in.
 - Each finding is in its message with the change it proposes. It is accepted, rejected or left for later, which takes it to [Questions](../questions/questions.md).
 - **Review**, in the menu with the number of what waits, lists at a glance everything that waits for a decision: one block per thread, the ones with a conflict first, and one with the designs proposed. Pressing something opens its thread in the chat, right at it, or the design in its editor. It is only a list: deciding and talking happen there, in one place.
 - "Talk it over" makes the thread go on about that finding: the person asks before deciding or says what to change, and the change that waits is replaced by the new one.

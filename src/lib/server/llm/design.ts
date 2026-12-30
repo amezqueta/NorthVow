@@ -57,6 +57,8 @@ export interface DesignRequest extends Partial<Look> {
 	part: boolean;
 	/** The proposal it goes on from: what was asked for and, if the person answers it, what the AI asked. */
 	follows?: { request: string; question?: string };
+	/** The person has seen one and wants another instead. */
+	again?: boolean;
 }
 
 export async function askDesign(o: DesignRequest, signal: AbortSignal): Promise<DesignAnswer> {
@@ -74,7 +76,8 @@ export async function askDesign(o: DesignRequest, signal: AbortSignal): Promise<
 					html && `<file path="${o.path}">\n${html}\n</file>`,
 					`The design is responsive: it has to work at any width, from a phone to a big screen. ${o.width ? `The person is looking at it at ${Math.round(o.width)} pixels wide.` : ''}`.trim(),
 					o.follows && `This design is your proposal for: ${o.follows.request}`,
-					o.follows?.question ? `You asked: ${o.follows.question}\nThe person answers: ${o.request.trim()}\nChange the design so it follows that answer, and do not ask the same again.` : `${html ? 'Change' : 'Design'}: ${o.request.trim()}`
+					o.follows?.question ? `You asked: ${o.follows.question}\nThe person answers: ${o.request.trim()}\nChange the design so it follows that answer, and do not ask the same again.` : `${html ? 'Change' : 'Design'}: ${o.request.trim()}`,
+					o.again && 'The person has already seen one proposal for this and wants a different one: solve it another way.'
 				].filter(Boolean).join('\n\n')
 			}
 		]

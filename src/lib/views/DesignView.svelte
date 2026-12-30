@@ -2,7 +2,7 @@
 	import '#lib/components/pages/pages.css';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { AArrowDown, AArrowUp, Bold, ChevronDown, ChevronRight, Code, Copy, CornerLeftUp, GripVertical, Italic, List, ListTree, MessageSquare, Palette, Redo2, Sparkles, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Undo2, X } from '@lucide/svelte';
+	import { AArrowDown, AArrowUp, Bold, ChevronDown, ChevronRight, Code, Copy, CornerLeftUp, GripVertical, Italic, List, ListTree, MessageSquare, MessageSquareQuote, Palette, Redo2, Sparkles, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Undo2, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import DesignCanvas, { type Picked } from '#lib/components/design/DesignCanvas.svelte';
@@ -14,6 +14,7 @@
 	import { errorMessage, parentOf } from '#lib/components/pages/util.ts';
 	import { cleanCss, hexColor, readTokens, setToken, sizeFor, sizeOf, STARTER_CSS, tokenLabel, type DesignAnswer, type DesignDraft, type DesignNote, type Look } from '#lib/design.ts';
 	import { mapPage } from '#lib/doc.ts';
+	import { spansOf } from '#lib/markup.ts';
 	import { appear } from '#lib/state/motion.svelte.ts';
 	import { editors } from '#lib/state/editors.svelte.ts';
 	import { getHere } from '#lib/state/panes.svelte.ts';
@@ -250,7 +251,7 @@
 		void review.load();
 		if (path !== target) return;
 		seen.add(versionOf(next));
-		drafts = [next, ...drafts];
+		drafts = drafts.some((d) => d.id === next.id) ? drafts.map((d) => (d.id === next.id ? next : d)) : [next, ...drafts];
 		view(next.id);
 	}
 
@@ -268,6 +269,11 @@
 			};
 		}
 	}));
+
+	const codeOf = (way: number[]) => {
+		const span = spansOf(now!.html).find((s) => s.way.join() === way.join());
+		return span ? now!.html.slice(span.start, span.end) : '';
+	};
 
 	/** A new proposal is made from the design, not from another one that waits. */
 	function askInChat() {
@@ -299,6 +305,33 @@
 			}
 			// Its element is still the one of the design, not the one proposed before.
 			await keep(target, base, part ? { ...part, way: base.way } : null, answer, { id: crypto.randomUUID(), request: `${draft.request} · ${text}` });
+		} catch (err) {
+			if (!signal.aborted && path === target) problem = errorMessage(err);
+		} finally {
+			sketching.end();
+			redoing = null;
+		}
+	}
+
+	/** Another proposal for the same, in place of this one. If it fails, this one stays. */
+	async function retry(draft: DesignDraft) {
+		if (busy) return;
+		const target = path;
+		const { id, request, session, talk, part } = draft;
+		const look = looks.get(id)!;
+		// From the design as it is now or, if its element is no longer there, from the one it was made from.
+		const old = part && look.whole ? replacePart(draft.html, part.way, part.before, target) : null;
+		const base = old ? { html: old, css: draft.css } : now;
+		const only = part && base ? { ...part, way: look.way } : null;
+		redoing = id;
+		problem = null;
+		view(id);
+		const signal = sketching.start(`Designing ${title}`);
+		try {
+			const answer = await api.askDesign(target, {
+				html: base ? (only ? markPart(base.html, only.way, target) : base.html) : '', css: base?.css ?? disk.css, request, width: wide, part: !!only, again: true
+			}, signal);
+			await keep(target, base, only, answer, { id, request, ...(session ? { session } : {}), ...(talk ? { talk } : {}) });
 		} catch (err) {
 			if (!signal.aborted && path === target) problem = errorMessage(err);
 		} finally {
@@ -450,6 +483,7 @@
 							{#if picked.look.list !== null}<i></i><button aria-label="Bullet list" title="Bullet list" aria-pressed={picked.look.list} onclick={() => canvas?.list()}><List size={14} /></button>{/if}
 							<i></i>
 							{#if picked.nested}<button aria-label="Box around" title="Choose the box that contains it" onclick={() => canvas?.outer()}><CornerLeftUp size={14} /></button>{/if}
+							<button aria-label="Add to the chat" title="Add to the chat: it goes with your next message" onclick={() => canvas && chat.mark({ path, part: picked!.name, text: codeOf(picked!.way) })}><MessageSquareQuote size={14} /></button>
 							<button aria-label="Duplicate" title="Duplicate" onclick={() => canvas?.duplicate()}><Copy size={14} /></button>
 							<button class="danger" aria-label="Remove" title="Remove (Del)" onclick={() => canvas?.remove()}><Trash2 size={14} /></button>
 							<i></i>
@@ -491,7 +525,7 @@
 					{#each drafts as d (d.id)}
 						<ProposalCard
 							draft={d} look={looks.get(d.id)!} {now} {path} {wide} settled={() => settled.has(d.id)} current={current === d.id} comparing={before} {busy} answering={redoing === d.id}
-							onview={() => view(current === d.id ? null : d.id)} onaccept={() => accept(d)} ondiscard={() => discard(d)}
+							onview={() => view(current === d.id ? null : d.id)} onretry={() => void retry(d)} onaccept={() => accept(d)} ondiscard={() => discard(d)}
 							oncompare={() => { if (current !== d.id) view(d.id); else before = !before; }}
 							onanswer={(text) => void answerTo(d, text)} onstop={() => sketching.stop()}
 						/>

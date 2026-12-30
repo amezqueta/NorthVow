@@ -61,9 +61,12 @@ export async function saveSession(session: StoredSession, at = new Date().toISOS
 	}
 }
 
-const metaOf = ({ id, title, personality, by, parentId, createdAt, updatedAt }: StoredSession): ChatSessionMeta => ({
+/** How the message that opens the conversation about a question starts: the ones from before do not say where they come from. */
+const ABOUT_QUESTION = /^Help me decide this question: "/;
+
+const metaOf = ({ id, title, personality, by, from, parentId, createdAt, updatedAt, messages }: StoredSession): ChatSessionMeta => ({
 	// The ones from before have none.
-	id, title, personality: personalityOf(personality)?.id ?? null, by: by ?? null, parentId, createdAt, updatedAt
+	id, title, personality: personalityOf(personality)?.id ?? null, by: by ?? null, from: from ?? (ABOUT_QUESTION.test(messages[0]?.content ?? '') ? 'questions' : null), parentId, createdAt, updatedAt
 });
 
 export const publicSession = (s: StoredSession): ChatSession => ({ ...metaOf(s), messages: s.messages });
@@ -84,7 +87,7 @@ const fileNames = async () => (await readdir(await cacheDir('chat'))).filter((n)
 export async function createThread(id: string, title: string, by: Reviewer | null, found: Proposal[]): Promise<void> {
 	const at = new Date().toISOString();
 	await saveSession({
-		id, title: titleFrom(title), personality: null, by, parentId: null, createdAt: at, updatedAt: at, inherited: [],
+		id, title: titleFrom(title), personality: null, by, from: null, parentId: null, createdAt: at, updatedAt: at, inherited: [],
 		messages: found.map((p): ChatMessage => ({ id: randomUUID(), role: 'assistant', at, finding: p.id, content: [`**${p.title}**`, p.why, quotesOf(p)].filter(Boolean).join('\n\n') }))
 	});
 }
@@ -96,12 +99,12 @@ async function keepWaiting(): Promise<void> {
 }
 
 /** A subsection goes on with the personality of its mother. */
-export async function createSession(parentId: string | null, personality: string | null = null): Promise<StoredSession> {
+export async function createSession(parentId: string | null, personality: string | null = null, from: StoredSession['from'] = null): Promise<StoredSession> {
 	const parent = parentId ? await loadSession(parentId) : null;
 	if (personality && !personalityOf(personality)) throw new AppError('That personality does not exist.', 400);
 	const now = new Date().toISOString();
 	const session: StoredSession = {
-		id: randomUUID(), title: emptyTitle(parentId), personality: parent ? (parent.personality ?? null) : personality, by: parent?.by ?? null, parentId, createdAt: now, updatedAt: now, messages: [],
+		id: randomUUID(), title: emptyTitle(parentId), personality: parent ? (parent.personality ?? null) : personality, by: parent?.by ?? null, from, parentId, createdAt: now, updatedAt: now, messages: [],
 		inherited: parent ? [...parent.inherited, ...parent.messages] : []
 	};
 	if (session.inherited.some((m) => m.images)) await copyFolder(parentId!, session.id);

@@ -1,8 +1,9 @@
 import { readBody, route, text } from '#lib/server/http.ts';
-import { leaveAsQuestion, resolveProposal, undoProposal, viewProposals } from '#lib/server/proposals.ts';
+import { leaveAsQuestion, listTaken, resolveProposal, undoProposal, viewProposals } from '#lib/server/proposals.ts';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = route(() => viewProposals());
+/** accepted: the ones already written that can be taken back. */
+export const GET: RequestHandler = route(({ url }) => (url.searchParams.has('accepted') ? listTaken() : viewProposals()));
 
 export const POST: RequestHandler = route(async ({ request }) => {
 	const b = await readBody(request);

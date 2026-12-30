@@ -1,4 +1,6 @@
-import type { ChatEvent } from '#lib/types.ts';
+import type { ChatEvent, Passage } from '#lib/types.ts';
+import { randomUUID } from 'node:crypto';
+import { MAX_MARKED, MAX_PASSAGES } from '#lib/passages.ts';
 import type { RequestHandler } from './$types';
 import { isDesign, type OnScreen } from '#lib/design.ts';
 import { AppError, eventStream, readBody, route, text } from '#lib/server/http.ts';
@@ -19,11 +21,22 @@ function readScreen(value: unknown): OnScreen | null {
 	};
 }
 
+function readPassages(value: unknown): Passage[] {
+	const list = Array.isArray(value) ? value : [];
+	if (list.length > MAX_PASSAGES) throw new AppError(`A message carries at most ${MAX_PASSAGES} passages`, 413);
+	return list.map((p) => {
+		const marked = text(p?.text, 'text');
+		if (marked.length > MAX_MARKED) throw new AppError('A marked passage is too long', 413);
+		return { id: randomUUID(), path: text(p.path, 'path'), text: marked, ...(typeof p.part === 'string' ? { part: p.part } : {}) };
+	});
+}
+
 export const POST: RequestHandler = route(async ({ params, request }) => {
 	const body = await readBody(request);
 	const content = text(body.content, 'content').trim();
 	const images = readImages(body.images);
-	if (!content && !images.length) throw new AppError('The message is empty');
+	const passages = readPassages(body.passages);
+	if (!content && !images.length && !passages.length) throw new AppError('The message is empty');
 	const panes = Array.isArray(body.panes) ? body.panes.filter((at) => typeof at === 'string') : [];
-	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images, typeof body.about === 'string' ? body.about : null, readScreen(body.design)));
+	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images, typeof body.about === 'string' ? body.about : null, readScreen(body.design), passages));
 });

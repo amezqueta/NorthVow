@@ -234,11 +234,11 @@
 		{:else if !file.raw.trim()}
 			<p class="muted">The file is empty.</p>
 		{:else if isMarkdown}
-			<article class="panel prose body" data-text>{@html renderMarkdown(file.resolved, file.path)}</article>
+			<article class="panel prose body" data-text={file.path}>{@html renderMarkdown(file.resolved, file.path)}</article>
 		{:else}
 			{#if file.type === 'variables'}<p class="muted hint">You can also edit the variables in <a href="/variables">Variables</a>.</p>{/if}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex (allows scrolling it with the keyboard) -->
-			<pre class="panel body" tabindex="0" data-text>{file.raw}</pre>
+			<pre class="panel body" tabindex="0" data-text={file.path}>{file.raw}</pre>
 		{/if}
 	{:else if !error}
 		<p class="muted" role="status">Loading…</p>

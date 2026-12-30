@@ -3,7 +3,7 @@ import { belongs, type OnScreen } from '#lib/design.ts';
 import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import { showsCall, writtenCalls } from '#lib/written.ts';
-import type { ChatEvent, ChatMessage, ToolRun } from '#lib/types.ts';
+import type { ChatEvent, ChatMessage, Passage, ToolRun } from '#lib/types.ts';
 import { personalityOf } from '#lib/personalities.ts';
 import { describeWhere } from '#lib/where.ts';
 import { listDrafts } from '#lib/server/design.ts';
@@ -33,14 +33,14 @@ type Emit = (event: ChatEvent) => void;
  * about: finding of the thread the message talks about: what the AI proposes changes that one.
  * screen: the design it talks about, as the person sees it in the editor.
  */
-export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null, screen: OnScreen | null = null): Promise<(emit: Emit) => Promise<void>> {
+export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null, screen: OnScreen | null = null, passages: Passage[] = []): Promise<(emit: Emit) => Promise<void>> {
 	const release = await lockSession(id, signal);
 	try {
 		const session = await loadSession(id);
 		const model = await resolveModel();
 		const images = await saveImages(id, sent);
-		if (!session.messages.length) session.title = titleFrom(content || images[0].name);
-		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString(), ...(images.length ? { images } : {}) });
+		if (!session.messages.length) session.title = titleFrom(content || images[0]?.name || passages[0].text);
+		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString(), ...(images.length ? { images } : {}), ...(passages.length ? { passages } : {}) });
 		const tools = await toolsNow(!!screen);
 		const log = [describeWhere(panes), await proposalLog(session, about), screen && describeScreen(screen)].filter(Boolean).join('\n\n');
 		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), session.by ? await asReviewer(session.by) : personalityOf(session.personality)), ...await history(session, log)];

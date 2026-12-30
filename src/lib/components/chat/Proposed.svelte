@@ -3,6 +3,7 @@
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Proposal } from '#lib/types.ts';
+	import { pointTo } from '#lib/doc.ts';
 	import Diff, { changedLines } from '../pages/Diff.svelte';
 	import { changeOf, hasToBeBuilt, labelOf } from '../pages/proposals.ts';
 	import { errorMessage } from '../pages/util.ts';
@@ -10,6 +11,8 @@
 	/** A proposal inside the answer that made it. */
 	let { proposal, disabled = false, talk }: { proposal: Proposal; disabled?: boolean; talk?: (id: string) => void } = $props();
 	const finding = $derived(!!proposal.by);
+	/** Already written. It is taken back from here. */
+	const done = $derived(review.accepted.some((p) => p.id === proposal.id));
 
 	const version = $derived(changeOf(proposal));
 	const files = $derived([...Map.groupBy(version?.edits ?? [], (e) => e.path)]);
@@ -25,7 +28,7 @@
 
 	let busy = $state(false);
 	let error = $state<string | null>(null);
-	const resolve = (accept: boolean) => act(() => review.resolve(proposal, accept, version ?? undefined));
+	const resolve = (accept: boolean) => act(() => review.resolve(proposal, accept));
 	async function act(work: () => Promise<void>) {
 		busy = true;
 		error = null;
@@ -39,17 +42,19 @@
 	}
 </script>
 
-<section class={['proposal', { finding }]} data-point={proposal.id} out:shrink|global={() => !review.proposals.some((p) => p.id === proposal.id)} aria-label={`Proposed change: ${proposal.title}`}>
-	{#if finding}{const kind = $derived(labelOf(proposal))}<p class="kind" style:color={kind.color}>{kind.label}</p>{/if}
+<section class={['proposal', { finding, done }]} data-point={proposal.id} out:shrink|global={() => ![...review.proposals, ...review.accepted].some((p) => p.id === proposal.id)} aria-label={`${done ? 'Accepted' : 'Proposed'} change: ${proposal.title}`}>
+	{#if finding}{const kind = $derived(labelOf(proposal))}<p class="kind" style:color={done ? 'var(--text-dim)' : kind.color}>{kind.label}</p>{/if}
+	{#snippet undo()}<span class="pill">Resolved</span><button class="btn undo" disabled={disabled || busy} title="The document says again what it said, and this waits to be decided" onclick={() => act(() => review.undo(proposal.id))}>Undo</button>{/snippet}
+	{#snippet accepted()}{#if done}<span class="accepted">Accepted</span>{/if}{/snippet}
 	{#if proposal.rule}
-		<div class="head"><code>rules</code> <span>{proposal.replaces ? `Replaces the rule "${proposal.replaces}"` : 'New rule'}</span></div>
-		<p class="line">{proposal.title}</p>
+		<div class="head"><code>rules</code> <span>{proposal.replaces ? `Replaces the rule "${proposal.replaces}"` : 'New rule'}</span>{#if done}{@render undo()}{/if}</div>
+		<p class="line">{proposal.title} {@render accepted()}</p>
 	{:else}
 		{#each files as [path, edits], n (path)}
-			<div class="head"><code>{path}</code>{#if !n && count > 1}<span>{count} changes, decided together</span>{/if}</div>
+			<div class="head">{#if done}<a href={pointTo(path, '')} data-beside><code>{path}</code></a>{:else}<code>{path}</code>{/if}{#if !n && count > 1}<span>{count} changes, decided together</span>{/if}{#if done && !n}{@render undo()}{/if}</div>
 			{#each edits as edit, i (i)}
 				{const s = $derived(summary(edit))}
-				<p class="line">{#if s.removed}<span class="muted">Removes:</span> {/if}{s.text}{#if s.more > 0}<span class="muted"> and {s.more} more {s.more === 1 ? 'line' : 'lines'}</span>{/if}</p>
+				<p class="line">{#if s.removed}<span class="muted">Removes:</span> {/if}{s.text}{#if s.more > 0}<span class="muted"> and {s.more} more {s.more === 1 ? 'line' : 'lines'}</span>{/if} {@render accepted()}</p>
 			{/each}
 		{:else}<p class="muted">There is no change to accept yet. Talk it over and say what you want.</p>{/each}
 	{/if}
@@ -61,29 +66,34 @@
 				<Diff edits={version.edits} compact />
 			</details>
 		{/if}
-		<div class="decide">
+		{#if !done}<div class="decide">
 			{#if version && !version.stale}<button class="btn accept" disabled={disabled || busy} onclick={() => resolve(true)}>Accept</button>{/if}
 			<button class="btn" disabled={disabled || busy} title={finding ? 'It is not a problem. It does not come back while the text is the same' : undefined} onclick={() => resolve(false)}>Reject</button>
 			{#if finding}
 				{#if !proposal.later}<button class="btn" disabled={disabled || busy} title="Everything stays as it is for now. It also waits in Questions, with answers to choose from" onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>{/if}
 				{#if talk}<button class="btn" onclick={() => talk(proposal.id)}>Talk it over</button>{/if}
 			{/if}
-		</div>
+		</div>{/if}
 	</div>
-	{#if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
+	{#if done}{#if hasToBeBuilt(proposal)}<p class="muted">It still has to be built.</p>{/if}
+	{:else if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
 	{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>
 	{:else if proposal.stale === 'unread'}<p class="warn" role="status">The AI no longer reads that code: this may be out of date.</p>
 	{:else if version && hasToBeBuilt(proposal)}<p class="muted">This only changes the document. What it says still has to be built.</p>{/if}
-	{#if proposal.kind === 'code'}<p class="muted">If the code is what is wrong, the AI that builds has to fix it. Projectbook never touches the code.</p>{/if}
-	{#if proposal.later}<p class="muted">You left it for later: it also waits in <a href="/questions">Questions</a>.</p>{/if}
-	{#if error}<p class="error-text" role="alert">Could not apply. {error}</p>{/if}
+	{#if proposal.kind === 'code' && !done}<p class="muted">If the code is what is wrong, the AI that builds has to fix it. Projectbook never touches the code.</p>{/if}
+	{#if proposal.later && !done}<p class="muted">You left it for later: it also waits in <a href="/questions">Questions</a>.</p>{/if}
+	{#if error}<p class="error-text" role="alert">{done ? 'It was not undone.' : 'Could not apply.'} {error}</p>{/if}
 </section>
 
 <style>
 	.proposal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+	.proposal.done { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
 	.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 	code { font: 13px/1.5 var(--mono); overflow-wrap: anywhere; }
 	.head span { font-size: 12px; color: var(--text-dim); }
+	.head .pill { padding: 1px 9px; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--border)); border-radius: 999px; }
+	.undo { min-height: 28px; margin-left: auto; padding: 3px 10px; font-size: 13px; }
+	.accepted { margin-left: 4px; font-size: 12px; color: var(--ok); }
 	p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 	.line { font-size: 14px; }
 	.warn { color: var(--warn); }

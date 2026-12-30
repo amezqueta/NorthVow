@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MessageSquare, TriangleAlert } from '@lucide/svelte';
+	import { MessageSquare, RotateCw, TriangleAlert } from '@lucide/svelte';
 	import Options from '#lib/components/chat/Options.svelte';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import type { DesignDraft, Look } from '#lib/design.ts';
@@ -8,7 +8,7 @@
 	import Preview from './Preview.svelte';
 
 	/** What the AI proposes for the design, with what it asks about it. busy: something is being asked or saved. */
-	let { draft, look, now, path, wide, current, comparing, busy, answering, settled, onview, onaccept, oncompare, ondiscard, onanswer, onstop }: {
+	let { draft, look, now, path, wide, current, comparing, busy, answering, settled, onretry, onview, onaccept, oncompare, ondiscard, onanswer, onstop }: {
 		draft: DesignDraft;
 		/** The design with it. */
 		look: Look & { whole: boolean };
@@ -24,6 +24,8 @@
 		answering: boolean;
 		/** The person has just decided it. */
 		settled: () => boolean;
+		/** Another one in its place. */
+		onretry: () => void;
 		onview: () => void;
 		onaccept: () => void;
 		oncompare: () => void;
@@ -50,20 +52,22 @@
 		<div class="note">
 			<h3>A question about it</h3>
 			<p class="question">{draft.note.question}</p>
-			{#if draft.note.answers.length}<Options options={draft.note.answers} disabled={busy} choose={onanswer} />{/if}
+			{#if draft.note.answers.length}<Options options={draft.note.answers} label="Answer the question about the proposal" disabled={busy} choose={onanswer} />{/if}
 			<p>You can accept without answering: it stays in Questions.</p>
 			{@render discuss()}
 		</div>
 	{/if}
 	{#if answering}
-		<div class="actions"><p role="status">Redoing it with your answer… It may take a couple of minutes.</p><button class="btn" onclick={onstop}>Stop</button></div>
+		<div class="actions"><p role="status">Redoing it… It may take a couple of minutes.</p><button class="btn" onclick={onstop}>Stop</button></div>
 	{:else}
 		{#if current && !draft.note}{@render discuss()}{/if}
 		<div class="actions">
 			<button class="btn primary" disabled={busy} onclick={onaccept}>Accept</button>
 			{#if now}<button class="btn" aria-pressed={current && comparing} title="See how it is now" onclick={oncompare}>Compare</button>{/if}
+			<button class="btn" disabled={busy} title="The AI makes another one in place of this one, which is lost" onclick={onretry}><RotateCw size={13} /> Retry</button>
 			<button class="btn" disabled={busy} onclick={ondiscard}>Discard</button>
 		</div>
+		{#if current}<p>Retry replaces this proposal.</p>{/if}
 	{/if}
 </article>
 
@@ -91,7 +95,6 @@
 	.note { display: grid; gap: 8px; padding-top: 9px; border-top: 1px solid var(--border); }
 	h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
 	.question { font-size: 13px; color: var(--text); }
-	.note :global(.option) { min-height: 32px; font-size: 13px; }
 	.btn { min-height: 32px; padding: 4px 11px; font-size: 13px; background: var(--bg-panel); border-color: var(--border); border-radius: var(--radius); }
 	.btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); }
 	.btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-strong); }

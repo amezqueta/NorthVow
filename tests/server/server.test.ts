@@ -13,7 +13,7 @@ const { createProject, readBrief, saveBrief } = await import('../../src/lib/serv
 const { dropDraft, listDrafts, proposeDesign, readDesign, saveDesign, saveDraft, talkOver } = await import('../../src/lib/server/design.ts');
 const { readEntries, saveEntries } = await import('../../src/lib/server/entries.ts');
 const { checkProject, getHandoff, writeHandoff } = await import('../../src/lib/server/handoff.ts');
-const { addFindings: store, draftText, listProposals, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
+const { addFindings: store, draftText, listProposals, listTaken, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
 const { hasSecret } = await import('../../src/lib/server/secrets.ts');
 const { addQuestion, answerQuestion, listQuestions, changeQuestion, prepared, removeQuestion, settledInChat, undoQuestion } = await import('../../src/lib/server/questions.ts');
 const { searchAll } = await import('../../src/lib/server/search.ts');
@@ -444,7 +444,28 @@ test('proposals: nothing is written until they are accepted, and all or nothing'
 	assert.deepEqual(await listProposals(), [], 'it does not insist on what was rejected');
 });
 
-test('proposals: the last acceptance is undone, unless a document has changed since', async () => {
+test('proposals: any acceptance is undone, also with another change after it', async () => {
+	const data = await disk('data/data.md');
+	const add = async (title: string, before: string, after: string) => {
+		await addFindings([{ kind: 'change', title, why: '', quotes: [], edits: [{ path: 'data/data.md', before, after }] }], []);
+		const p = (await listProposals()).find((x) => x.title === title)!;
+		await resolveProposal(p.id, true);
+		return p.id;
+	};
+	const first = await add('First one', '# Data', '# Facts');
+	await files.writeProjectFile('data/data.md', `${(await disk('data/data.md')).trimEnd()}\n\nMine.\n`);
+	const second = await add('Second one', 'Mine.', 'Ours.');
+	assert.deepEqual((await listTaken()).slice(-2).map((p) => p.id), [first, second]);
+	await undoProposal(first);
+	assert.equal(await disk('data/data.md'), `${data.trimEnd()}\n\nOurs.\n`, 'what came later stays');
+	await undoProposal(second);
+	assert.match(await disk('data/data.md'), /Mine\.\n$/);
+	assert.ok(!(await listTaken()).some((p) => [first, second].includes(p.id)));
+	for (const id of [first, second]) await resolveProposal(id, false);
+	await files.writeProjectFile('data/data.md', data);
+});
+
+test('proposals: an acceptance is undone, unless its words have changed since', async () => {
 	const [data, rules] = [await disk('data/data.md'), await disk('rules.md')];
 	await addFindings([{ kind: 'change', title: 'Undo me', why: '', quotes: [], edits: [{ path: 'data/data.md', before: '# Data', after: '# Facts' }] }], []);
 	const [a] = await listProposals();

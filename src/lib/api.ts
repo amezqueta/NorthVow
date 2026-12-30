@@ -30,8 +30,10 @@ export const api = {
 	entries: (kind: EntryKind) => request<Entry[]>('GET', `/api/entries/${kind}`),
 	saveEntries: (kind: EntryKind, entries: Entry[]) => request<Entry[]>('PUT', `/api/entries/${kind}`, { entries }),
 	proposals: () => request<Proposal[]>('GET', '/api/proposals'),
+	/** The ones already written that can be taken back. */
+	acceptedProposals: () => request<Proposal[]>('GET', '/api/proposals?accepted'),
 	leaveAsQuestion: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, question: true }),
-	/** Takes back the last acceptance: its documents say what they said and the proposal is pending again. */
+	/** Takes back an acceptance: its documents say what they said and the proposal is pending again. */
 	undoProposal: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, undo: true }),
 	resolveProposal: (id: string, accept: boolean) => request<Proposal[]>('POST', '/api/proposals', { id, accept }),
 	handoff: () => request<Handoff>('GET', '/api/handoff'),
@@ -62,7 +64,7 @@ export const api = {
 	design: (path: string) => request<DesignFile>('GET', `/api/design?path=${q(path)}`),
 	designsWaiting: () => request<DesignWaiting[]>('GET', '/api/design'),
 	/** part: the design carries a marked element and only that one is returned. */
-	askDesign: (path: string, body: Look & { request: string; width: number; part: boolean; follows?: { request: string; question?: string } }, signal: AbortSignal) =>
+	askDesign: (path: string, body: Look & { request: string; width: number; part: boolean; follows?: { request: string; question?: string }; again?: boolean }, signal: AbortSignal) =>
 		request<DesignAnswer>('POST', '/api/design', { path, ...body }, signal),
 	/** Makes a new proposal from the design as it is, with the answer to what had been left in Questions. */
 	redoDesign: (path: string, redo: { request: string; question: string; answer: string }, signal: AbortSignal) => request<{ ok: true }>('POST', '/api/design/redo', { path, ...redo }, signal),
@@ -96,8 +98,8 @@ export const api = {
 	validate: () => request<ValidationResult>('POST', '/api/validate', {}),
 	chatStatus: () => request<{ ok: boolean; url: string; model: string | null; error?: string }>('GET', '/api/chat/status'),
 	chatSessions: () => request<ChatSessionMeta[]>('GET', '/api/chat/sessions'),
-	createChatSession: (parentId: string | null = null, personality: string | null = null) =>
-		request<ChatSession>('POST', '/api/chat/sessions', { parentId, personality }),
+	createChatSession: (parentId: string | null = null, personality: string | null = null, from: ChatSessionMeta['from'] = null) =>
+		request<ChatSession>('POST', '/api/chat/sessions', { parentId, personality, from }),
 	chatSession: (id: string) => request<ChatSession>('GET', `/api/chat/sessions/${q(id)}`),
 	/** Deletes the whole conversation. What the AI asked and was left unanswered goes to Questions. */
 	removeChatSession: (id: string) => request<Question[]>('DELETE', `/api/chat/sessions/${q(id)}`, {}),

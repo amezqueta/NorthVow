@@ -20,6 +20,18 @@ interface Store {
 	rejected: Rejected[];
 	/** What became of what the chat proposed, so the AI knows it in its conversation. */
 	decided?: Decided[];
+	/** The last ones accepted, to see them in their thread and take them back. */
+	accepted?: Accepted[];
+}
+
+interface Accepted {
+	proposal: Proposal;
+	/** Its place in the list. */
+	at: number;
+	/** What each document said before and says now. */
+	writes: { path: string; before: string; after: string }[];
+	/** The ones that were answered with it. */
+	questions: Question[];
 }
 
 export interface Decided {
@@ -41,6 +53,7 @@ export interface Rejected {
 
 const KEEP_REJECTED = 60;
 const KEEP_DECIDED = 100;
+const KEEP_ACCEPTED = 40;
 const file = async () => path.join(await cacheDir('review'), 'proposals.json');
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -55,12 +68,12 @@ async function load(): Promise<Store> {
 		const data = JSON.parse(await readFile(await file(), 'utf8'));
 		if (Array.isArray(data?.list) && Array.isArray(data?.rejected)) {
 			// Before only the title was stored.
-			return { list: data.list, rejected: data.rejected.map((r: Rejected | string) => (typeof r === 'string' ? { title: r, quotes: [] } : r)), decided: Array.isArray(data.decided) ? data.decided : [] };
+			return { list: data.list, rejected: data.rejected.map((r: Rejected | string) => (typeof r === 'string' ? { title: r, quotes: [] } : r)), decided: Array.isArray(data.decided) ? data.decided : [], accepted: Array.isArray(data.accepted) ? data.accepted : [] };
 		}
 	} catch (e) {
 		if ((e as NodeJS.ErrnoException).code !== 'ENOENT' && !(e instanceof SyntaxError)) throw e;
 	}
-	return { list: [], rejected: [], decided: [] };
+	return { list: [], rejected: [], decided: [], accepted: [] };
 }
 
 const save = async (store: Store) => writeFile(await file(), JSON.stringify(store, null, '\t'));
@@ -264,13 +277,13 @@ export function addFindings(found: NewProposal[], replaced: string[], thread: st
 		}
 		const decided = again.reduce((decided, p) => withDecided({ ...store, decided }, p, 'no longer true, says a later review'), store.decided ?? []);
 		if (fresh.length) await open(fresh);
-		await save({ list, rejected, decided });
+		await save({ ...store, list, rejected, decided });
 		return fresh.length > 0;
 	});
 }
 
-/** The last proposal accepted, to take it back. writes: what each document said before and says now. */
-let last: { proposal: Proposal; at: number; writes: { path: string; before: string; after: string }[]; questions: Question[] } | null = null;
+/** The ones accepted that can still be taken back, the oldest first. */
+export const listTaken = (): Promise<Proposal[]> => serial(async () => ((await load()).accepted ?? []).map((a) => a.proposal));
 
 export function resolveProposal(id: string, accept: boolean): Promise<Proposal[]> {
 	return serial(async () => {
@@ -285,20 +298,39 @@ export function resolveProposal(id: string, accept: boolean): Promise<Proposal[]
 		if (accept) await apply(proposal);
 		const after = accept ? await texts() : [];
 		const list = store.list.filter((p) => p !== proposal);
-		await save({ list, rejected: accept ? store.rejected : withRejected(store, proposal), decided: withDecided(store, proposal, accept ? 'accepted' : 'rejected') });
+		const next: Store = { ...store, list, rejected: accept ? store.rejected : withRejected(store, proposal), decided: withDecided(store, proposal, accept ? 'accepted' : 'rejected') };
+		await save(next);
 		const questions = [...(proposal.later ? await settledFinding(id) : []), ...(accept && proposal.session ? await settledInChat(proposal.session) : [])];
-		if (accept) last = { proposal, at: store.list.indexOf(proposal), writes: paths.map((path, i) => ({ path, before: before[i], after: after[i] })), questions };
+		if (accept) await save({ ...next, accepted: [...(store.accepted ?? []), { proposal, at: store.list.indexOf(proposal), writes: paths.map((path, i) => ({ path, before: before[i], after: after[i] })), questions }].slice(-KEEP_ACCEPTED) });
 		return view((await split(list)).open);
 	});
 }
 
-/** Takes back the last acceptance. All or nothing: if a document has changed since, none is touched. */
+/** What a document says without an accepted change. If it has changed since, only that change is taken out, while its words are still there. */
+function without({ proposal, writes }: Accepted, target: string, now: string): string {
+	const write = writes.find((w) => w.path === target)!;
+	if (now === write.after) return write.before;
+	const edits = proposal.rule ? [] : proposal.edits.filter((e) => e.path === target);
+	try {
+		if (!edits.length || edits.some((e) => !e.before || !e.after)) throw new Error();
+		return edits.toReversed().reduce((text, e) => applyEdit(text, { path: target, before: e.after, after: e.before! }), now);
+	} catch {
+		throw new AppError(`${target} has changed since then: fix it by hand`, 409);
+	}
+}
+
+/** Takes back an acceptance. All or nothing: if it no longer fits in one document, none is touched. */
 export function undoProposal(id: string): Promise<Proposal[]> {
 	return serial(async () => {
-		if (last?.proposal.id !== id) throw new AppError('This can no longer be undone', 409);
-		const { proposal, at, writes, questions } = last;
+		const store = await load();
+		const taken = store.accepted?.find((a) => a.proposal.id === id);
+		if (!taken) throw new AppError('This can no longer be undone', 409);
+		const { proposal, at, questions } = taken;
 		await change(async () => {
-			for (const w of writes) if ((await readText(w.path)) !== w.after) throw new AppError(`${w.path} has changed since then: fix it by hand`, 409);
+			const writes = await Promise.all(taken.writes.map(async ({ path }) => {
+				const after = await readText(path);
+				return { path, before: without(taken, path, after), after };
+			}));
 			// Backwards: a folder is removed after what was created inside it.
 			for (const w of writes.toReversed()) {
 				if (w.before) await writeNow(w.path, w.before);
@@ -306,10 +338,8 @@ export function undoProposal(id: string): Promise<Proposal[]> {
 			}
 			await revertReviewed(writes);
 		});
-		last = null;
-		const store = await load();
 		const list = store.list.toSpliced(at, 0, proposal);
-		await save({ ...store, list, decided: store.decided?.filter((d) => d.id !== id) });
+		await save({ ...store, list, decided: store.decided?.filter((d) => d.id !== id), accepted: store.accepted?.filter((a) => a !== taken) });
 		await reopenQuestions(questions);
 		return view((await split(list)).open);
 	});

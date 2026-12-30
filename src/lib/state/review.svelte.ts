@@ -1,6 +1,5 @@
 import { api } from '#lib/api.ts';
 import { pathsOf } from '#lib/components/map/tree.ts';
-import { targets, type Version } from '#lib/components/pages/proposals.ts';
 import type { DesignWaiting } from '#lib/design.ts';
 import type { Proposal, ReviewState } from '#lib/types.ts';
 import { project } from './project.svelte.ts';
@@ -13,8 +12,10 @@ class Review {
 	designs = $state.raw<DesignWaiting[]>([]);
 	error = $state<string | null>(null);
 
-	/** The last proposal accepted, to see where it was written and take it back. */
-	accepted = $state.raw<{ proposal: Proposal; paths: string[]; error?: string } | null>(null);
+	/** Already written: they are seen in the message that made them, where they can be taken back. */
+	accepted = $state.raw<Proposal[]>([]);
+	/** What waits is known. Before, a thread with nothing to decide cannot be told from one not read yet. */
+	loaded = $state(false);
 
 	/** What has been left for later waits in Questions. */
 	waiting = $derived(this.proposals.filter((p) => !p.later));
@@ -45,7 +46,8 @@ class Review {
 
 	async load() {
 		try {
-			[this.proposals, this.designs] = await Promise.all([api.proposals(), api.designsWaiting()]);
+			[this.proposals, this.designs, this.accepted] = await Promise.all([api.proposals(), api.designsWaiting(), api.acceptedProposals()]);
+			this.loaded = true;
 			this.error = null;
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e);
@@ -53,21 +55,19 @@ class Review {
 	}
 
 	/** Throws the error so each view can show it next to its proposal. */
-	async resolve(proposal: Proposal, accept: boolean, version?: Version) {
-		this.proposals = await api.resolveProposal(proposal.id, accept);
-		if (accept && version) this.accepted = { proposal, paths: targets(version) };
+	async resolve(proposal: Proposal, accept: boolean) {
+		const left = await api.resolveProposal(proposal.id, accept);
+		if (accept) this.accepted = [...this.accepted, proposal];
+		this.proposals = left;
 		if (accept) await project.refresh();
 	}
 
-	async undo() {
-		if (!this.accepted) return;
-		try {
-			this.proposals = await api.undoProposal(this.accepted.proposal.id);
-			this.accepted = null;
-			await project.refresh();
-		} catch (e) {
-			if (this.accepted) this.accepted = { ...this.accepted, error: e instanceof Error ? e.message : String(e) };
-		}
+	/** Its documents say again what they said, and it waits to be decided. */
+	async undo(id: string) {
+		const back = await api.undoProposal(id);
+		this.accepted = this.accepted.filter((p) => p.id !== id);
+		this.proposals = back;
+		await project.refresh();
 	}
 
 	/** It is true, but it is not yet known what to do: it also waits in Questions. */

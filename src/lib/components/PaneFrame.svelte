@@ -19,6 +19,7 @@
 	import RulesView from '#lib/views/RulesView.svelte';
 	import SettingsView from '#lib/views/SettingsView.svelte';
 	import VariablesView from '#lib/views/VariablesView.svelte';
+	import MarkButton from './MarkButton.svelte';
 	import { homeOf, SECTIONS, TOOLS } from './sections.ts';
 
 	let { leaf, main, count }: { leaf: Leaf; main: boolean; count: number } = $props();
@@ -36,7 +37,7 @@
 	const View = $derived(VIEWS[here.section]);
 	const current = $derived(homeOf(here.section));
 	const label = $derived(ALL.find((s) => s.href === current)?.label ?? 'Pane');
-	let content: HTMLElement;
+	let content = $state<HTMLElement>()!;
 
 	// The exact point a link points to: something named, a phrase, or a title.
 	$effect(() => {
@@ -86,6 +87,7 @@
 {#if project.info?.missing && here.section !== '/'}
 	<div class="missing"><p>This project has not been created yet.</p><a class="btn" href="/">Create it</a></div>
 {/if}
+<MarkButton area={content} />
 <div class="content" bind:this={content}>
 	{#if View}<View />
 	{:else}<div class="page"><div class="page-head"><h1>This page does not exist</h1></div><a class="btn" href="/">Go to the map</a></div>{/if}

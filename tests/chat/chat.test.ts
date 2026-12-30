@@ -1006,6 +1006,20 @@ test('sketch: only an SVG made of shapes comes out', async () => {
 	}
 });
 
+test('chat: what the person marks travels with the message and stays with it', async () => {
+	const s = await sessions.createSession(null, null, 'questions');
+	assert.equal((await sessions.listSessions()).find((m) => m.id === s.id)!.from, 'questions');
+	const passages = [{ id: 'p1', path: 'screens/map/map.md', text: 'One line per section.' }];
+	for (const text of ['Shorter', 'Go on']) {
+		replies = [say('Ok.')];
+		await (await agent.startTurn(s.id, text, new AbortController().signal, [], [], null, null, text === 'Shorter' ? passages : []))(() => {});
+	}
+	const sent = requests.flatMap((r) => r.messages.at(-1)!.content === 'Go on' || String(r.messages.at(-1)!.content).endsWith('Shorter') ? [r] : []);
+	assert.match(String(sent[0].messages.at(-1)!.content), /marked this in screens\/map\/map\.md\]\n<marked>\nOne line per section\.\n<\/marked>\n\nShorter$/);
+	assert.ok(sent[1].messages.some((m: { content: unknown }) => String(m.content).includes('One line per section.')), 'and in the next turns');
+	assert.deepEqual((await sessions.loadSession(s.id)).messages[0].passages, passages);
+});
+
 test('design: the whole screen with its look, and then only the marked element', async () => {
 	const signal = new AbortController().signal;
 	const ask = { path: 'screens/map/map.html', request: 'The map', width: 390, html: '', css: '', part: false };
@@ -1090,6 +1104,11 @@ test('design: asked for in the chat, it is drawn from what the editor shows', as
 	// Only asked about, nothing is drawn. Without an editor there is no such tool.
 	replies = [say('I like it.')];
 	await ask('What do you think?', { html: page('') });
+	assert.equal((await readDesign(at)).drafts.length, 2);
+	// What is meant for another design does not land in the one open.
+	replies = [use('draw_design', { path: 'screens/map/list.html', request: 'Two columns' }), say('That is another one.')];
+	await ask('Two columns in the list', { html: page('') });
+	assert.match(String(requests.at(-1)!.messages.at(-1)!.content), /The design open is screens\/map\/map\.html, not screens\/map\/list\.html/);
 	assert.equal((await readDesign(at)).drafts.length, 2);
 	replies = [say('Fine.')];
 	await turn(s.id, 'And now?');

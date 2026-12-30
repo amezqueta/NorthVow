@@ -9,11 +9,13 @@
 	import { editors } from '#lib/state/editors.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import { chat } from './chat/chat.svelte.ts';
+	import Marked from './chat/Marked.svelte';
 	import Message from './chat/Message.svelte';
+	import Options from './chat/Options.svelte';
+	import Origin from './chat/Origin.svelte';
 	import Proposed from './chat/Proposed.svelte';
 	import Threads from './chat/Threads.svelte';
 	import { parentOf } from './pages/util.ts';
-	import AcceptedNotice from './pages/AcceptedNotice.svelte';
 	import { readyFor } from './pages/proposals.ts';
 
 	const starters = [
@@ -32,8 +34,10 @@
 
 	const messages = $derived(chat.current?.messages ?? []);
 	const proposals = $derived(chat.current ? review.proposals.filter((p) => p.session === chat.current!.id) : []);
+	/** The ones already accepted stay where they were, to be able to take them back. */
+	const taken = $derived(chat.current ? review.accepted.filter((p) => p.session === chat.current!.id) : []);
 	/** Each proposal goes with the answer that made it: the first one finished after it. A finding, with the message that tells it until talking changes it. */
-	const placed = $derived(Map.groupBy(proposals, (p) => ((!p.talked && messages.find((m) => m.finding === p.id)) || messages.find((m) => m.role === 'assistant' && !m.finding && m.at >= p.at))?.id ?? ''));
+	const placed = $derived(Map.groupBy([...proposals, ...taken], (p) => ((!p.talked && messages.find((m) => m.finding === p.id)) || messages.find((m) => m.role === 'assistant' && !m.finding && m.at >= p.at))?.id ?? ''));
 	/** The ones of the answer in progress wait for it to finish. */
 	const loose = $derived(chat.runningHere || chat.loading ? [] : (placed.get('') ?? []));
 	/** Only the last question is still waiting for an answer. */
@@ -50,6 +54,61 @@
 	const about = $derived(chat.aboutOf());
 	/** The design they talk about, as its editor shows it. */
 	const drawing = $derived(editors.of(chat.tab.design));
+
+	/** What can be pressed to write it for the person, always above the composer: the answers to what the AI asked, what is usually asked about a finding or, in an empty thread, ways to start. */
+	const offered = $derived.by(() => {
+		if (chat.loading || chat.runningHere) return null;
+		if (asking) return { options: messages.at(-1)!.options!, label: 'Choose an answer', recommended: true };
+		if (chat.draft) return null;
+		if (about) return { options: readyFor(about), label: 'Ask about the finding', recommended: false };
+		return empty && !drawing && !chat.marked.length ? { options: starters, label: 'Ways to start', recommended: false } : null;
+	});
+	function press(option: string) {
+		if (about && !asking) chat.tab.about = about.id;
+		send(option);
+	}
+	/** What the person answered to a message, if it was one of its answers. */
+	const answerTo = (i: number) => (messages[i + 1]?.role === 'user' ? messages[i + 1].content : null);
+
+	// A review with everything decided closes when the person leaves it.
+	$effect(() => {
+		void [review.proposals, review.loaded, chat.tabs, chat.tab, chat.listing, chat.running];
+		untrack(() => chat.tidy());
+	});
+
+	/** The tab whose menu is open, and where. */
+	let menu = $state.raw<{ tab: typeof chat.tab; x: number; y: number } | null>(null);
+	const closing = $derived.by(() => {
+		if (!menu) return [];
+		const { tab } = menu;
+		const [at, last] = [chat.tabs.indexOf(tab), chat.tabs.length - 1];
+		return [
+			{ label: 'Close', off: false, run: () => chat.close(tab) },
+			{ label: 'Close the others', off: !last, run: () => chat.closeRest(tab, 'others') },
+			{ label: 'Close the ones to the left', off: !at, run: () => chat.closeRest(tab, 'left') },
+			{ label: 'Close the ones to the right', off: at === last, run: () => chat.closeRest(tab, 'right') }
+		];
+	});
+	function openMenu(e: MouseEvent, tab: typeof chat.tab) {
+		e.preventDefault();
+		// With the keyboard there is no pointer: it opens under the tab.
+		const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		menu = { tab, x: Math.min(e.clientX || box.left, innerWidth - 230), y: e.clientY || box.bottom };
+	}
+	function onMenuKey(e: KeyboardEvent & { currentTarget: HTMLElement }) {
+		const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+		const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+		if (step) items.at((items.indexOf(document.activeElement as HTMLElement) + step) % items.length)?.focus();
+		else if (e.key === 'Escape' || e.key === 'Tab') menu = null;
+		else return;
+		e.preventDefault();
+	}
+	/** The active tab is always in view, however many there are. */
+	let strip = $state<HTMLElement>();
+	$effect(() => {
+		void [chat.tab, chat.tabs.length, chat.listing, review.proposals, review.designs];
+		strip?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	});
 
 	const measure = () => !chat.listing && (atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40);
 	const pin = () => { list.scrollTop = list.scrollHeight; atBottom = true; };
@@ -77,14 +136,15 @@
 	$effect.pre(() => { changes(); if (list) measure(); });
 	$effect(() => { changes(); follow(); });
 
-	/** images: false, an answer that is pressed goes alone and what was being written stays. */
+	/** images: with what is attached. Without it, an answer that is pressed goes alone and what was being written stays. */
 	function send(text: string, images = false) {
 		const attached = images ? chat.attached : [];
-		if (chat.running || (!text.trim() && !attached.length)) return;
+		const passages = images ? chat.marked : [];
+		if (chat.running || (!text.trim() && !attached.length && !passages.length)) return;
 		if (text === chat.draft) chat.draft = '';
-		if (images) chat.attached = [];
+		if (images) chat.attached = chat.marked = [];
 		pin();
-		void chat.send(text, attached);
+		void chat.send(text, attached, passages);
 		input.focus();
 	}
 
@@ -167,6 +227,8 @@
 	{#if chat.url}{const name = $derived(`${chat.url}${chat.model ? ` · ${chat.model}` : ''}`)}<span class="server" title={name}>{name}</span>{/if}
 {/snippet}
 
+<svelte:window onpointerdown={(e) => { if (menu && !(e.target as Element).closest?.('.menu')) menu = null; }} onblur={() => (menu = null)} />
+
 <section class={['chat', { narrow, listing: chat.listing }]} bind:this={panel} bind:clientWidth={width}>
 	{#if chat.listing}
 		<header>
@@ -184,12 +246,14 @@
 			{@render server()}
 		</header>
 		{#if chat.tabs.length}
-			<ul class="tabs" aria-label="Open threads">
+			<ul class="tabs" aria-label="Open threads" bind:this={strip} onwheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
 				{#each chat.tabs as tab (tab)}
 					{const name = $derived(nameOf(tab))}
 					{const count = $derived(tab.id ? chat.waitsIn(tab.id) : 0)}
-					<li class={{ on: tab === chat.tab }}>
-						<button class="tab" aria-current={tab === chat.tab ? 'true' : undefined} title={name} onclick={() => chat.show(tab)}><span>{name}</span>{#if count}<i class="dot" title={`${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}></i><span class="sr">, {count} waiting</span>{/if}</button>
+					{const session = $derived(tab.session && (chat.sessions.find((s) => s.id === tab.id) ?? tab.session))}
+					<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the menu key opens it from the tab) -->
+					<li class={{ on: tab === chat.tab }} oncontextmenu={(e) => openMenu(e, tab)}>
+						<button class="tab" aria-current={tab === chat.tab ? 'true' : undefined} title={name} onclick={() => chat.show(tab)}><Origin {session} /><span class="name">{name}</span>{#if count}<i class="dot" title={`${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}></i><span class="sr">, {count} waiting</span>{:else if chat.resolved(session)}<i class="dot done" title="Resolved"></i><span class="sr">, resolved</span>{/if}</button>
 						<button class="shut" aria-label={`Close the tab "${name}"`} title="Close tab" onclick={() => chat.close(tab)}><X size={13} /></button>
 					</li>
 				{/each}
@@ -215,19 +279,15 @@
 					</fieldset>
 				{/if}
 				<p>Ask, request changes, or let it challenge your ideas. Nothing changes in {project.info?.name ?? 'the project'} until you accept it.</p>
-				{#each starters as text (text)}
-					<button class="starter" disabled={!!chat.running} onclick={() => send(text)}>{text}</button>
-				{/each}
 			</div>
 		{/if}
 		{#each messages as message, i (message.id)}
-			<Message {message} session={chat.current?.id} proposals={placed.get(message.id)} {talk} busy={!!chat.running} choose={asking && i === messages.length - 1 ? (option) => send(option) : undefined} />
+			<Message {message} session={chat.current?.id} proposals={placed.get(message.id)} {talk} busy={!!chat.running} pending={asking && i === messages.length - 1} chosen={answerTo(i)} />
 		{/each}
 		{#if chat.running && chat.runningHere}
 			<Message message={chat.running.message} doing={chat.running.doing} {seconds} />
 		{/if}
 		{#each loose as p (p.id)}<Proposed proposal={p} disabled={!!chat.running} {talk} />{/each}
-		{#if review.accepted?.proposal.session === chat.current?.id}<AcceptedNotice />{/if}
 	</div>
 
 	{#if chat.error}
@@ -247,7 +307,6 @@
 		{#if about}
 			<div class="about">
 				<p>About <b title={about.title}>{about.title}</b> <button type="button" aria-label="Talk about the whole review" title="Talk about the whole review" onclick={() => { chat.tab.about = null; input.focus(); }}><X size={13} /></button></p>
-				{#if !chat.running && !chat.draft && !asking}{#each readyFor(about) as q (q)}<button type="button" class="ready" onclick={() => { chat.tab.about = about.id; send(q); }}>{q}</button>{/each}{/if}
 			</div>
 		{/if}
 		{#if drawing}
@@ -255,6 +314,10 @@
 			{const what = $derived(`${path.split('/').at(-1)}${part ? ` · Only: ${part.name}` : ''}${drawing.proposal ? ` · “${drawing.proposal}”` : ''}`)}
 			<div class="about design"><p>Design <b title={`${path}: ${what}`}>{what}</b> <button type="button" aria-label="Stop talking about this design" title="Stop talking about this design" onclick={() => { chat.tab.design = null; input.focus(); }}><X size={13} /></button></p></div>
 		{/if}
+		{#if offered?.options.length}
+			<div class="offered"><Options {...offered} disabled={!!chat.running} choose={press} /></div>
+		{/if}
+		{#if chat.marked.length}<div class="passages"><Marked passages={chat.marked} remove={(id) => { chat.unmark(id); input.focus(); }} /></div>{/if}
 		{#if chat.attached.length}
 			<ul class="attached" aria-label="Images of the message">
 				{#each chat.attached as i (i.id)}<li><img src={i.url} alt={i.name} title={i.name} /><button type="button" aria-label={`Take out ${i.name}`} title="Take out" onclick={() => chat.detach(i.id)}><X size={12} /></button></li>{/each}
@@ -275,10 +338,16 @@
 				<span class="spin" role="status" aria-label="The AI is answering" title="The AI is answering"></span>
 			</div>
 		{:else}
-			<button class="btn icon primary" aria-label="Send" title="Send (Enter)" disabled={!chat.draft.trim() && !chat.attached.length}><SendHorizontal size={17} /></button>
+			<button class="btn icon primary" aria-label="Send" title="Send (Enter)" disabled={!chat.draft.trim() && !chat.attached.length && !chat.marked.length}><SendHorizontal size={17} /></button>
 		{/if}
 	</form>
 </section>
+
+{#if menu}
+	<div class="menu" role="menu" tabindex="-1" aria-label="Tab" style:left={`${menu.x}px`} style:top={`${menu.y}px`} {@attach (node) => node.querySelector('button')?.focus()} onkeydown={onMenuKey}>
+		{#each closing as c (c.label)}<button role="menuitem" disabled={c.off} onclick={() => { menu = null; c.run(); }}>{c.label}</button>{/each}
+	</div>
+{/if}
 
 <style>
 	.chat {
@@ -298,22 +367,28 @@
 	.personality { padding: 1px 8px; font-size: 12px; white-space: nowrap; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
 	.server { flex: 0 100 auto; min-width: 60px; margin-left: auto; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
 	.tabs { grid-area: tabs; display: flex; gap: 6px; min-width: 0; margin: 0; padding: 8px 20px 0; list-style: none; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
-	.tabs li { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; max-width: 240px; font-size: 13px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+	.tabs { overflow-x: auto; scrollbar-width: none; }
+	.tabs li { display: flex; flex: 0 0 auto; align-items: center; min-width: 0; max-width: 200px; font-size: 13px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 	.tabs .on { color: var(--text); background: var(--bg-panel); border-color: var(--accent); }
 	.tabs button { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 	.tabs button:hover { color: var(--text); }
 	.tabs button:focus-visible { outline-offset: -2px; }
 	.tabs .tab { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 0 7px 12px; }
-	.tab > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.tab .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.tab .dot { flex: none; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
 	.tabs .shut { flex: none; display: grid; place-items: center; width: 26px; height: 28px; }
+	.tab .dot.done { background: var(--text-faint); }
+	.menu { position: fixed; z-index: 30; display: grid; width: 220px; padding: 5px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); }
+	.menu button { padding: 7px 10px; font: inherit; font-size: 14px; text-align: left; color: var(--text); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+	.menu button:is(:hover, :focus-visible):not(:disabled) { background: var(--bg-hover); outline: none; }
+	.menu button:disabled { color: var(--text-faint); cursor: default; }
+	.offered { grid-column: 1 / -1; min-width: 0; max-height: 30cqh; overflow-y: auto; }
+	.passages { grid-column: 1 / -1; min-width: 0; }
 	.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 	.about { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: 13px; }
 	.about p { display: flex; align-items: center; gap: 6px; flex: 1 0 100%; min-width: 0; margin: 0; color: var(--text-dim); }
 	.about b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--accent-text); }
 	.about p button { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }
-	.ready { padding: 4px 10px; font-size: 13px; color: var(--text); text-align: left; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
-	.ready:hover { border-color: var(--accent); }
 	small { font-size: 13px; color: var(--text-dim); }
 	fieldset { display: grid; gap: 8px; min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
 	legend { margin-bottom: 8px; padding: 0; font-size: 13px; color: var(--text-dim); }
@@ -329,9 +404,6 @@
 	.messages:focus-visible { outline-offset: -2px; }
 	.empty { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
 	.empty p { margin: 0 0 6px; color: var(--text-dim); }
-	.starter { padding: 10px 12px; text-align: left; cursor: pointer; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); }
-	.starter:hover:not(:disabled) { background: var(--bg-hover); }
-	.starter:disabled { opacity: 0.5; cursor: default; }
 	.failure { grid-area: failure; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--danger); font-size: 13px; }
 	.failure p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 	.busy { grid-area: busy; margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); }

@@ -202,7 +202,7 @@
 								{#if d.path === 'rules.md' || !d.node.id}<a class="btn icon ghost" href={d.node.id ? '/rules' : '/project'} aria-label={`Edit ${d.node.title}`} title="Edit"><Pencil size={16} /></a>{/if}
 							</div>
 							{#if d.node.description}<p class="lead">{d.node.description}</p>{/if}
-							{#if d.html}<div class="prose" data-text>{@html d.html}</div>{/if}
+							{#if d.html}<div class="prose" data-text={d.path}>{@html d.html}</div>{/if}
 						</article>
 					{:else}<p class="muted">No document contains that text.</p>{/each}
 				</div>
