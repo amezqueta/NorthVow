@@ -6,9 +6,9 @@ description: What is seen and how it is operated
 
 Dark interface with violet accents. The menu is on the left, the chat opens on the right and is made wider or narrower by dragging its edge, and the AI bar is always at the bottom.
 
-- Hand off, Debug and Settings go at the end of the menu. They are not needed day to day.
-- State changes animate so the person sees what happened; direct manipulation never animates. They follow reduced motion in the system, and the choice in Settings overrides it.
-- While the AI prepares a result, a block in view carries a moving diagonal gradient; it stops when the result arrives.
+Hand off, Debug and Settings go at the end of the menu. They are not needed day to day.
+
+State changes animate so the person sees what happened; direct manipulation never animates. They follow reduced motion in the system, and the choice in Settings overrides it. While the AI prepares a result, a block in view carries a moving diagonal gradient; it stops when the result arrives.
 
 ## Index
 

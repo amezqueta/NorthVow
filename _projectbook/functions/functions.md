@@ -4,8 +4,7 @@ description: What the tool does and how it behaves
 
 # Functions
 
-- The findings of a review arrive as threads and are decided inside their messages. Review lists the ones that wait.
-- A note or a question that is resolved leaves its card with a shrinking animation, so it is clear what happened and where it went.
+The findings of a review arrive as threads and are decided inside their messages. Review lists the ones that wait. A note or a question that is resolved leaves its card with a shrinking animation, so it is clear what happened and where it went.
 
 ## Index
 

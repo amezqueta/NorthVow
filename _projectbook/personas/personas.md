@@ -6,10 +6,9 @@ description: Who uses it and in what situation, one folder per persona
 
 People who create games, websites or tools with the help of AI and have no place that gathers everything they know about their project. They do not need to know how to program.
 
-- One person uses it on their computer. A team shares the folder with Git.
-- A persona has its own folder only if Projectbook would do something different for them. Making a game, a website or a tool is not enough: all three need the same from it.
+One person uses it on their computer. A team shares the folder with Git.
 
-When two personas need opposite things, the solo maker comes first.
+A persona has its own folder only if Projectbook would do something different for them. Making a game, a website or a tool is not enough: all three need the same from it. When two personas need opposite things, the solo maker comes first.
 
 ## Index
 

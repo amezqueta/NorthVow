@@ -6,29 +6,29 @@ description: The AI reviews each change and the whole project, and what waits fo
 
 Four seconds after the last change, the AI compares what is new with the rest of the project. It starts with the documents that cite the changed variable and the linked ones, and goes on with the others. What it finds is a conflict, something that would also have to change, or a point of friction.
 
-- Each review runs in the background and arrives as its own thread in the [chat](../chat/chat.md), marked in violet until its findings are decided; one that finds nothing opens no thread. Once all its findings are decided it is resolved, and its tab closes when the person leaves it. It never takes over the thread the person is writing in.
-- Each finding is in its message with the change it proposes. It is accepted, rejected or left for later, which takes it to [Questions](../questions/questions.md).
-- **Review**, in the menu with the number of what waits, lists at a glance everything that waits for a decision: one block per thread, the ones with a conflict first, and one with the designs proposed. Pressing something opens its thread in the chat, right at it, or the design in its editor. It is only a list: deciding and talking happen there, in one place.
-- "Talk it over" makes the thread go on about that finding: the person asks before deciding or says what to change, and the change that waits is replaced by the new one.
-- When a document changes, the findings that are still true stay in the thread that told them, and the ones that are no longer true leave it.
-- Changes made outside the web app also count: they are looked at when coming back to it.
-- The thread explains what it finds in the language chosen in [Settings](../../screens/settings/settings.md). The text it proposes for the documents is in English.
-- "Review the whole project", in Review, looks at all documents. If they do not fit in the model together, they are compared in parts.
-- If the project has personas, each review checks friction against every persona and names the one it affects.
-- Before reviewing the whole project, the person chooses one reviewer: all at once would be too many findings and, with a local model, too long a wait. Each review runs as a thread with that reviewer:
-  - **General:** contradictions, what was left behind and friction.
-  - **One of the personas:** goes through the product in their shoes and speaks in the first person. The list comes from the folders inside Personas; one with nothing written cannot be chosen.
-  - **Technical:** what is hard to build, what can fail and what is left to define. What has no document to change is a [question](../questions/questions.md), not a proposal.
-  - **Skeptic:** why it would fail and what is superfluous.
-- If the AI can read the code, chosen in [Settings](../../screens/settings/settings.md), the whole-project reviews use it:
-  - **General** says where the documents and the code disagree, quoting both. The proposed change is always in the document; if the code is what is wrong, the thread says so.
-  - **Technical** says what in the code puts at risk something the documents promise.
-  - The personas and Skeptic do not see it.
-  - The review of each change does not use it, because the code always trails a document that just changed.
-  - It makes at most 12 calls for the code, starting with what the documents mention. The AI bar says how many files it read.
-- Only the general review counts a change as reviewed: the others do not look for what it leaves behind.
-- Retrying a whole-project review repeats it with the same reviewer, in its own thread.
-- What the person accepts is not raised again by a later review; the AI already took it into account. Taking back an accepted change brings its finding back to what waits, and the review that follows does not raise it again.
+Each review runs in the background and arrives as its own thread in the [chat](../chat/chat.md), marked in violet until its findings are decided; one that finds nothing opens no thread. Once all its findings are decided it is resolved, and its tab closes when the person leaves it. It never takes over the thread the person is writing in. Each finding is in its message with the change it proposes. It is accepted, rejected or left for later, which takes it to [Questions](../questions/questions.md).
+
+**Review**, in the menu with the number of what waits, lists at a glance everything that waits for a decision: one block per thread, the ones with a conflict first, and one with the designs proposed. Pressing something opens its thread in the chat, right at it, or the design in its editor. It is only a list: deciding and talking happen there, in one place.
+
+"Talk it over" makes the thread go on about that finding: the person asks before deciding or says what to change, and the change that waits is replaced by the new one.
+
+When a document changes, the findings that are still true stay in the thread that told them, and the ones that are no longer true leave it. What the person accepts is not raised again by a later review; the AI already took it into account. Taking back an accepted change brings its finding back to what waits, and the review that follows does not raise it again.
+
+Changes made outside the web app also count: they are looked at when coming back to it. If the project has personas, each review checks friction against every persona and names the one it affects. Only the general review counts a change as reviewed: the others do not look for what it leaves behind. The thread explains what it finds in the language chosen in [Settings](../../screens/settings/settings.md). The text it proposes for the documents is in English.
+
+## Reviewing the whole project
+
+"Review the whole project", in Review, looks at all documents. If they do not fit in the model together, they are compared in parts. Before reviewing the whole project, the person chooses one reviewer: all at once would be too many findings and, with a local model, too long a wait. Each review runs as a thread with that reviewer.
+
+**General** looks for contradictions, what was left behind and friction. **One of the personas** goes through the product in their shoes and speaks in the first person. The list comes from the folders inside Personas; one with nothing written cannot be chosen.
+
+**Technical** looks for what is hard to build, what can fail and what is left to define. What has no document to change is a [question](../questions/questions.md), not a proposal. **Skeptic** says why it would fail and what is superfluous.
+
+If the AI can read the code, chosen in [Settings](../../screens/settings/settings.md), these reviews use it. **General** says where the documents and the code disagree, quoting both. The proposed change is always in the document; if the code is what is wrong, the thread says so. **Technical** says what in the code puts at risk something the documents promise.
+
+The personas and Skeptic do not see the code. The review of each change does not use it either, because the code always trails a document that just changed. A review makes at most 12 calls for the code, starting with what the documents mention. The AI bar says how many files it read.
+
+Retrying a whole-project review repeats it with the same reviewer, in its own thread.
 
 ## Acceptance criteria
 
