@@ -38,7 +38,7 @@
 </script>
 
 {#snippet discuss()}
-	<button class="talk" disabled={!!chat.running} title={chat.running ? 'The AI is answering in the chat' : 'Opens a thread about this proposal, to ask about it, give another answer or change it'} onclick={() => { if (!current) onview(); void chat.discussDesign(path, draft); }}><MessageSquare size={13} aria-hidden="true" /> Discuss in chat</button>
+	<button class="talk" title="Opens a thread about this proposal, to ask about it, give another answer or change it" onclick={() => { if (!current) onview(); void chat.discussDesign(path, draft); }}><MessageSquare size={13} aria-hidden="true" /> Discuss in chat</button>
 {/snippet}
 
 <article class={{ current, flowing: answering }} in:appear out:shrink={settled} aria-label={`Proposal: ${draft.request}`} aria-current={current ? 'true' : undefined}>

@@ -9,19 +9,15 @@
 		}
 	}
 
-	/** Only the different lines: in a whole file, what does not change is noise. */
-	export function changedLines(edit: Edit): { sign: '−' | '+'; text: string }[] {
+	/** What changes, line by line: in a whole file, what does not change is noise. */
+	export function rowsOf(edit: Edit): Row[] {
 		const split = (s: string) => s.split('\n').filter((l) => l.trim()).map((l) => (edit.path === 'variables.json' ? variable(l) : l));
-		const before = split(edit.before ?? '');
-		const after = split(edit.before === null ? splitFront(edit.after).body : edit.after);
-		return [
-			...before.filter((l) => !after.includes(l)).map((text) => ({ sign: '−' as const, text })),
-			...after.filter((l) => !before.includes(l)).map((text) => ({ sign: '+' as const, text }))
-		];
+		return compare(split(edit.before ?? ''), split(edit.before === null ? splitFront(edit.after).body : edit.after));
 	}
 </script>
 
 <script lang="ts">
+	import { compare, type Row } from '#lib/diff.ts';
 	import { pointTo, splitFront } from '#lib/doc.ts';
 	import type { Edit } from '#lib/types.ts';
 	import { valueText } from './variables.ts';
@@ -46,7 +42,10 @@
 			{#if edit.before === null}{edit.path} (new){:else}<a href={pointTo(edit.path, place(edit))} data-beside title="See side by side, where it changes">{edit.path}</a>{/if}
 		</div>
 		<div class="lines">
-			{#each changedLines(edit) as l, n (n)}<div class={l.sign === '+' ? 'add' : 'del'}><span aria-label={l.sign === '+' ? 'Added' : 'Removed'}>{l.sign}</span> {l.text}</div>{/each}
+			{#each rowsOf(edit) as row, n (n)}
+				{#if row.kind === 'same'}<p>⋯ {row.lines} unchanged {row.lines === 1 ? 'line' : 'lines'}</p>
+				{:else}<div class={row.kind}><span aria-label={row.kind === 'add' ? 'Added' : 'Removed'}>{row.kind === 'add' ? '+' : '−'}</span> {#each row.parts as part, k (k)}{#if part.changed}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</div>{/if}
+			{/each}
 		</div>
 	</div>
 {/each}
@@ -57,7 +56,11 @@
 	.file a { color: inherit; }
 	.lines { max-height: 260px; overflow-y: auto; }
 	.lines > div { padding: 3px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-	.del { background: #321a26; color: #ffc2c8; }
-	.add { background: #15301f; color: #b6f0cd; }
+	.lines > p { margin: 0; padding: 2px 12px; font-size: 12px; text-align: center; color: var(--text-faint); background: var(--bg-raised); }
+	.del { background: var(--danger-soft); }
+	.add { background: var(--ok-soft); }
+	mark { color: inherit; border-radius: 3px; }
+	.del mark { background: rgb(255 122 134 / 0.28); }
+	.add mark { background: rgb(79 208 138 / 0.32); }
 	.compact .lines { max-height: 150px; }
 </style>

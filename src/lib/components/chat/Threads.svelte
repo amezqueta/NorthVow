@@ -59,6 +59,7 @@
 				<small>{(s.by ?? personalityOf(s.personality) ?? STANDARD).name} · {when(s.updatedAt)}</small>
 			</button>
 			{#if answering}<span class="state" role="status">Answering…</span>
+			{:else if chat.queue.some((m) => m.tab.id === s.id)}<span class="state" title="Its message is sent when the AI is free">Queued</span>
 			{:else if count}<span class="state">{count} waiting</span>
 			{:else if chat.resolved(s)}<span class="state done">Resolved</span>{/if}
 			<button class="btn icon ghost delete" aria-label={`Delete "${s.title}"`} title="Delete this thread" disabled={answering} onclick={() => (confirming = s.id)}><Trash2 size={15} /></button>

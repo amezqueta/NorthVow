@@ -125,7 +125,7 @@
 						{picked || wordFailed ? (sending ? 'Writing…' : picked ? 'Write this answer' : 'Write it as it is') : sending ? 'Preparing…' : 'See how it is written'}
 					</button>
 				{/if}
-				<button class="btn" disabled={!!chat.running} title={chat.running ? 'The AI is answering something else in the chat' : undefined} onclick={() => chat.discuss(question)}>
+				<button class="btn" onclick={() => chat.discuss(question)}>
 					<MessageSquare size={16} /> {question.talk ? 'Back to the chat' : 'Ask the AI'}
 				</button>
 				<span class="rest">

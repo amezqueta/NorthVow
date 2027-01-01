@@ -429,6 +429,15 @@ test('proposals: nothing is written until they are accepted, and all or nothing'
 	await resolveProposal(p.id, true);
 	assert.equal(await disk('fresh/fresh.md'), '# Fresh\n\nTwo\n');
 
+	// A rewrite of the same words from another conversation leaves only the latest one; two additions at the same place both stay.
+	await proposeEdit('s3', 'One', '', { path: 'fresh/fresh.md', before: 'Two', after: 'Three' });
+	const latest = await proposeEdit('s4', 'Two', '', { path: 'fresh/fresh.md', before: '# Fresh\n\nTwo', after: '# Fresh\n\nFour' });
+	assert.deepEqual((await listProposals()).map((x) => x.id), [latest.id]);
+	await resolveProposal(latest.id, false);
+	const more = [await proposeEdit('s3', 'One', '', { path: 'fresh/fresh.md', before: 'Two', after: 'Two\nA' }), await proposeEdit('s4', 'Two', '', { path: 'fresh/fresh.md', before: 'Two', after: 'Two\nB' })];
+	assert.equal((await listProposals()).length, 2);
+	for (const x of more) await resolveProposal(x.id, false);
+
 	const text = await disk('data/data.md');
 	await addFindings([{ kind: 'conflict', title: 'Clash', why: '', quotes: [{ path: 'data/data.md', text: '' }], edits: [
 		{ path: 'data/data.md', before: '# Data', after: '# Others' }, { path: 'fresh/fresh.md', before: 'no longer there', after: 'x' }

@@ -370,8 +370,14 @@ test('a rule proposed again in its conversation takes the place of the earlier o
 	await turn(s.id, 'In English');
 	const list = (await proposals.listProposals()).filter((p) => p.session === s.id);
 	assert.deepEqual(list.map((p) => p.rule!.reason), ['in English']);
-	await assert.rejects(proposals.proposeRule('Keep it whole', {}, crypto.randomUUID()), { status: 409 });
-	await proposals.resolveProposal(list[0].id, false);
+	// From another conversation too: only the latest one is decided.
+	const other = crypto.randomUUID();
+	const later = await proposals.proposeRule('Keep it whole', { reason: 'again' }, other);
+	const last = await proposals.proposeRule('Keep it in one piece', { reason: 'clearer' }, other, 'Keep it whole');
+	assert.equal(last.id, later.id);
+	assert.deepEqual((await proposals.listProposals()).filter((p) => p.rule).map((p) => [p.title, p.replaces]), [['Keep it in one piece', undefined]]);
+	assert.deepEqual((await proposals.proposedIn(s.id)).decided.map((d) => d.how), ['replaced by a later proposal']);
+	await proposals.resolveProposal(last.id, false);
 });
 
 test('personality: it is chosen when the thread is created, and its subsections go on with it', async () => {

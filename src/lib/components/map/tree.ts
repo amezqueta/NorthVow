@@ -84,15 +84,17 @@ export function inConflict(nodes: MapNode[], proposals: Proposal[], closed: Read
 export interface NodeState {
 	kind: 'written' | 'empty' | 'conflict' | 'group';
 	label: string;
+	/** What a group holds. */
+	count?: number;
 }
 
 /** The state of each card, to see it without opening it. A folder that only groups others is not empty. */
 export function statesOf(nodes: MapNode[], conflicts: ReadonlySet<string>, variables: number): Map<string, NodeState> {
 	const of = (n: MapNode): NodeState => {
 		if (conflicts.has(n.id)) return { kind: 'conflict', label: 'Conflict' };
-		if (n.id === VARIABLES) return variables ? { kind: 'group', label: variables === 1 ? '1 value' : `${variables} values` } : { kind: 'empty', label: 'Empty' };
+		if (n.id === VARIABLES) return variables ? { kind: 'group', label: variables === 1 ? '1 value' : `${variables} values`, count: variables } : { kind: 'empty', label: 'Empty' };
 		if (n.doc && !n.doc.empty) return { kind: 'written', label: 'Written' };
-		if (n.children.length) return { kind: 'group', label: `${n.children.length} inside` };
+		if (n.children.length) return { kind: 'group', label: `${n.children.length} inside`, count: n.children.length };
 		return { kind: 'empty', label: 'Empty' };
 	};
 	return new Map(nodes.filter((n) => n.id).map((n) => [n.id, of(n)]));

@@ -212,26 +212,27 @@
 			{const state = $derived(states.get(node.id))}
 			{const State = $derived(state && STATES[state.kind])}
 			<div
-				class={['card', { root: box.branch < 0, main: node.depth === 1, selected: selected === node.id, bad: state?.kind === 'conflict', blank: state?.kind === 'empty', dim: found && !found.has(node.id), hit: found?.has(node.id) }]}
+				class={['card', { root: box.branch < 0, main: node.depth === 1, selected: selected === node.id, bad: state?.kind === 'conflict', blank: state?.kind === 'empty', roomy: !!node.description, dim: found && !found.has(node.id), hit: found?.has(node.id) }]}
 				data-id={node.id} style:--c={box.branch < 0 ? 'var(--accent)' : colorFor(box.branch)}
 				style:left={`${box.x}px`} style:top={`${box.y}px`} style:width={`${box.w}px`} style:height={`${box.h}px`}
 			>
 				<button class="open" aria-pressed={selected === node.id} onclick={() => onselect(node)}>
-					{#if node.image}<img src={api.rawUrl(node.image)} alt="" loading="lazy" draggable="false" />
-					{:else if node.design}<span class="cover"><DesignThumb path={node.design.path} version={node.design.mtime} /></span>{/if}
 					<span class="text">
 						<span class="name">
-							{#if box.branch >= 0}<Icon size={17} aria-hidden="true" />{/if}
+							{#if box.branch >= 0}<Icon size={16} aria-hidden="true" />{/if}
 							<b>{node.title}</b>
 						</span>
-						{#if node.description}<span class="about">{node.description}</span>{/if}
-						{#if state && State}<span class={['state', state.kind]}><State size={14} aria-hidden="true" /> {state.label}</span>{/if}
+						{#if node.description && box.branch >= 0}<span class="about">{node.description}</span>{/if}
+						{#if state}<span class={['state', state.kind]}>{state.label}</span>{/if}
 					</span>
+					{#if node.image}<img src={api.rawUrl(node.image)} alt="" loading="lazy" draggable="false" />
+					{:else if node.design}<span class="cover"><DesignThumb path={node.design.path} version={node.design.mtime} /></span>{/if}
+					{#if state && State}<span class={['badge', state.kind]} title={state.label}><State aria-hidden="true" />{#if state.count}<i aria-hidden="true">{state.count}</i>{/if}</span>{/if}
 				</button>
 				{#if node.folder}
 					<div class="tools">
 						{#if node.children.length && box.branch >= 0}
-							<button class={['mini', { folded }]} aria-expanded={!folded} aria-label={`${folded ? 'Expand' : 'Fold'} ${node.title}`} title={folded ? 'Expand' : 'Fold'} onclick={() => ontoggle(node)}>
+							<button class={['mini', 'fold', { folded }]} aria-expanded={!folded} aria-label={`${folded ? 'Expand' : 'Fold'} ${node.title}`} title={folded ? 'Expand' : 'Fold'} onclick={() => ontoggle(node)}>
 								{#if folded}<ChevronRight size={14} /> {inside(node)}{:else}<ChevronDown size={14} />{/if}
 							</button>
 						{/if}
@@ -266,38 +267,50 @@
 	.card { position: absolute; transition: opacity 0.15s; }
 	.open {
 		position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; overflow: hidden; text-align: left; cursor: pointer; color: var(--text);
-		background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: 12px;
+		background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius);
 	}
 	.open:hover { background: var(--bg-hover); border-color: var(--c); }
 	.main > .open { border-color: var(--c); box-shadow: inset 0 3px 0 var(--c); }
 	img { flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: top; pointer-events: none; }
 	.cover { flex: 1; min-height: 0; overflow: hidden; }
 	.text { flex: none; display: grid; gap: 4px; padding: 12px 14px; }
-	.name { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 26px; font-size: 16px; line-height: 22px; }
+	.name { display: flex; align-items: center; gap: 7px; min-width: 0; padding-right: 30px; font-size: 15px; line-height: 20px; }
 	.name :global(svg) { flex: none; color: var(--c); }
 	b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.about { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; height: 38px; font-size: 14px; line-height: 19px; color: var(--text-dim); }
-	.state { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text-dim); white-space: nowrap; }
-	.state :global(svg) { flex: none; }
-	.written :global(svg) { color: var(--ok); }
+	.about { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; height: 36px; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+	.state { font-size: 13px; line-height: 18px; color: var(--text-dim); white-space: nowrap; }
 	.state.empty { color: var(--warn); }
 	.state.conflict { color: var(--danger); }
+	/* The state at a glance, in the corner, also from far away. */
+	.badge {
+		--b: var(--c); position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 0.15em; min-width: 1em; height: 1em; font-size: 20px;
+		color: var(--b); background: color-mix(in srgb, var(--b) 15%, var(--bg-raised)); border: 1px solid color-mix(in srgb, var(--b) 45%, transparent); border-radius: 1em;
+	}
+	.badge :global(svg) { width: 0.6em; height: 0.6em; stroke-width: 2.6; }
+	.badge i { font: 600 0.58em/1 var(--font); }
+	.badge.written { --b: var(--ok); }
+	.badge.empty { --b: var(--warn); }
+	.badge.conflict { --b: var(--danger); }
+	.badge.group { padding: 0 0.3em; }
 	.root > .open { background: var(--accent-soft); border: 2px solid var(--accent); text-align: center; justify-content: center; }
-	.root .name { justify-content: center; padding: 0; font-size: 21px; line-height: 27px; }
+	.root .text { padding: 0; }
+	.root .name { justify-content: center; padding: 0; font-size: 20px; line-height: 26px; }
 	.blank > .open { background: var(--bg); border: 2px dashed var(--warn); }
-	.bad > .open { background: #2a1220; border: 2px solid var(--danger); }
+	.bad > .open { background: var(--danger-soft); border: 2px solid var(--danger); }
 	.selected > .open { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
 	.hit > .open { box-shadow: 0 0 0 3px var(--c); }
 	.dim { opacity: 0.22; }
 
 	/* From far away only the title fits, but it must be readable. */
 	.far .about, .far .name > :global(svg), .far .tools { display: none; }
-	.far .open { justify-content: center; }
-	.far .text { padding: 8px 12px; }
-	.far .name { padding: 0; font-size: clamp(16px, calc(12.5px / var(--z)), 30px); line-height: 1.1; }
-	.far b { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow-wrap: anywhere; }
-	.far .state { font-size: clamp(13px, calc(11px / var(--z)), 26px); line-height: 1.15; }
-	.far .state :global(svg) { width: 1em; height: 1em; }
+	.far .text { gap: 2px; padding: 8px 11px; }
+	.far .name { padding: 0; font-size: clamp(16px, calc(12px / var(--z)), 28px); line-height: 1.05; }
+	.far .root .name { padding: 0; font-size: clamp(17px, calc(13px / var(--z)), 30px); line-height: 1.1; }
+	/* The title takes the whole width: the badge goes down to the corner. */
+	.far .badge { top: auto; bottom: 8px; font-size: clamp(18px, calc(11px / var(--z)), 26px); }
+	.far .roomy b { -webkit-line-clamp: 2; line-clamp: 2; }
+	.far b { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow-wrap: anywhere; hyphens: auto; }
+	.far .state { font-size: clamp(12px, calc(10px / var(--z)), 22px); line-height: 1.05; }
 
 	.tools { position: absolute; z-index: 1; right: 10px; bottom: -12px; display: flex; gap: 4px; }
 	.root .tools { right: 50%; translate: 50% 0; }
@@ -306,10 +319,12 @@
 		color: var(--text-dim); background: var(--bg-panel); border: 1px solid var(--border-strong); border-radius: 12px;
 	}
 	.mini:hover { color: var(--text); background: var(--bg-hover); }
-	.mini:not(.folded) { opacity: 0; }
-	.card:hover .mini, .card:focus-within .mini, .card.selected .mini { opacity: 1; }
+	/* Folding is always at hand, and so is adding where nothing is written. */
+	.add { opacity: 0; }
+	.blank .add { opacity: 1; }
+	.card:hover .add, .card:focus-within .add, .card.selected .add { opacity: 1; }
 	.mini.folded { color: var(--text); border-color: var(--c); }
-	@media (hover: none) { .mini:not(.folded) { opacity: 1; } }
+	@media (hover: none) { .add { opacity: 1; } }
 
 	.zoom { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; padding: 3px; }
 	.zoom .btn { min-height: 32px; font-size: 14px; }

@@ -106,7 +106,9 @@
   .badge.written.in-map-canvas { color: var(--ok); background: var(--ok-soft); border-color: rgb(79, 208, 138, 0.45); }
   .badge.empty.in-map-canvas { color: var(--warn); background: rgb(242, 184, 75, 0.14); border-color: rgb(242, 184, 75, 0.45); }
   .badge.conflict.in-map-canvas { color: var(--danger); background: var(--danger-soft); border-color: rgb(255, 122, 134, 0.5); }
-  .badge.group.in-map-canvas { color: var(--accent-text); background: var(--accent-soft); border-color: var(--border-strong); }
+  .badge.group.in-map-canvas { display: inline-flex; align-items: center; justify-content: center; gap: 0.15em; width: auto; padding: 0px 0.3em; border-radius: 1em; color: var(--c); background: color-mix(in srgb, var(--c) 15%, var(--bg-raised)); border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+  .badge.group.in-map-canvas > svg { width: 0.6em; height: 0.6em; }
+  .badge.group.in-map-canvas i { font: 600 0.58em/1 var(--font); }
   .open img.in-map-canvas { flex: 1 1 0%; min-height: 0px; width: 100%; object-fit: cover; object-position: center top; pointer-events: none; display: block; }
   .blank.in-map-canvas > .open:where(.in-map-canvas) { background: var(--bg); border: 2px dashed var(--warn); box-shadow: none; }
   .bad.in-map-canvas > .open:where(.in-map-canvas) { background: var(--danger-soft); border: 2px solid var(--danger); box-shadow: none; }
@@ -209,10 +211,15 @@
                       <path stroke="#4fd0a5" d="M 975 60 C 975 105, 1415 105, 1415 150"></path>
                       <path stroke="#c08bff" d="M 975 60 C 975 105, 1635 105, 1635 150"></path>
                       <path stroke="#9ad05c" d="M 975 60 C 975 105, 1855 105, 1855 150"></path>
-                      <path class="spine" stroke="#5cc8e8" d="M 535 218 V 350"></path>
-                      <path class="spine" stroke="#ff8fb0" d="M 755 218 V 450"></path>
-                      <path class="spine" stroke="#7c9cff" d="M 975 286 V 586"></path>
-                      <path class="spine" stroke="#e8b45c" d="M 1195 218 V 250"></path>
+                      <path class="spine" stroke="#5cc8e8" d="M 452 222 V 272 Q 452 282 462 282 H 464"></path>
+                      <path class="spine" stroke="#5cc8e8" d="M 452 222 V 372 Q 452 382 462 382 H 464"></path>
+                      <path class="spine" stroke="#ff8fb0" d="M 672 222 V 272 Q 672 282 682 282 H 684"></path>
+                      <path class="spine" stroke="#ff8fb0" d="M 672 222 V 372 Q 672 382 682 382 H 684"></path>
+                      <path class="spine" stroke="#ff8fb0" d="M 672 222 V 472 Q 672 482 682 482 H 684"></path>
+                      <path class="spine" stroke="#7c9cff" d="M 892 290 V 340 Q 892 350 902 350 H 904"></path>
+                      <path class="spine" stroke="#7c9cff" d="M 892 290 V 508 Q 892 518 902 518 H 904"></path>
+                      <path class="spine" stroke="#7c9cff" d="M 892 290 V 608 Q 892 618 902 618 H 904"></path>
+                      <path class="spine" stroke="#e8b45c" d="M 1112 222 V 272 Q 1112 282 1122 282 H 1124"></path>
                     </svg>
 
                     <div class="map-card root in-map-canvas" style="--c: var(--accent); left: 825px; top: 0px;">
@@ -251,7 +258,7 @@
 
                     <div class="map-card main in-map-canvas" style="--c: #5cc8e8; left: 440px; top: 150px;">
                       <button class="open in-map-canvas" aria-pressed="false">
-                        <span class="badge group in-map-canvas" title="1 folder inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
+                        <span class="badge group in-map-canvas" title="1 folder inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg><i>1</i></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg>
@@ -262,7 +269,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card in-map-canvas" style="--c: #5cc8e8; left: 440px; top: 250px;">
+                    <div class="map-card in-map-canvas" style="--c: #5cc8e8; left: 464px; top: 250px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -275,7 +282,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card blank in-map-canvas" style="--c: #5cc8e8; left: 440px; top: 350px;">
+                    <div class="map-card blank in-map-canvas" style="--c: #5cc8e8; left: 464px; top: 350px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge empty in-map-canvas" title="Empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -290,7 +297,7 @@
 
                     <div class="map-card main in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 150px;">
                       <button class="open in-map-canvas" aria-pressed="false">
-                        <span class="badge group in-map-canvas" title="3 folders inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
+                        <span class="badge group in-map-canvas" title="3 folders inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg><i>3</i></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"></path><path d="M15 6h1v4"></path><path d="m6.134 14.768.866-.5 2 3.464"></path><circle cx="16" cy="8" r="6"></circle></svg>
@@ -301,7 +308,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 250px;">
+                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 684px; top: 250px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -314,7 +321,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card bad in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 350px;">
+                    <div class="map-card bad in-map-canvas" style="--c: #ff8fb0; left: 684px; top: 350px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge conflict in-map-canvas" title="Conflict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -327,7 +334,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 450px;">
+                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 684px; top: 450px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -354,7 +361,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card tall in-map-canvas" style="--c: #7c9cff; left: 880px; top: 318px;">
+                    <div class="map-card tall in-map-canvas" style="--c: #7c9cff; left: 904px; top: 318px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -368,7 +375,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card bad in-map-canvas" style="--c: #7c9cff; left: 880px; top: 486px;">
+                    <div class="map-card bad in-map-canvas" style="--c: #7c9cff; left: 904px; top: 486px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge conflict in-map-canvas" title="Conflict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -381,7 +388,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card in-map-canvas" style="--c: #7c9cff; left: 880px; top: 586px;">
+                    <div class="map-card in-map-canvas" style="--c: #7c9cff; left: 904px; top: 586px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -396,7 +403,7 @@
 
                     <div class="map-card main in-map-canvas" style="--c: #e8b45c; left: 1100px; top: 150px;">
                       <button class="open in-map-canvas" aria-pressed="false">
-                        <span class="badge group in-map-canvas" title="1 folder inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
+                        <span class="badge group in-map-canvas" title="1 folder inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg><i>1</i></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.895 2.553a1 1 0 0 0-1.777-.021l-.061.135-6 17A1 1 0 0 0 3 21h18a1 1 0 0 0 .942-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z"></path></svg>
@@ -407,7 +414,7 @@
                       </button>
                     </div>
 
-                    <div class="map-card blank in-map-canvas" style="--c: #e8b45c; left: 1100px; top: 250px;">
+                    <div class="map-card blank in-map-canvas" style="--c: #e8b45c; left: 1124px; top: 250px;">
                       <button class="open in-map-canvas" aria-pressed="false">
                         <span class="badge empty in-map-canvas" title="Empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></span>
                         <span class="text in-map-canvas">
@@ -435,7 +442,7 @@
 
                     <div class="map-card main in-map-canvas" style="--c: #c08bff; left: 1540px; top: 150px;">
                       <button class="open in-map-canvas" aria-pressed="false">
-                        <span class="badge group in-map-canvas" title="2 values inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
+                        <span class="badge group in-map-canvas" title="2 values inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg><i>2</i></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path></svg>

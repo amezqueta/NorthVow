@@ -2,6 +2,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { ChevronDown, SlidersHorizontal, Undo2 } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
+	import { bringToLook } from '#lib/components/chat/chat.svelte.ts';
 	import DesignThumb from '#lib/components/design/DesignThumb.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
 	import { designSections, hexColor, readTokens, setToken, tokenLabel, type Style } from '#lib/design.ts';
@@ -135,19 +136,19 @@
 				<ul class="grid">
 					{#each f.designs as path (path)}
 						{const off = $derived(style?.off[path])}
-						<li>
-							<a class={['card', { off }]} href={pageOf(path)} data-beside>
+						<li class={['card', { off }]}>
+							<a href={pageOf(path)} data-beside>
 								<DesignThumb {path} css={trying} version={`${project.revision} ${review.designs.filter((d) => d.path === path).map((d) => d.at)}`} />
 								<span class="text">
 									<b>{path.split('/').at(-1)}</b><small>{path.split('/').slice(0, -1).join('/')}</small>
-									{#if off || waiting.has(path)}
-										<span class="states">
-											{#if waiting.has(path)}<span class="state">Proposal waiting</span>{/if}
-											{#if off}<span class="state own" title={off}>Off-look</span>{/if}
-										</span>
-									{/if}
 								</span>
 							</a>
+							{#if off || waiting.has(path)}
+								<p class="states">
+									{#if waiting.has(path)}<span class="state">Proposal waiting</span>{/if}
+									{#if off}<button class="state own" title={`${off}. Ask the AI to bring it to the shared look`} onclick={() => bringToLook(path, off)}>Off-look</button>{/if}
+								</p>
+							{/if}
 						</li>
 					{/each}
 				</ul>
@@ -182,14 +183,16 @@
 	h2 button[aria-expanded='false'] > :global(svg) { transform: rotate(-90deg); }
 	h2 span { font-size: 13px; font-weight: 400; color: var(--text-dim); }
 	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px; margin-top: 12px; }
-	.card { display: block; height: 100%; overflow: hidden; color: var(--text); text-decoration: none; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); }
+	.card a { display: block; color: var(--text); text-decoration: none; }
+	.card { overflow: hidden; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); }
 	.card:hover { border-color: var(--border-strong); background: var(--bg-hover); }
 	.card.off { border-color: var(--danger); }
 	.text { display: grid; padding: 10px 12px; border-top: 1px solid var(--border); }
 	.text b, .text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.text b { font-size: 14px; font-weight: 500; }
 	.text small { font: 12px/1.6 var(--mono); color: var(--text-dim); }
-	.states { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+	.states { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 0; padding: 0 12px 10px; }
 	.state { padding: 2px 9px; font-size: 12px; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
-	.state.own { color: var(--danger); border-color: var(--danger); }
+	.state.own { font-family: inherit; line-height: inherit; color: var(--danger); background: none; border-color: var(--danger); cursor: pointer; }
+	.state.own:hover { background: var(--danger-soft); }
 </style>

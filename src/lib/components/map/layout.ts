@@ -22,17 +22,17 @@ export interface Layout {
 	lines: Line[];
 }
 
-export const CARD = { w: 236, cover: 116, title: 74, text: 114 };
-const ROOT = { w: 300, h: 92 };
-const INDENT = 22;
-const GAP = 14;
-const BRANCH_GAP = 34;
-const ROOT_GAP = 72;
+export const CARD = { w: 190, cover: 68, title: 72, text: 112 };
+const ROOT = { w: 300, h: 64 };
+const INDENT = 24;
+const GAP = 16;
+const BRANCH_GAP = 30;
+const ROOT_GAP = 86;
 
 export const heightOf = (n: MapNode) => (n.image || n.design ? CARD.cover : 0) + (n.description ? CARD.text : CARD.title);
 
 /**
- * The project on top and each main folder with everything of its own below, in its own column.
+ * The project on top and each main folder in its own column. Inside it every folder hangs below its parent, indented, and its line enters from the left.
  * What a folder contains never mixes with that of another, so no line crosses.
  */
 export function layoutMap(root: MapNode, closed: ReadonlySet<string>): Layout {

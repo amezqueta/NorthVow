@@ -5,7 +5,7 @@
 	import type { Proposal } from '#lib/types.ts';
 	import { pointTo } from '#lib/doc.ts';
 	import { linesLost, MANY_LINES } from '#lib/lost.ts';
-	import Diff, { changedLines } from '../pages/Diff.svelte';
+	import Diff, { rowsOf } from '../pages/Diff.svelte';
 	import { changeOf, hasToBeBuilt, labelOf } from '../pages/proposals.ts';
 	import { errorMessage } from '../pages/util.ts';
 
@@ -23,10 +23,10 @@
 	/** What the document will say, without the marks of the format. */
 	const plain = (line: string) => project.show(line).replace(/^\s*(?:#{1,6}|[-*•]|\d+[.)])\s+/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '');
 	const summary = (edit: Proposal['edits'][number]) => {
-		const lines = changedLines(edit);
-		const added = lines.filter((l) => l.sign === '+');
+		const lines = rowsOf(edit).filter((r) => r.kind !== 'same');
+		const added = lines.filter((r) => r.kind === 'add');
 		const shown = added.length ? added : lines;
-		return { text: shown.length ? plain(shown[0].text) : proposal.title, removed: !added.length && shown.length > 0, more: shown.length - 1 };
+		return { text: shown.length ? plain(shown[0].parts.map((p) => p.text).join('')) : proposal.title, removed: !added.length && shown.length > 0, more: shown.length - 1 };
 	};
 
 	let busy = $state(false);

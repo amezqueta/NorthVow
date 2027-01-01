@@ -6,7 +6,7 @@ import { project } from '#lib/state/project.svelte.ts';
 import { review } from '#lib/state/review.svelte.ts';
 import { MAX_MARKED, MAX_PASSAGES } from '#lib/passages.ts';
 import type { ChatEvent, ChatMessage, ChatSession, ChatSessionMeta, Passage, Proposal, Question } from '#lib/types.ts';
-import { belongs, type DesignDraft } from '#lib/design.ts';
+import { belongs, type DesignDraft, type OnScreen } from '#lib/design.ts';
 import { describeTool } from './activity.ts';
 import { MAX_IMAGES, readImage, type Attached } from './images.ts';
 import { readSSE } from './sse.ts';
@@ -23,6 +23,18 @@ interface Running {
 	drawing: boolean;
 	startedAt: number;
 	controller: AbortController;
+}
+
+/** A message, with where the person was and what they talked about when they sent it. */
+export interface Outgoing {
+	id: string;
+	tab: Tab;
+	text: string;
+	images: Attached[];
+	passages: Passage[];
+	about?: string;
+	design?: OnScreen;
+	panes: string[];
 }
 
 const textOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -48,7 +60,7 @@ export class Tab {
 	/** Design the messages talk about, while its editor is open. */
 	design = $state<string | null>(null);
 	/** Message that did not get sent. */
-	failed: { text: string; images: Attached[]; passages: Passage[] } | null = null;
+	failed: { message: Outgoing; error: string } | null = null;
 
 	constructor(session: ChatSession | null = null, personality: string | null = null) {
 		this.session = session;
@@ -72,6 +84,8 @@ export class Chat {
 	writing = $state(0);
 	/** The local model attends one at a time: there is at most one answer in progress. */
 	running = $state<Running | null>(null);
+	/** What was sent while it answered, in the order it will be sent. */
+	queue = $state.raw<Outgoing[]>([]);
 	/** Address of the AI server. */
 	url = $state('');
 	model = $state<string | null>(null);
@@ -106,6 +120,7 @@ export class Chat {
 			this.error = textOf(e);
 		}
 		this.loading = false;
+		this.next();
 	}
 
 	async checkServer(): Promise<boolean> {
@@ -128,13 +143,15 @@ export class Chat {
 		if (!failed) return this.init();
 		if (!(await this.checkServer())) return;
 		// What the person has rewritten or taken out meanwhile is what counts.
-		const text = this.draft.trim() || failed.text;
 		const rewritten = this.draft.trim() || this.attached.length || this.marked.length;
-		const [images, passages] = rewritten ? [this.attached, this.marked] : [failed.images, failed.passages];
+		const message: Outgoing = { ...failed.message, text: this.draft.trim() || failed.message.text, ...(rewritten ? { images: this.attached, passages: this.marked } : {}) };
 		this.draft = '';
 		this.attached = [];
 		this.marked = [];
-		await this.send(text, images, passages);
+		this.tab.failed = null;
+		// It goes before what was sent after it.
+		this.queue = [message, ...this.queue];
+		this.next();
 	}
 
 	private async guard(action: () => Promise<void>) {
@@ -210,7 +227,7 @@ export class Chat {
 
 	show(tab: Tab) {
 		if (!this.tabs.includes(tab)) this.add(tab);
-		if (tab !== this.tab) this.error = null;
+		if (tab !== this.tab) this.error = tab.failed?.error ?? null;
 		this.tab = tab;
 		this.listing = false;
 	}
@@ -228,7 +245,7 @@ export class Chat {
 		this.leave(tab);
 		if (tab !== this.tab) return;
 		const next = this.tabs[Math.min(at, this.tabs.length - 1)];
-		this.error = null;
+		this.error = next?.failed?.error ?? null;
 		this.tab = next ?? new Tab();
 		if (!next) this.listing = true;
 	}
@@ -252,18 +269,18 @@ export class Chat {
 	tidy() {
 		for (const t of this.tabs) {
 			const inView = t === this.tab && !this.listing;
-			const left = t.draft || t.attached.length || t.marked.length || t.session?.messages.at(-1)?.options?.length;
+			const left = this.queuedIn(t).length || t.draft || t.attached.length || t.marked.length || t.session?.messages.at(-1)?.options?.length;
 			if (!inView && !left && t !== this.running?.tab && this.resolved(t.session)) this.close(t);
 		}
 	}
 
 	private leave(tab: Tab) {
-		if (!tab.id || this.running?.tab === tab || tab.session?.messages.at(-1)?.role !== 'assistant') return;
+		if (!tab.id || this.running?.tab === tab || this.queuedIn(tab).length || tab.session?.messages.at(-1)?.role !== 'assistant') return;
 		// If it fails, the question is still in its conversation.
 		api.leaveChatSession(tab.id).then((list) => project.setQuestions(list), () => {});
 	}
 
-	private tabOf = (id: string) => this.tabs.find((t) => t.id === id) ?? (this.running?.sessionId === id ? this.running.tab : undefined);
+	private tabOf = (id: string) => this.tabs.find((t) => t.id === id) ?? (this.running?.sessionId === id ? this.running.tab : this.queue.find((m) => m.tab.id === id)?.tab);
 
 	open = (id: string) => this.guard(async () => {
 		this.show(this.tabOf(id) ?? new Tab(await api.chatSession(id)));
@@ -296,10 +313,9 @@ export class Chat {
 			this.tab.about = finding.id;
 			return;
 		}
-		if (this.running) return;
 		const old = question.talk && this.sessions.some((s) => s.id === question.talk) ? question.talk : null;
 		if (old) await this.open(old);
-		if (old && (this.error || this.current?.messages.length)) {
+		if (old && (this.error || this.current?.messages.length || this.queuedIn(this.tab).length || this.runningHere)) {
 			const asked = this.current?.messages.find((m) => m.role === 'user' && m.content.includes(`"${question.title}"`)) ?? this.current?.messages[0];
 			if (!this.error && asked) this.pointing = { id: asked.id };
 			return;
@@ -334,7 +350,6 @@ export class Chat {
 	/** The conversation about a proposal of the design editor: the one it already had or a new one. What it changes there changes that proposal. */
 	discussDesign = (path: string, draft: DesignDraft) => this.guard(async () => {
 		this.visible = true;
-		if (this.running) return;
 		const old = [draft.talk, draft.session].find((id) => id && this.sessions.some((s) => s.id === id));
 		if (old) {
 			await this.open(old);
@@ -359,7 +374,7 @@ export class Chat {
 
 	/** A new thread that nobody has written in yet is used again. */
 	startNew(personality: string | null = null) {
-		const blank = this.tabs.find((t) => !t.session && !t.draft && !t.attached.length && !t.marked.length && t !== this.running?.tab);
+		const blank = this.tabs.find((t) => !t.session && !t.draft && !t.attached.length && !t.marked.length && t !== this.running?.tab && !this.queuedIn(t).length);
 		if (blank) Object.assign(blank, { personality, design: null });
 		this.show(blank ?? new Tab(null, personality));
 	}
@@ -368,6 +383,7 @@ export class Chat {
 		this.guard(async () => {
 			project.setQuestions(await api.removeChatSession(id));
 			const tab = this.tabOf(id);
+			this.queue = this.queue.filter((m) => m.tab !== tab);
 			if (tab) {
 				// It no longer exists: there is nothing left to leave.
 				tab.session = null;
@@ -388,18 +404,73 @@ export class Chat {
 		this.running?.controller.abort();
 	}
 
+	// --- The queue: the model attends one message at a time ---
+
+	queuedIn = (tab: Tab) => this.queue.filter((m) => m.tab === tab);
+
+	/** With the AI busy it waits its turn, with the place it was written from. */
 	async send(text: string, images: Attached[] = [], passages: Passage[] = []) {
 		text = text.trim();
-		if ((!text && !images.length && !passages.length) || this.running) return;
+		if (!text && !images.length && !passages.length) return;
 		const { tab } = this;
 		this.show(tab);
 		this.error = null;
 		tab.failed = null;
-		const about = this.aboutOf(tab)?.id;
-		const design = editors.of(tab.design)?.screen;
+		const message: Outgoing = {
+			id: crypto.randomUUID(), tab, text, images, passages,
+			about: this.aboutOf(tab)?.id, design: $state.snapshot(editors.of(tab.design)?.screen) as OnScreen | undefined, panes: [...panes.inView]
+		};
+		this.queue = [...this.queue, message];
+		if (!this.running) return this.next();
+		// A new thread is created now, so that closing its tab does not hide it.
+		if (tab.session) return;
+		try {
+			await this.create(tab);
+		} catch {
+			// It is tried again when its turn comes.
+		}
+	}
+
+	/** Takes it out before it is sent. What it said goes back to the composer. */
+	unqueue(id: string) {
+		const message = this.queue.find((m) => m.id === id);
+		if (!message) return;
+		this.queue = this.queue.filter((m) => m !== message);
+		const { tab } = message;
+		tab.draft = [message.text, tab.draft].filter((t) => t.trim()).join('\n\n');
+		tab.attached = [...message.images, ...tab.attached].slice(0, MAX_IMAGES);
+		tab.marked = [...message.passages, ...tab.marked].slice(0, MAX_PASSAGES);
+	}
+
+	/** Sends the first one that can go. In a thread where one failed, the ones after it wait for it. */
+	private next() {
+		const message = !this.running && this.queue.find((m) => !m.tab.failed);
+		if (!message) return;
+		this.queue = this.queue.filter((m) => m !== message);
+		void this.deliver(message).then(async (sent) => {
+			// With the server down the rest would fail too: they wait for Retry or for another message.
+			if (sent || (this.queue.length && (await api.chatStatus().catch(() => null))?.ok)) this.next();
+		});
+	}
+
+	private creating = new Map<Tab, Promise<void>>();
+	private create(tab: Tab): Promise<void> {
+		const now = this.creating.get(tab) ?? (async () => {
+			tab.session = await api.createChatSession(null, tab.personality);
+			this.sessions = [tab.session, ...this.sessions];
+			this.remember();
+		})().finally(() => this.creating.delete(tab));
+		this.creating.set(tab, now);
+		return now;
+	}
+
+	/** Whether it got to the server. */
+	private async deliver(outgoing: Outgoing): Promise<boolean> {
+		const { tab, text, images, passages, about, design } = outgoing;
+		if (tab === this.tab) this.error = null;
 		const controller = new AbortController();
 		const now = () => new Date().toISOString();
-		const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text, at: now(), ...(images.length ? { images: images.map(({ id, name, url }) => ({ id, name, url })) } : {}), ...(passages.length ? { passages } : {}) };
+		const userMessage: ChatMessage = { id: outgoing.id, role: 'user', content: text, at: now(), ...(images.length ? { images: images.map(({ id, name, url }) => ({ id, name, url })) } : {}), ...(passages.length ? { passages } : {}) };
 		// The turn is taken before the first wait, so a double Enter does not send twice.
 		this.running = {
 			sessionId: tab.id ?? '', tab, doing: THINKING, design: design?.path ?? null, drawing: false, startedAt: Date.now(), controller,
@@ -409,16 +480,14 @@ export class Chat {
 		let accepted = false;
 		try {
 			if (!tab.session) {
-				tab.session = await api.createChatSession(null, tab.personality);
-				running.sessionId = tab.session.id;
-				this.sessions = [tab.session, ...this.sessions];
-				this.remember();
+				await this.create(tab);
+				running.sessionId = tab.id!;
 			}
-			tab.session.messages.push(userMessage);
+			tab.session!.messages.push(userMessage);
 			const res = await fetch(`/api/chat/sessions/${running.sessionId}/messages`, {
 				method: 'POST', signal: controller.signal,
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ content: text, panes: panes.inView, ...(about ? { about } : {}), ...(design ? { design } : {}), passages, images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
+				body: JSON.stringify({ content: text, panes: outgoing.panes, ...(about ? { about } : {}), ...(design ? { design } : {}), passages, images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
 			});
 			if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.message ?? `Error ${res.status}`);
 			accepted = true;
@@ -446,11 +515,11 @@ export class Chat {
 				tab.draft ||= text;
 				if (!tab.attached.length) tab.attached = images;
 				if (!tab.marked.length) tab.marked = passages;
-				tab.failed = { text, images, passages };
+				tab.failed = { message: outgoing, error: textOf(e) };
 				if (tab.id && !this.tabs.includes(tab)) this.unsent.set(tab.id, { draft: tab.draft, attached: tab.attached, marked: tab.marked });
 				if (tab === this.tab) this.error = textOf(e);
 				this.running = null;
-				return;
+				return false;
 			}
 		}
 		running.message.at ||= now();
@@ -460,6 +529,7 @@ export class Chat {
 		// A tool may have finished just as the answer was stopped.
 		if (controller.signal.aborted) void review.load();
 		await this.refreshList();
+		return true;
 	}
 
 	/** How many things a thread has to decide. */
@@ -514,18 +584,18 @@ export class Chat {
 
 export const chat = new Chat();
 
-/** Opens a new conversation with that message. If the AI is answering something else, it leaves it written. */
+/** Opens a new conversation with that message. If the AI is answering something else, it waits its turn. */
 function ask(text: string, personality: string | null = null) {
 	chat.visible = true;
 	chat.startNew(personality);
-	if (chat.running) {
-		chat.draft = text;
-		return;
-	}
 	void chat.send(text);
 }
 
 export const critique = (title: string, path: string | null) =>
 	ask(`Critique "${title}"${path ? ` (${path})` : ''}. Tell me what does not convince you, what points of friction it will have for whoever uses it, and what you would change.`, 'critic');
+
+/** A design goes back to the look the others share. */
+export const bringToLook = (path: string, why: string) =>
+	ask(`The design ${path} does not follow the shared look of design.css. ${why}. Read it and bring it to the shared look: its colors and its type come from the variables of design.css, and what it contains stays as it is. Propose the change so I can accept it.`);
 
 export const interview = () => ask('Interview me to complete what is missing from the project.');

@@ -14,6 +14,7 @@
 	import Options from './chat/Options.svelte';
 	import Origin from './chat/Origin.svelte';
 	import Proposed from './chat/Proposed.svelte';
+	import Queued from './chat/Queued.svelte';
 	import Threads from './chat/Threads.svelte';
 	import { parentOf } from './pages/util.ts';
 	import { readyFor } from './pages/proposals.ts';
@@ -41,9 +42,10 @@
 	/** The ones of the answer in progress wait for it to finish. */
 	const loose = $derived(chat.runningHere || chat.loading ? [] : (placed.get('') ?? []));
 	/** Only the last question is still waiting for an answer. */
-	const asking = $derived(!chat.loading && !chat.runningHere && !!messages.at(-1)?.options?.length);
+	const queued = $derived(chat.queuedIn(chat.tab));
+	const asking = $derived(!chat.loading && !chat.runningHere && !queued.length && !!messages.at(-1)?.options?.length);
 	const personality = $derived(chat.current?.by ?? personalityOf(chat.current ? chat.current.personality : chat.tab.personality) ?? STANDARD);
-	const empty = $derived(!chat.loading && !messages.length && !chat.runningHere);
+	const empty = $derived(!chat.loading && !messages.length && !chat.runningHere && !queued.length);
 
 	/** The server names a thread with its first message: the list knows it before. */
 	const title = $derived(chat.current ? (chat.sessions.find((s) => s.id === chat.current!.id) ?? chat.current).title : 'New thread');
@@ -57,7 +59,7 @@
 
 	/** What can be pressed to write it for the person, always above the composer: the answers to what the AI asked, what is usually asked about a finding or, in an empty thread, ways to start. */
 	const offered = $derived.by(() => {
-		if (chat.loading || chat.runningHere) return null;
+		if (chat.loading || chat.runningHere || queued.length) return null;
 		if (asking) return { options: messages.at(-1)!.options!, label: 'Choose an answer', recommended: true };
 		if (chat.draft) return null;
 		if (about) return { options: readyFor(about), label: 'Ask about the finding', recommended: false };
@@ -131,16 +133,18 @@
 	});
 
 	/** Any new content. */
-	const changes = () => [messages.length, chat.running?.message.content, chat.running?.message.tools?.length, chat.running?.doing, proposals.length];
+	const changes = () => [messages.length, chat.running?.message.content, chat.running?.message.tools?.length, chat.running?.doing, proposals.length, queued.length];
 	// Measured before painting the new content: text is only followed if the person was already at the end.
 	$effect.pre(() => { changes(); if (list) measure(); });
 	$effect(() => { changes(); follow(); });
+
+	const written = $derived(!!chat.draft.trim() || chat.attached.length > 0 || chat.marked.length > 0);
 
 	/** images: with what is attached. Without it, an answer that is pressed goes alone and what was being written stays. */
 	function send(text: string, images = false) {
 		const attached = images ? chat.attached : [];
 		const passages = images ? chat.marked : [];
-		if (chat.running || (!text.trim() && !attached.length && !passages.length)) return;
+		if ((!text.trim() && !attached.length && !passages.length)) return;
 		if (text === chat.draft) chat.draft = '';
 		if (images) chat.attached = chat.marked = [];
 		pin();
@@ -227,7 +231,7 @@
 	{#if chat.url}{const name = $derived(`${chat.url}${chat.model ? ` · ${chat.model}` : ''}`)}<span class="server" title={name}>{name}</span>{/if}
 {/snippet}
 
-<svelte:window onpointerdown={(e) => { if (menu && !(e.target as Element).closest?.('.menu')) menu = null; }} onblur={() => (menu = null)} />
+<svelte:window onpointerdown={(e) => { if (menu && !(e.target as Element).closest?.('.menu')) menu = null; }} onblur={() => (menu = null)} onbeforeunload={(e) => { if (chat.queue.length) e.preventDefault(); }} />
 
 <section class={['chat', { narrow, listing: chat.listing }]} bind:this={panel} bind:clientWidth={width}>
 	{#if chat.listing}
@@ -257,6 +261,7 @@
 						<button class="shut" aria-label={`Close the tab "${name}"`} title="Close tab" onclick={() => chat.close(tab)}><X size={13} /></button>
 					</li>
 				{/each}
+				<li class="more"><button aria-label="New thread" title="New thread" onclick={startNew}><Plus size={15} /></button></li>
 			</ul>
 		{/if}
 	{/if}
@@ -287,6 +292,7 @@
 		{#if chat.running && chat.runningHere}
 			<Message message={chat.running.message} doing={chat.running.doing} {seconds} />
 		{/if}
+		{#each queued as message (message.id)}<Queued {message} />{/each}
 		{#each loose as p (p.id)}<Proposed proposal={p} disabled={!!chat.running} {talk} />{/each}
 	</div>
 
@@ -297,7 +303,7 @@
 		</div>
 	{/if}
 	{#if chat.running && !chat.runningHere}
-		<p class="busy" role="status">The AI is answering in another conversation. <button onclick={() => chat.open(chat.running!.sessionId)}>Go to it</button></p>
+		<p class="busy" role="status">The AI is answering in another conversation. What you send waits its turn. <button onclick={() => chat.show(chat.running!.tab)}>Go to it</button></p>
 	{/if}
 
 	<form onsubmit={(e) => { e.preventDefault(); send(chat.draft, true); }}>
@@ -315,7 +321,7 @@
 			<div class="about design"><p>Design <b title={`${path}: ${what}`}>{what}</b> <button type="button" aria-label="Stop talking about this design" title="Stop talking about this design" onclick={() => { chat.tab.design = null; input.focus(); }}><X size={13} /></button></p></div>
 		{/if}
 		{#if offered?.options.length}
-			<div class="offered"><Options {...offered} disabled={!!chat.running} choose={press} /></div>
+			<div class="offered"><Options {...offered} choose={press} /></div>
 		{/if}
 		{#if chat.marked.length}<div class="passages"><Marked passages={chat.marked} remove={(id) => { chat.unmark(id); input.focus(); }} /></div>{/if}
 		{#if chat.attached.length}
@@ -335,10 +341,11 @@
 		{#if chat.running}
 			<div class="busy-send">
 				<button type="button" class="btn icon" aria-label="Stop answer" title="Stop answer" onclick={() => chat.stop()}><Square size={15} fill="currentColor" /></button>
-				<span class="spin" role="status" aria-label="The AI is answering" title="The AI is answering"></span>
+				{#if written}<button class="btn icon primary" aria-label="Queue" title="Queue (Enter): it is sent when the AI is free"><SendHorizontal size={17} /></button>
+				{:else}<span class="spin" role="status" aria-label="The AI is answering" title="The AI is answering"></span>{/if}
 			</div>
 		{:else}
-			<button class="btn icon primary" aria-label="Send" title="Send (Enter)" disabled={!chat.draft.trim() && !chat.attached.length && !chat.marked.length}><SendHorizontal size={17} /></button>
+			<button class="btn icon primary" aria-label="Send" title="Send (Enter)" disabled={!written}><SendHorizontal size={17} /></button>
 		{/if}
 	</form>
 </section>
@@ -377,6 +384,10 @@
 	.tab .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.tab .dot { flex: none; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
 	.tabs .shut { flex: none; display: grid; place-items: center; width: 26px; height: 28px; }
+	/* Always at hand, however many tabs there are. */
+	.tabs .more { position: sticky; right: 0; align-self: center; margin-bottom: 5px; background: var(--bg-raised); border: 0; }
+	.more button { display: grid; place-items: center; width: 28px; height: 26px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+	.more button:hover { background: var(--bg-hover); }
 	.tab .dot.done { background: var(--text-faint); }
 	.menu { position: fixed; z-index: 30; display: grid; width: 220px; padding: 5px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); }
 	.menu button { padding: 7px 10px; font: inherit; font-size: 14px; text-align: left; color: var(--text); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }

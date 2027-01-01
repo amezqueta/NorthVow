@@ -61,7 +61,7 @@ export const TOOLS = [
 	tool('propose_rule', 'Proposes a rule for rules.md, new or in place of another. Not applied until the person accepts it.', {
 		rule: text('The rule in one short imperative sentence in English, without explanations.'),
 		reason: text('Always in English, because it is written in rules.md: what happens to the product if it is not followed, in fewer than fifteen words. Empty if evident.'),
-		replaces: text('Exact title of the rules.md rule it replaces, if there is already one on the same topic.'),
+		replaces: text('Exact title of the rule it replaces, if there is already one on the same topic in rules.md or waiting to be accepted.'),
 		scope: text('Code paths it is limited to, like src/api/**. Empty if it applies always.'),
 		check: text('Command that verifies it, if one exists.')
 	}, ['rule']),

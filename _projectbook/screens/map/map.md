@@ -4,7 +4,7 @@ description: The whole project as a mind map that is explored freely
 
 # Project map
 
-It is the main page and everything is reached from it. The project is at the top and every folder hangs below its parent, indented to the right; each connector enters the card from its left.
+It is the main page and everything is reached from it. The project is at the top, with the main folders side by side below it. Inside each one, every folder hangs below its parent, indented to the right, and its connector enters the card from its left.
 
 - It is dragged in any direction, also from a card. The wheel zooms in and out; on a touchpad, two fingers move and a pinch zooms.
 - When it opens, the whole project is visible. After that it stays as the person left it.

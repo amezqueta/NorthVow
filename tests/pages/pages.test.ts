@@ -10,6 +10,7 @@ import { phrases } from '../../src/lib/point.ts';
 import { linksIn, relativeLink, renderAnswer, renderMarkdown, unclosedTags } from '../../src/lib/markdown.ts';
 import { citeValue, linkName, looseValues, mentionsOf, namesIn, valuesIn } from '../../src/lib/mentions.ts';
 import { optionsFor, replaced, typingAt } from '../../src/lib/complete.ts';
+import { compare } from '../../src/lib/diff.ts';
 import { cleanCss, dropSpot, freeDesign, hexColor, readAnswer, readTokens, relinkStyle, setToken, styleHref, visibleLines } from '../../src/lib/design.ts';
 import { claimsDone, mayClaim } from '../../src/lib/claims.ts';
 import { elementAt, linesOf, spansOf } from '../../src/lib/markup.ts';
@@ -95,6 +96,8 @@ test('map: each branch in its column, nothing covered', () => {
 	const spans = [0, 1, 2].map((n) => map.boxes.filter((b) => b.branch === n)).map((bs) => [Math.min(...bs.map((b) => b.x)), Math.max(...bs.map((b) => b.x + b.w))]);
 	assert.ok(spans[0][1] < spans[1][0] && spans[1][1] < spans[2][0], 'branches do not mix');
 	assert.ok(map.boxes.every((b) => b.x >= 0 && b.x + b.w <= map.width && b.y + b.h <= map.height));
+	const at = (id: string) => map.boxes.find((b) => b.node.id === id)!;
+	assert.ok(at('a/x').x > at('a').x && at('a/x/w').x > at('a/x').x && at('a/x').y > at('a').y, 'each folder hangs below its parent, to the right');
 	assert.equal(layoutMap(tree, new Set(['a'])).boxes.length, nodes.length - 3);
 	assert.equal(nodeFor(nodes, 'a/x/photo.png')!.id, 'a/x');
 	assert.equal(nodeFor(nodes, 'project.md')!.id, '');
@@ -128,6 +131,16 @@ test('state of each card', () => {
 		const kind = n.doc && !n.doc.empty ? 'written' : n.children.length || n.id === 'variables.json' ? 'group' : 'empty';
 		assert.equal(states.get(n.id)!.kind, kind, n.id);
 	}
+});
+
+test('comparison: only what changes is shown, with its words marked', () => {
+	const show = (a: string[], b: string[]) => compare(a, b).map((r) => (r.kind === 'same' ? r.lines : `${r.kind === 'add' ? '+' : '-'}${r.parts.map((p) => (p.changed ? `[${p.text}]` : p.text)).join('')}`));
+	assert.deepEqual(show(['a', 'b', 'The light is red.', 'c'], ['a', 'b', 'The light is blue.', 'c']), [2, '-The light is [red].', '+The light is [blue].', 1]);
+	assert.deepEqual(show(['The mark says why.'], ['The mark says why. It opens a chat.']), ['-The mark says why.', '+The mark says why.[ It opens a chat.]']);
+	assert.deepEqual(show(['One thing'], ['Wholly different words here']), ['-One thing', '+Wholly different words here'], 'with nothing in common nothing is marked');
+	assert.deepEqual(show([], ['x', 'y']), ['+x', '+y']);
+	assert.deepEqual(show(['x', 'y', 'x'], ['x', 'x']), [1, '-y', 1], 'a repeated line counts as many times as it is');
+	assert.deepEqual(show(['same'], ['same']), [1]);
 });
 
 const url = (at: string) => new URL(at, 'http://x');

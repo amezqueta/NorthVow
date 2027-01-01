@@ -39,7 +39,7 @@ export interface Decided {
 	session: string;
 	title: string;
 	/** Before, what was left for later stopped being a proposal. */
-	how: 'accepted' | 'rejected' | 'moved to Questions' | 'no longer true, says a later review';
+	how: 'accepted' | 'rejected' | 'moved to Questions' | 'no longer true, says a later review' | 'replaced by a later proposal';
 	/** Raised by a review. */
 	finding?: boolean;
 }
@@ -200,6 +200,20 @@ function addEdit(edits: Edit[], edit: Edit): Edit[] {
 	return joined.after === joined.before ? edits.toSpliced(at, 1) : edits.toSpliced(at, 1, joined);
 }
 
+/** The change is made to the words of the other one, which would no longer find them. */
+const overrides = (edit: Edit, old: Edit): boolean => edit.path === old.path && (edit.before === null || old.before === null
+	? edit.before === old.before
+	: edit.before.includes(old.before) && !edit.after.includes(old.before));
+
+/** Leaves the proposal in the list and takes out the earlier ones it makes unnecessary, from any conversation. A finding is a problem, not only a change: it still has to be decided. */
+function withLatest(store: Store, proposal: Proposal): Store {
+	const old = store.list.filter((p) => p !== proposal && p.id !== proposal.id && !p.by && (proposal.rule
+		? !!p.rule && (same(p.title, proposal.title) || (!!proposal.replaces && !!p.replaces && same(p.replaces, proposal.replaces)))
+		: p.edits.length > 0 && p.edits.every((e) => proposal.edits.some((x) => overrides(x, e)))));
+	const list = store.list.filter((p) => !old.includes(p));
+	return { ...store, list: list.some((p) => p.id === proposal.id) ? list.map((p) => (p.id === proposal.id ? proposal : p)) : [...list, proposal], decided: old.reduce((decided, p) => withDecided({ ...store, decided }, p, 'replaced by a later proposal'), store.decided ?? []) };
+}
+
 /**
  * The changes of one conversation in the same file are decided together: some depend on others.
  * about: the finding the person talks about, which is the one that changes.
@@ -217,11 +231,11 @@ export function proposeEdit(session: string | null, title: string, why: string, 
 		if (open) {
 			open.edits = addEdit(open.edits, edit);
 			if (why && !open.why.includes(why)) open.why = [open.why, why].filter(Boolean).join(' ');
-			await save(store);
+			await save(withLatest(store, open));
 			return open;
 		}
 		const proposal = create({ kind: 'change', title, why, edits: [edit], session, quotes: [] });
-		await save({ ...store, list: [...store.list, proposal] });
+		await save(withLatest(store, proposal));
 		return proposal;
 	});
 }
@@ -231,13 +245,18 @@ export function proposeRule(title: string, fields: Record<string, string>, sessi
 		const store = await load();
 		if (!title.trim()) throw new AppError('The rule is empty');
 		const twin = store.list.find((p) => p.rule && same(p.title, title));
-		// Its own conversation can word it again, such as another reason: the new one takes its place.
-		if (twin && (!session || twin.session !== session)) throw new AppError('That rule is already proposed', 409);
-		const old = replaces.trim() ? (await readEntries('rules')).find((e) => same(e.title, replaces)) : undefined;
-		if (replaces.trim() && !old) throw new AppError(`There is no rule titled "${replaces.trim()}"`, 404);
+		// A conversation can word it again, such as with another reason: the new one takes its place.
+		if (twin && !session) throw new AppError('That rule is already proposed', 409);
+		/** One that still waits can also be replaced: the new one takes what that one replaced. */
+		const waiting = replaces.trim() ? store.list.find((p) => p.rule && same(p.title, replaces)) : undefined;
+		const target = waiting ? (waiting.replaces ?? '') : replaces.trim();
+		const old = target ? (await readEntries('rules')).find((e) => same(e.title, target)) : undefined;
+		if (target && !old && !waiting) throw new AppError(`There is no rule titled "${replaces.trim()}"`, 404);
 		const rule = Object.fromEntries(ENTRY_DOCS.rules.fields.map((f) => [f.key, (fields[f.key] ?? '').trim()]));
 		const proposal = create({ kind: 'rule', title, why: rule.reason, rule, session, ...(old ? { replaces: old.title } : {}) });
-		await save({ ...store, list: twin ? store.list.map((p) => (p === twin ? { ...proposal, id: twin.id } : p)) : [...store.list, proposal] });
+		const again = [twin, waiting].find((p) => p?.session === session);
+		if (again) proposal.id = again.id;
+		await save(withLatest(waiting && waiting !== again ? { ...store, list: store.list.filter((p) => p !== waiting), decided: withDecided(store, waiting, 'replaced by a later proposal') } : store, proposal));
 		return proposal;
 	});
 }

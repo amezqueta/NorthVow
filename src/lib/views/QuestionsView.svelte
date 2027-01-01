@@ -61,7 +61,7 @@
 			<h1>Questions</h1>
 			<p>What the AI still doubts about your project. Your answer is written in its document.</p>
 		</div>
-		<button class="btn" disabled={!!chat.running} title="The AI asks you in the chat about what is missing" onclick={interview}>Interview me</button>
+		<button class="btn" title="The AI asks you in the chat about what is missing" onclick={interview}>Interview me</button>
 	</header>
 
 	<div role="status" class="notices">

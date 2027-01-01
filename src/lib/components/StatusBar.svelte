@@ -122,6 +122,7 @@
 		</div>
 		{#if busy}<span class="time" aria-hidden="true">{seconds} s</span>{/if}
 		<div class="right">
+			{#if chat.queue.length}<span title="They are sent in order when the AI is free">{chat.queue.length} {chat.queue.length === 1 ? 'message' : 'messages'} queued</span>{/if}
 			{#if failed}<span class="error-text">{failed}</span>{/if}
 			{#if readable}<button aria-expanded={open} onclick={toggle}>{open ? 'Hide' : reviewing ? 'See what it is thinking' : 'See what it thought'}</button>{/if}
 			{#if busy}
