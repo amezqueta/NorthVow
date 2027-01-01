@@ -99,7 +99,7 @@ export const api = {
 	/** Takes back the last answer or removal. */
 	undoQuestion: (id: string) => request<Question[]>('POST', '/api/questions/undo', { id }),
 	validate: () => request<ValidationResult>('POST', '/api/validate', {}),
-	chatStatus: () => request<{ ok: boolean; url: string; model: string | null; error?: string }>('GET', '/api/chat/status'),
+	chatStatus: () => request<{ ok: boolean; url: string; model: string | null; efforts: string[]; error?: string }>('GET', '/api/chat/status'),
 	chatSessions: () => request<ChatSessionMeta[]>('GET', '/api/chat/sessions'),
 	createChatSession: (parentId: string | null = null, personality: string | null = null, from: ChatSessionMeta['from'] = null) =>
 		request<ChatSession>('POST', '/api/chat/sessions', { parentId, personality, from }),

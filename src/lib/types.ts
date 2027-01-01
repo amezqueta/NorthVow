@@ -253,6 +253,8 @@ export interface ChatSessionMeta {
 	personality: string | null;
 	/** Who reviewed, if the thread comes from a review: it runs with that reviewer. */
 	by: Reviewer | null;
+	/** Reasoning effort chosen for it. null: as the model comes. */
+	effort: string | null;
 	/** Section it was opened from, apart from the reviews. null: the chat itself. */
 	from: 'questions' | null;
 	/** If it is a subsection, id of the conversation it hangs from. */

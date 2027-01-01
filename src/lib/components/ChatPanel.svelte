@@ -45,6 +45,7 @@
 	const queued = $derived(chat.queuedIn(chat.tab));
 	const asking = $derived(!chat.loading && !chat.runningHere && !queued.length && !!messages.at(-1)?.options?.length);
 	const personality = $derived(chat.current?.by ?? personalityOf(chat.current ? chat.current.personality : chat.tab.personality) ?? STANDARD);
+	const effortName = (effort: string) => (effort === 'none' ? 'No reasoning' : `${effort === 'xhigh' ? 'Extra high' : effort[0].toUpperCase() + effort.slice(1)} effort`);
 	const empty = $derived(!chat.loading && !messages.length && !chat.runningHere && !queued.length);
 
 	/** The server names a thread with its first message: the list knows it before. */
@@ -248,6 +249,12 @@
 			<h2 {title}>{title}</h2>
 			{#if chat.current && personality !== STANDARD}<span class="personality" title={chat.current.by ? 'Who reviewed. The thread goes on with that reviewer' : 'Personality of this thread'}>{personality.name}</span>{/if}
 			{@render server()}
+			{#if chat.efforts.length}
+				<select class="effort" aria-label="Reasoning effort" title="Reasoning effort of this thread, from the next message on" bind:value={() => (chat.efforts.includes(chat.tab.effort ?? '') ? chat.tab.effort : null), (effort) => (chat.tab.effort = effort)}>
+					<option value={null}>Default effort</option>
+					{#each chat.efforts as effort (effort)}<option value={effort}>{effortName(effort)}</option>{/each}
+				</select>
+			{/if}
 		</header>
 		{#if chat.tabs.length}
 			<ul class="tabs" aria-label="Open threads" bind:this={strip} onwheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
@@ -373,6 +380,7 @@
 	.new { padding: 4px 12px; font-size: 14px; }
 	.personality { padding: 1px 8px; font-size: 12px; white-space: nowrap; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
 	.server { flex: 0 100 auto; min-width: 60px; margin-left: auto; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
+	.effort { flex: none; padding: 4px 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 	.tabs { grid-area: tabs; display: flex; gap: 6px; min-width: 0; margin: 0; padding: 8px 20px 0; list-style: none; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
 	.tabs { overflow-x: auto; scrollbar-width: none; }
 	.tabs li { display: flex; flex: 0 0 auto; align-items: center; min-width: 0; max-width: 200px; font-size: 13px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }

@@ -16,6 +16,9 @@ let requests: { messages: any[]; tools: any[] }[] = [];
 let closed = 0;
 /** If set, the fake server asks for this key. */
 let requiredKey = '';
+/** What it tells of how its model reasons, as OpenRouter and as llama.cpp. */
+let listed: object = {};
+let props: object | null = null;
 
 const server = createServer(async (req, res) => {
 	if (requiredKey && req.headers.authorization !== `Bearer ${requiredKey}`) {
@@ -23,7 +26,12 @@ const server = createServer(async (req, res) => {
 		return;
 	}
 	if (req.url === '/v1/models') {
-		res.end(JSON.stringify({ data: [{ id: 'fake', meta: { n_ctx: 40_000 } }] }));
+		res.end(JSON.stringify({ data: [{ id: 'fake', meta: { n_ctx: 40_000 }, ...listed }] }));
+		return;
+	}
+	if (req.url?.startsWith('/props')) {
+		if (!props) res.writeHead(404);
+		res.end(JSON.stringify(props ?? {}));
 		return;
 	}
 	let text = '';
@@ -392,6 +400,43 @@ test('personality: it is chosen when the thread is created, and its subsections 
 	assert.doesNotMatch(requests[1].messages[0].content, /<personality>/);
 	assert.deepEqual((await sessions.listSessions()).filter((m) => [s.id, plain.id].includes(m.id)).map((m) => m.personality).sort(), ['critic', null]);
 	await assert.rejects(sessions.createSession(null, 'nobody'), { status: 400 });
+});
+
+test('reasoning effort: each thread keeps its own, and it is sent only if the model admits it', async () => {
+	const { effortsOf, resolveModel } = await import('#lib/server/llm/client.ts');
+	const efforts = async () => effortsOf(await resolveModel());
+	const sent = () => { const { reasoning_effort, reasoning } = requests.at(-1) as any; return reasoning_effort ?? reasoning ?? null; };
+	const s = await sessions.createSession(null);
+	const ask = async (effort?: string | null) => {
+		replies = [say('Fine.')];
+		await (await agent.startTurn(s.id, 'Hello', new AbortController().signal, [], [], null, null, [], effort))(() => {});
+		return sent();
+	};
+	try {
+		assert.deepEqual(await efforts(), [], 'a server that says nothing');
+		assert.equal(await ask('high'), null);
+		props = { chat_template: 'enable_thinking', chat_template_caps: {} };
+		assert.deepEqual(await efforts(), [], 'a server from before');
+		props = { chat_template: '{% if enable_thinking %}', chat_template_caps: { supports_reasoning_effort: false } };
+		assert.deepEqual(await efforts(), ['none'], 'it can only be told not to reason');
+		assert.equal(await ask(), null, 'the one chosen is not of this model');
+		props = { chat_template: '', chat_template_caps: { supports_reasoning_effort: true, reasoning_effort_levels: ['low', 'high'], reasoning_effort_rejected: ['none'] } };
+		assert.deepEqual(await efforts(), ['low', 'high']);
+		assert.equal(await ask(), 'high', 'the thread keeps what was chosen');
+		assert.equal((await sessions.listSessions()).find((m) => m.id === s.id)!.effort, 'high');
+		assert.equal((await sessions.createSession(s.id)).effort, 'high');
+		assert.equal(await ask('low'), 'low');
+		assert.equal(await ask(null), null);
+		listed = { reasoning: { supported_efforts: ['high', 'low'], mandatory: false } };
+		assert.deepEqual(await efforts(), ['none', 'low', 'high']);
+		assert.deepEqual(await ask('none'), { effort: 'none' });
+		listed = { reasoning: { supported_efforts: null, mandatory: true } };
+		assert.deepEqual(await efforts(), ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+		assert.equal(await ask(), null);
+	} finally {
+		listed = {};
+		props = null;
+	}
 });
 
 test('server chosen in Settings: it wins whole over the environment, and its key goes only to it', async () => {

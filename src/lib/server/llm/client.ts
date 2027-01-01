@@ -26,6 +26,12 @@ export type LlmMessage =
 export interface Model {
 	id: string;
 	context: number;
+	/** What its server tells of how it reasons. */
+	reasoning?: ListedModel['reasoning'];
+	/** llama.cpp serves it: what it admits is in /props. */
+	llama?: boolean;
+	/** Reasoning effort, as its server expects it in each call. */
+	effort?: { reasoning_effort: string } | { reasoning: { effort: string } };
 }
 
 const DEFAULT_CONTEXT = 131_072;
@@ -57,12 +63,12 @@ export const named = (messages: LlmMessage[]): LlmMessage[] => messages.map((m) 
 	return images.length ? { role: 'user', content: [m.content, ...images.map((i) => `[Image: ${i.name}]`)].filter(Boolean).join('\n') } : m;
 });
 
-async function request(path: string, init: RequestInit, images = false): Promise<Response> {
+async function request(path: string, init: RequestInit, images = false, base = baseUrl()): Promise<Response> {
 	const key = apiKey();
 	const headers = { ...(init.headers as Record<string, string>), ...(key ? { authorization: `Bearer ${key}` } : {}) };
 	let res: Response;
 	try {
-		res = await fetch(baseUrl() + path, { ...init, headers });
+		res = await fetch(base + path, { ...init, headers });
 	} catch (e) {
 		if (init.signal?.aborted && (init.signal.reason as Error)?.name !== 'TimeoutError') throw e;
 		throw new AppError(`Cannot connect to the AI server (${baseUrl()}). Check that it is running.`, 503);
@@ -85,6 +91,8 @@ interface ListedModel {
 	meta?: { n_ctx?: number };
 	max_model_len?: number;
 	context_length?: number;
+	/** OpenRouter. Without supported_efforts the effort cannot be chosen; null means any. */
+	reasoning?: { supported_efforts?: string[] | null; mandatory?: boolean };
 }
 
 /**
@@ -100,7 +108,43 @@ export async function resolveModel(): Promise<Model> {
 	const models = body?.data ?? [];
 	const model = models.find((m) => m.id === wanted) ?? (paid ? { id: wanted } as ListedModel : models[0]);
 	if (!model) throw new AppError('The AI server has no model loaded.', 503);
-	return { id: model.id, context: model.meta?.n_ctx || model.max_model_len || model.context_length || DEFAULT_CONTEXT };
+	return {
+		id: model.id, context: model.meta?.n_ctx || model.max_model_len || model.context_length || DEFAULT_CONTEXT,
+		...(model.reasoning ? { reasoning: model.reasoning } : {}), ...(model.meta ? { llama: true } : {})
+	};
+}
+
+/** From lowest to highest. "none": it answers without reasoning. */
+const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+/** The reasoning efforts the model admits, from lowest to highest. None if its server does not say so. */
+export async function effortsOf(model: Model): Promise<string[]> {
+	if (model.reasoning) {
+		const { supported_efforts: listed, mandatory } = model.reasoning;
+		const levels = listed === null ? EFFORTS : [...(listed ?? [])].reverse();
+		return [...(mandatory ? [] : ['none']), ...levels.filter((l) => l !== 'none')];
+	}
+	if (!model.llama) return [];
+	try {
+		// It is asked without waking up or loading a model.
+		const res = await request(`/props?autoload=false&model=${encodeURIComponent(model.id)}`, { signal: AbortSignal.timeout(3_000) }, false, baseUrl().replace(/\/v1$/, ''));
+		const { chat_template: template, chat_template_caps: caps } = (await res.json()) as {
+			chat_template?: string; chat_template_caps?: { supports_reasoning_effort?: boolean; reasoning_effort_levels?: string[]; reasoning_effort_rejected?: string[] };
+		};
+		// A server from before would ignore the effort.
+		if (typeof caps?.supports_reasoning_effort !== 'boolean') return [];
+		const levels = caps.supports_reasoning_effort ? (caps.reasoning_effort_levels ?? ['low', 'medium', 'high']) : [];
+		const canStop = (levels.length || template?.includes('enable_thinking')) && !caps.reasoning_effort_rejected?.includes('none');
+		return [...(canStop ? ['none'] : []), ...levels.filter((l) => l !== 'none')];
+	} catch {
+		return [];
+	}
+}
+
+/** With the effort chosen for a thread, if the model that answers now admits it. */
+export async function withEffort(model: Model, effort: string | null | undefined): Promise<Model> {
+	if (!effort || !(await effortsOf(model)).includes(effort)) return model;
+	return { ...model, effort: model.reasoning ? { reasoning: { effort } } : { reasoning_effort: effort } };
 }
 
 /** What an image takes, more or less. */
@@ -140,7 +184,7 @@ export async function callModel(o: CallOptions): Promise<{ content: string; tool
 			signal: o.signal,
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({
-				model: o.model.id, messages: wire(o.messages), tools: o.tools,
+				model: o.model.id, messages: wire(o.messages), tools: o.tools, ...o.model.effort,
 				stream: true, stream_options: { include_usage: true }
 			})
 		}, o.messages.some((m) => imagesOf(m).length));

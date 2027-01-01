@@ -9,7 +9,7 @@ import { describeWhere } from '#lib/where.ts';
 import { listDrafts } from '#lib/server/design.ts';
 import { proposedIn } from '#lib/server/proposals.ts';
 import { answeredInChat } from '#lib/server/questions.ts';
-import { assertFits, callModel, ImagesRefused, named, resolveModel, type LlmMessage, type Model, type ToolCall } from './client.ts';
+import { assertFits, callModel, ImagesRefused, named, resolveModel, withEffort, type LlmMessage, type Model, type ToolCall } from './client.ts';
 import { messageOf } from './errors.ts';
 import { dropImages, saveImages, type NewImage } from './images.ts';
 import { askOptions } from './options.ts';
@@ -32,12 +32,14 @@ type Emit = (event: ChatEvent) => void;
  * panes: what the person has in view, the pane used last first. It only counts for this turn, so it is not saved.
  * about: finding of the thread the message talks about: what the AI proposes changes that one.
  * screen: the design it talks about, as the person sees it in the editor.
+ * effort: how much the model reasons in this thread from this message on. null: as it comes. undefined: as it was.
  */
-export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null, screen: OnScreen | null = null, passages: Passage[] = []): Promise<(emit: Emit) => Promise<void>> {
+export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null, screen: OnScreen | null = null, passages: Passage[] = [], effort?: string | null): Promise<(emit: Emit) => Promise<void>> {
 	const release = await lockSession(id, signal);
 	try {
 		const session = await loadSession(id);
-		const model = await resolveModel();
+		if (effort !== undefined) session.effort = effort;
+		const model = await withEffort(await resolveModel(), session.effort);
 		const images = await saveImages(id, sent);
 		if (!session.messages.length) session.title = titleFrom(content || images[0]?.name || passages[0].text);
 		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString(), ...(images.length ? { images } : {}), ...(passages.length ? { passages } : {}) });

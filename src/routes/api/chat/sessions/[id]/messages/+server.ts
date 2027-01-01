@@ -37,6 +37,8 @@ export const POST: RequestHandler = route(async ({ params, request }) => {
 	const images = readImages(body.images);
 	const passages = readPassages(body.passages);
 	if (!content && !images.length && !passages.length) throw new AppError('The message is empty');
+	const { effort } = body;
+	if (effort != null && !(typeof effort === 'string' && /^\w{1,20}$/.test(effort))) throw new AppError('"effort" is not valid');
 	const panes = Array.isArray(body.panes) ? body.panes.filter((at) => typeof at === 'string') : [];
-	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images, typeof body.about === 'string' ? body.about : null, readScreen(body.design), passages));
+	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images, typeof body.about === 'string' ? body.about : null, readScreen(body.design), passages, effort as string | null | undefined));
 });
