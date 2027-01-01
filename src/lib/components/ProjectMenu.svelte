@@ -1,7 +1,7 @@
 <script lang="ts">
 	import './pages/pages.css';
 	import { onMount } from 'svelte';
-	import { ChevronDown, Folder, Plus, X } from '@lucide/svelte';
+	import { ChevronDown, Folder, FolderOpen, Plus, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import type { Projects } from '#lib/projects.ts';
 	import { project } from '#lib/state/project.svelte.ts';
@@ -40,7 +40,7 @@
 	}
 
 	/** Call it from a click: the browser only allows a new tab at that moment, before knowing its address. */
-	async function open(path: string, label: string): Promise<void> {
+	async function open(path: string, label: string, create?: string): Promise<void> {
 		const tab = window.open('about:blank', '_blank');
 		if (tab) {
 			tab.opener = null;
@@ -51,7 +51,7 @@
 		opening = label;
 		error = blocked = null;
 		try {
-			const { url } = await api.openProject(path);
+			const { url } = await api.openProject(path, create);
 			if (tab) tab.location.replace(url);
 			else blocked = { name: label, url };
 			void load();
@@ -105,7 +105,10 @@
 		{#if opening}Opening {opening}…{:else if blocked}The browser did not allow a new tab. <a href={blocked.url} target="_blank" rel="noopener">Open {blocked.name}</a>{/if}
 	</p>
 	{#if error}<p class="error-text" role="alert">{error}</p>{/if}
-	<button class="folder" disabled={!!opening} onclick={() => { menu.hidePopover(); dialog.show(); }}><Plus size={16} aria-hidden="true" /> Open folder…</button>
+	<div class="more">
+		<button class="folder" disabled={!!opening} onclick={() => { menu.hidePopover(); dialog.show(); }}><FolderOpen size={16} aria-hidden="true" /> Open folder…</button>
+		<button class="folder" disabled={!!opening} onclick={() => { menu.hidePopover(); dialog.show(true); }}><Plus size={16} aria-hidden="true" /> New…</button>
+	</div>
 </div>
 
 <OpenFolderDialog bind:this={dialog} {open} {blocked} />
@@ -140,8 +143,9 @@
 	.project span, .here strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.folder {
 		display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 14px; font-size: 14px; font-weight: 600; color: var(--accent-text); cursor: pointer;
-		background: none; border: 0; border-top: 1px solid var(--border);
+		background: none; border: 0;
 	}
+	.more { padding: 4px 0; border-top: 1px solid var(--border); }
 	.folder:hover:not(:disabled) { background: var(--bg-hover); }
 	button:focus-visible { outline-offset: -2px; }
 </style>

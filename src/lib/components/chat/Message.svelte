@@ -12,8 +12,8 @@
 	import Proposed from './Proposed.svelte';
 
 	/** pending: its answers still wait for one, above the composer. chosen: what the person answered. talk: starts talking about a finding. */
-	let { message, session = '', doing = null, seconds = 0, proposals = [], busy = false, talk, pending = false, chosen = null }: {
-		message: ChatMessage; session?: string; doing?: string | null; seconds?: number; proposals?: Proposal[]; busy?: boolean; talk?: (id: string) => void; pending?: boolean; chosen?: string | null;
+	let { message, session = '', doing = null, seconds = 0, proposals = [], talk, pending = false, chosen = null }: {
+		message: ChatMessage; session?: string; doing?: string | null; seconds?: number; proposals?: Proposal[]; talk?: (id: string) => void; pending?: boolean; chosen?: string | null;
 	} = $props();
 
 	/** While it is being written it may carry the options, which are shown apart. */
@@ -69,7 +69,7 @@
 			{#if message.error}<p class="problem">{message.error}</p>{/if}
 			{#if message.options?.length && !doing && !pending}<Options options={message.options} {chosen} />{/if}
 			{#if !doing}{#each designs as path (path)}<Drawn {path} />{/each}{/if}
-			{#each proposals as p (p.id)}<Proposed proposal={p} disabled={busy} {talk} />{/each}
+			{#each proposals as p (p.id)}<Proposed proposal={p} {talk} />{/each}
 		</div>
 	</article>
 {/if}

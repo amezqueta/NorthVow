@@ -149,6 +149,7 @@ export async function proposalLog(session: StoredSession, about: string | null =
 		...decided.map((d) => `- ${d.title}: ${d.how}`),
 		...waiting.map((p) => (p.by ? describeFinding(p) : `- ${p.title}: waits for the person`)),
 		...drawn.map((path) => `- Design ${path}: ${open.has(path) ? 'waits for the person in the editor' : 'the person already decided it; read it to see how it is'}`),
+		...(waiting.some((p) => p.by) ? ['If you see that a finding is not a real problem, take it out with withdraw_finding and say why: do not leave it for the person to reject.'] : []),
 		...(waiting.some((p) => p.by) ? [waiting.some((p) => p.id === about)
 			? `The person now talks about the finding "${waiting.find((p) => p.id === about)!.title}". What you propose with a tool changes that finding, and the files you read already carry its change: if they want another solution, edit that text so it says the new one. The others stay as they are.`
 			: 'Findings are decided one by one. What you propose now is one more change: it does not alter them.'] : []),

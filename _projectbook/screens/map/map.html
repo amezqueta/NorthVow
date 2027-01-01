@@ -31,7 +31,7 @@
   header.in-app-frame { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0px 16px; border-bottom: 1px solid var(--border); }
   .brand.in-app-frame { display: flex; }
   .meta.in-app-frame { color: var(--text-dim); font-size: 14px; white-space: nowrap; }
-  .toggle.in-app-frame { margin-left: auto; }
+  .toggle.in-app-frame { margin-left: 0; }
   nav.in-app-frame { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; overflow-y: auto; border-right: 1px solid var(--border); }
   nav.in-app-frame a:where(.in-app-frame) { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0px 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
   nav.in-app-frame a:where(.in-app-frame) > svg { flex: 0 0 auto; }
@@ -138,6 +138,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
       <span class="meta in-app-frame">Game</span>
+      <button class="btn in-app-frame" title="New thread in the chat" style="margin-left:auto;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path><path d="M12 8v6"></path><path d="M9 11h6"></path></svg> New thread</button>
       <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat</button>
     </header>
     <nav aria-label="Main" class="in-app-frame">

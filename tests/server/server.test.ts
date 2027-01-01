@@ -453,6 +453,42 @@ test('proposals: nothing is written until they are accepted, and all or nothing'
 	assert.deepEqual(await listProposals(), [], 'it does not insist on what was rejected');
 });
 
+test('proposals: the person retouches a change by hand, block by block, before accepting it', async () => {
+	const { blocksOf } = await import('#lib/diff.ts');
+	const { retouchProposal, restoreProposal } = await import('#lib/server/proposals.ts');
+	const { ruleText } = await import('#lib/entries.ts');
+	const [before, after] = ['One\n\nTwo\n\nThree', 'Uno\n\nTwo\n\nTres'];
+	const blocks = blocksOf(before, after);
+	assert.deepEqual(blocks.map((b) => [b.same, b.after.join('|')]), [[false, 'Uno'], [true, '|Two|'], [false, 'Tres']]);
+	for (const [x, y] of [[before, after], ['a', ''], ['', 'a'], ['a\nb', 'b\nc\n'], [null, 'new\n']] as const) {
+		const all = blocksOf(x, y);
+		assert.deepEqual([all.flatMap((b) => b.before).join('\n'), all.flatMap((b) => b.after).join('\n')], [x ?? '', y]);
+	}
+
+	await files.writeProjectFile('data/touch.md', `# Touch\n\n${before}\n`);
+	const p = await proposeEdit('t1', 'Change', '', { path: 'data/touch.md', before, after });
+	await retouchProposal(p.id, 0, after, 'One\n\nTwo\n\nDrei');
+	await assert.rejects(retouchProposal(p.id, 0, after, 'x'), { status: 409 }, 'it is no longer what was being edited');
+	assert.match(await draftText('data/touch.md', 't1'), /One\n\nTwo\n\nDrei/, 'the AI reads what the person wrote');
+	assert.equal((await restoreProposal(p.id)).find((x) => x.id === p.id)!.edits[0].after, after);
+	await retouchProposal(p.id, 0, after, before);
+	await assert.rejects(resolveProposal(p.id, true), /no change to accept/);
+	await retouchProposal(p.id, 0, before, 'One\n\nTwo\n\nDrei');
+	await resolveProposal(p.id, true);
+	assert.equal(await disk('data/touch.md'), '# Touch\n\nOne\n\nTwo\n\nDrei\n');
+	await undoProposal(p.id);
+	assert.equal(await disk('data/touch.md'), `# Touch\n\n${before}\n`);
+	await resolveProposal(p.id, false);
+
+	const rule = await proposeRule('Touch nothing', { reason: 'it breaks' }, 't1');
+	const was = ruleText(rule.title, rule.rule!);
+	for (const bad of ['', 'no title', `${was}\n\n## Another`]) await assert.rejects(retouchProposal(rule.id, 0, was, bad), { status: 400 });
+	const [kept] = (await retouchProposal(rule.id, 0, was, was.replace('nothing', 'little'))).filter((x) => x.id === rule.id);
+	assert.deepEqual([kept.title, kept.rule!.reason], ['Touch little', 'it breaks']);
+	await resolveProposal(rule.id, false);
+	await files.writeProjectFile('data/touch.md', '# Touch\n');
+});
+
 test('proposals: any acceptance is undone, also with another change after it', async () => {
 	const data = await disk('data/data.md');
 	const add = async (title: string, before: string, after: string) => {

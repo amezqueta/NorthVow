@@ -6,8 +6,8 @@
 	import { errorMessage } from './pages/util.ts';
 
 	interface Props {
-		/** Opens the project in a new tab. Throws if it cannot. */
-		open: (path: string, label: string) => Promise<void>;
+		/** Opens the project in a new tab. create: for a new one, the folder made inside. Throws if it cannot. */
+		open: (path: string, label: string, create?: string) => Promise<void>;
 		blocked: { name: string; url: string } | null;
 	}
 	let { open, blocked }: Props = $props();
@@ -17,13 +17,18 @@
 	let list = $state.raw<FolderList | null>(null);
 	/** What the field says: the folder that is going to be opened. */
 	let path = $state('');
+	/** It is for a new project, in a folder of its own inside that one unless its name is empty. */
+	let creating = $state(false);
+	let name = $state('');
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	/** Only the last folder asked for is shown. */
 	let turn = 0;
 
-	export function show() {
+	export function show(create = false) {
 		error = null;
+		creating = create;
+		name = '';
 		dialog.showModal();
 		void go(list?.path);
 	}
@@ -49,7 +54,8 @@
 		busy = true;
 		error = null;
 		try {
-			await open(path, path.trim().replace(/["\\/]+$/, '').split(/[\\/]/).pop() || path);
+			const folder = creating ? name.trim() : '';
+			await open(path, folder || path.trim().replace(/["\\/]+$/, '').split(/[\\/]/).pop() || path, creating ? folder : undefined);
 			if (!blocked) dialog.close();
 		} catch (err) {
 			error = errorMessage(err);
@@ -61,10 +67,10 @@
 
 <dialog bind:this={dialog} class="panel pg-dialog" aria-labelledby="open-title">
 	<form class="pg-form" onsubmit={submit}>
-		<h2 id="open-title">Open folder</h2>
-		<p class="muted">Choose the folder of your project. If it has no <code>_projectbook</code> yet, Projectbook helps you create it.</p>
+		<h2 id="open-title">{creating ? 'New project' : 'Open folder'}</h2>
+		<p class="muted">{#if creating}Choose where it goes. It opens in a new tab, where you say what you are going to create.{:else}Choose the folder of your project. If it has no <code>_projectbook</code> yet, Projectbook helps you create it.{/if}</p>
 		<label class="pg-field">
-			<span>Folder</span>
+			<span>{creating ? 'Where' : 'Folder'}</span>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input class="input" bind:value={path} required autofocus autocomplete="off" spellcheck="false" placeholder="Paste a path or choose below" onchange={() => path.trim() && go(path)} />
 		</label>
@@ -78,11 +84,17 @@
 				</ul>
 			</div>
 		{/if}
+		{#if creating}
+			<label class="pg-field">
+				<span>Name of its folder</span>
+				<input class="input" bind:value={name} autocomplete="off" spellcheck="false" placeholder="Empty to use the folder chosen above" />
+			</label>
+		{/if}
 		{#if blocked}<p role="status">The browser did not allow a new tab. <a href={blocked.url} target="_blank" rel="noopener">Open {blocked.name}</a></p>{/if}
 		{#if error}<p class="error-text" role="alert">{error}</p>{/if}
 		<div class="pg-actions end">
 			<button type="button" class="btn" onclick={() => dialog.close()}>Cancel</button>
-			<button class="btn primary" disabled={busy || !path.trim()}>{busy ? 'Opening…' : 'Open in a new tab'}</button>
+			<button class="btn primary" disabled={busy || !path.trim()}>{busy ? 'Opening…' : creating ? 'Create in a new tab' : 'Open in a new tab'}</button>
 		</div>
 	</form>
 </dialog>

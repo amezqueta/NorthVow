@@ -51,7 +51,8 @@
 	/** The server names a thread with its first message: the list knows it before. */
 	const title = $derived(chat.current ? (chat.sessions.find((s) => s.id === chat.current!.id) ?? chat.current).title : 'New thread');
 	const waiting = $derived(chat.current ? chat.waitsIn(chat.current.id) : 0);
-	const inEditor = $derived(waiting - proposals.filter((p) => !p.later).length);
+	const toDecide = $derived(proposals.filter((p) => !p.later));
+	const inEditor = $derived(waiting - toDecide.length);
 	const nameOf = (tab: typeof chat.tab) => (tab.session ? (chat.sessions.find((s) => s.id === tab.id) ?? tab.session).title : 'New thread');
 
 	const about = $derived(chat.aboutOf());
@@ -294,13 +295,13 @@
 			</div>
 		{/if}
 		{#each messages as message, i (message.id)}
-			<Message {message} session={chat.current?.id} proposals={placed.get(message.id)} {talk} busy={!!chat.running} pending={asking && i === messages.length - 1} chosen={answerTo(i)} />
+			<Message {message} session={chat.current?.id} proposals={placed.get(message.id)} {talk} pending={asking && i === messages.length - 1} chosen={answerTo(i)} />
 		{/each}
 		{#if chat.running && chat.runningHere}
 			<Message message={chat.running.message} doing={chat.running.doing} {seconds} />
 		{/if}
 		{#each queued as message (message.id)}<Queued {message} />{/each}
-		{#each loose as p (p.id)}<Proposed proposal={p} disabled={!!chat.running} {talk} />{/each}
+		{#each loose as p (p.id)}<Proposed proposal={p} {talk} />{/each}
 	</div>
 
 	{#if chat.error}
@@ -309,14 +310,17 @@
 			<button class="btn" disabled={!!chat.running} onclick={() => chat.retry()}>Retry</button>
 		</div>
 	{/if}
-	{#if chat.running && !chat.runningHere}
-		<p class="busy" role="status">The AI is answering in another conversation. What you send waits its turn. <button onclick={() => chat.show(chat.running!.tab)}>Go to it</button></p>
+	{#if chat.running || queued.length || waiting}
+		<ul class="strip" aria-label="What this thread waits for" role="status">
+			{#if chat.runningHere}<li><i class="pulse"></i> The AI is answering</li>
+			{:else if chat.running}<li><i class="pulse"></i> The AI is answering in another thread <button onclick={() => chat.show(chat.running!.tab)}>Go to it</button></li>{/if}
+			{#if queued.length}<li>{queued.length} {queued.length === 1 ? 'message' : 'messages'} queued</li>{/if}
+			{#if toDecide.length}<li class="yours"><button title="Go to the first one" onclick={() => (chat.pointing = { id: toDecide[0].id })}>{toDecide.length} {toDecide.length === 1 ? 'decision' : 'decisions'} waiting for you</button></li>{/if}
+			{#if inEditor}<li class="yours">{inEditor} {inEditor === 1 ? 'design' : 'designs'} to decide in the editor</li>{/if}
+		</ul>
 	{/if}
 
 	<form onsubmit={(e) => { e.preventDefault(); send(chat.draft, true); }}>
-		{#if waiting}
-			<p class="waiting"><span role="status">{waiting} {waiting === 1 ? 'decision' : 'decisions'} waiting</span>{#if waiting > inEditor} <span>Accepted here</span>{/if}{#if inEditor} <span>Designs, in their editor</span>{/if}</p>
-		{/if}
 		{#if about}
 			<div class="about">
 				<p>About <b title={about.title}>{about.title}</b> <button type="button" aria-label="Talk about the whole review" title="Talk about the whole review" onclick={() => { chat.tab.about = null; input.focus(); }}><X size={13} /></button></p>
@@ -367,10 +371,10 @@
 	.chat {
 		container: chat / inline-size; display: grid; height: 100%; min-height: 0; background: var(--bg);
 		grid-template: auto auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
-		grid-template-areas: 'head' 'tabs' 'messages' 'failure' 'busy' 'form';
+		grid-template-areas: 'head' 'tabs' 'messages' 'failure' 'strip' 'form';
 	}
 	/* The conversation stays mounted: an answer in progress goes on. */
-	.listing > :is(.messages, .busy, form) { display: none; }
+	.listing > :is(.messages, .strip, form) { display: none; }
 	header { grid-area: head; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 49px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
 	header :global(svg) { flex: none; }
 	h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
@@ -414,7 +418,7 @@
 	fieldset label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
 	fieldset input { accent-color: var(--accent); }
 	fieldset small { display: block; }
-	.busy button { padding: 0; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; text-align: left; }
+	.strip button { padding: 0; font: inherit; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; text-align: left; }
 	.messages { grid-area: messages; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
 	.narrow > header { padding-inline: 14px; }
 	.narrow .messages { padding-inline: 14px; }
@@ -425,10 +429,12 @@
 	.empty p { margin: 0 0 6px; color: var(--text-dim); }
 	.failure { grid-area: failure; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--danger); font-size: 13px; }
 	.failure p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-	.busy { grid-area: busy; margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); }
+	.strip { grid-area: strip; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 9px 20px; list-style: none; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); background: var(--bg-raised); }
+	.strip .yours { color: var(--accent-text); }
+	.pulse { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+	@keyframes pulse { 50% { opacity: 0.25; } }
 	form { grid-area: form; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 8px 10px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
 	.narrow form { padding: 10px 14px 14px; }
-	.waiting { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12px; color: var(--text-dim); }
 	.attached { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 	.attached li { position: relative; }
 	.attached img { display: block; height: 58px; max-width: 120px; object-fit: cover; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }

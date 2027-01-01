@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { aboutCode, inProject, isCode } from '#lib/code.ts';
 import { pointTo } from '#lib/doc.ts';
-import { ENTRY_DOCS } from '#lib/entries.ts';
+import { ENTRY_DOCS, readRule, ruleText } from '#lib/entries.ts';
 import type { Edit, Proposal, ProposalKind, Question } from '#lib/types.ts';
 import { codeInScope, codeText } from './code.ts';
 import { addRule, readEntries } from './entries.ts';
@@ -13,6 +13,7 @@ import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
 import { addQuestion, listQuestions, reopenQuestions, settledFinding, settledInChat } from './questions.ts';
 import { applyToReviewed, revertReviewed } from './snapshot.ts';
+import { VARIABLES_PATH } from './variables.ts';
 
 interface Store {
 	list: Proposal[];
@@ -39,7 +40,7 @@ export interface Decided {
 	session: string;
 	title: string;
 	/** Before, what was left for later stopped being a proposal. */
-	how: 'accepted' | 'rejected' | 'moved to Questions' | 'no longer true, says a later review' | 'replaced by a later proposal';
+	how: 'accepted' | 'rejected' | 'moved to Questions' | 'no longer true, says a later review' | 'replaced by a later proposal' | 'withdrawn by you: it was not a real problem';
 	/** Raised by a review. */
 	finding?: boolean;
 }
@@ -224,12 +225,15 @@ export function proposeEdit(session: string | null, title: string, why: string, 
 		const finding = about ? store.list.find((p) => p.id === about && p.session === session && p.by) : undefined;
 		if (finding) {
 			Object.assign(finding, { edits: addEdit(finding.edits, edit), talked: true, at: new Date().toISOString() });
+			delete finding.proposed;
 			await save(store);
 			return finding;
 		}
 		const open = store.list.find((p) => p.session === session && !p.by && p.kind === 'change' && p.edits.some((e) => e.path === edit.path));
 		if (open) {
 			open.edits = addEdit(open.edits, edit);
+			// It is made on top of what the person retouched, which is now part of it.
+			delete open.proposed;
 			if (why && !open.why.includes(why)) open.why = [open.why, why].filter(Boolean).join(' ');
 			await save(withLatest(store, open));
 			return open;
@@ -287,7 +291,7 @@ export function addFindings(found: NewProposal[], replaced: string[], thread: st
 			if (before) {
 				again.splice(again.indexOf(before), 1);
 				// What the person asked for in its thread is not lost while it still fits.
-				list.push(before.edits.length && (before.talked || same(before.title, p.title)) && (await fits(before.edits)) ? before : { ...before, edits: p.edits ?? [] });
+				list.push(before.edits.length && (before.talked || before.proposed || same(before.title, p.title)) && (await fits(before.edits)) ? before : { ...before, edits: p.edits ?? [] });
 				continue;
 			}
 			if (known(p)) continue;
@@ -304,6 +308,63 @@ export function addFindings(found: NewProposal[], replaced: string[], thread: st
 /** The ones accepted that can still be taken back, the oldest first. */
 export const listTaken = (): Promise<Proposal[]> => serial(async () => ((await load()).accepted ?? []).map((a) => a.proposal));
 
+const unchanged = (e: Edit) => e.before === e.after;
+
+/**
+ * The person retouches the change by hand before accepting it. edit: its place among the changes. was: what it said when they
+ * started, so that what the AI changed meanwhile is not lost.
+ */
+export function retouchProposal(id: string, edit: number, was: string, after: string): Promise<Proposal[]> {
+	return serial(async () => {
+		const store = await load();
+		const p = store.list.find((x) => x.id === id);
+		if (!p) throw new AppError('That proposal is no longer in the list', 404);
+		const lf = (s: string) => s.replace(/\r\n?/g, '\n');
+		const [now, next] = [p.rule ? ruleText(p.title, p.rule) : p.edits[edit]?.after, lf(after)];
+		if (now === undefined || lf(now) !== lf(was)) throw new AppError('This change is no longer the one you were editing. Look at it again', 409);
+		const proposed = p.proposed ?? { title: p.title, edits: p.edits, ...(p.rule ? { rule: p.rule } : {}) };
+		if (p.rule) {
+			const rule = readRule(next);
+			if (!rule) throw new AppError('A rule is a title with "## " and its fields, such as "- Reason: …"');
+			Object.assign(p, { title: rule.title, rule: rule.fields, proposed });
+		} else {
+			const { path, before } = p.edits[edit];
+			if (before === null && !next.trim()) throw new AppError('The document would be empty. Reject the change if you do not want it');
+			// Its text is data: by hand it would be easy to leave it unreadable.
+			if (path === VARIABLES_PATH && next !== before) throw new AppError('A variable is changed in Variables');
+			Object.assign(p, { edits: p.edits.with(edit, { path, before, after: next }), proposed });
+		}
+		await save(store);
+		return view((await split(store.list)).open);
+	});
+}
+
+/** The change says again what was proposed. */
+export function restoreProposal(id: string): Promise<Proposal[]> {
+	return serial(async () => {
+		const store = await load();
+		const p = store.list.find((x) => x.id === id);
+		if (!p) throw new AppError('That proposal is no longer in the list', 404);
+		Object.assign(p, p.proposed);
+		delete p.proposed;
+		await save(store);
+		return view((await split(store.list)).open);
+	});
+}
+
+/** The AI sees that what it found is not a real problem. It counts as rejected, so that no review raises it again. */
+export function withdrawFinding(session: string | null, title: string, about: string | null = null): Promise<string> {
+	return serial(async () => {
+		const store = await load();
+		const open = (await split(store.list)).open.filter((p) => p.by && p.session === session);
+		const found = title.trim() ? open.find((p) => same(p.title, title)) : open.find((p) => p.id === about);
+		if (!found) throw new AppError(`Say in "finding" the exact title of one that waits here: ${open.map((p) => `"${p.title}"`).join(', ') || 'none does'}`, 404);
+		await save({ ...store, list: store.list.filter((p) => p.id !== found.id), rejected: withRejected(store, found), decided: withDecided(store, found, 'withdrawn by you: it was not a real problem') });
+		if (found.later) await settledFinding(found.id);
+		return found.title;
+	});
+}
+
 export function resolveProposal(id: string, accept: boolean): Promise<Proposal[]> {
 	return serial(async () => {
 		const store = await load();
@@ -311,7 +372,7 @@ export function resolveProposal(id: string, accept: boolean): Promise<Proposal[]
 		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
 		// The documents are saved first: if it fails, the proposal stays here.
 		const paths = proposal.rule ? [ENTRY_DOCS.rules.path] : [...new Set(proposal.edits.map((e) => e.path))];
-		if (accept && !paths.length) throw new AppError('There is no change to accept');
+		if (accept && (!paths.length || (!proposal.rule && proposal.edits.every(unchanged)))) throw new AppError('There is no change to accept');
 		const texts = () => Promise.all(paths.map(readText));
 		const before = accept ? await texts() : [];
 		if (accept) await apply(proposal);
@@ -401,14 +462,16 @@ export function leaveAsQuestion(id: string): Promise<Proposal[]> {
 	});
 }
 
-function apply({ title, rule, replaces, edits }: Proposal): Promise<void> {
+function apply({ title, rule, replaces, edits: all, proposed }: Proposal): Promise<void> {
+	// What the person left as it was writes nothing.
+	const edits = all.filter((e) => !unchanged(e));
 	return change(async () => {
 		if (rule) return addRule(title, rule, replaces);
 		// All are checked before writing the first one.
 		const texts = new Map<string, string>();
 		for (const edit of edits) texts.set(edit.path, applyEdit(texts.get(edit.path) ?? (await readText(edit.path)), edit));
 		for (const [target, text] of texts) await writeNow(target, text);
-		// The AI already took into account what it itself proposed: no need to review it again.
-		await applyToReviewed(edits);
+		// The AI already took into account what it itself proposed: no need to review it again. What the person wrote, it has not seen.
+		if (!proposed) await applyToReviewed(edits);
 	});
 }

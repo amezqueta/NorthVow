@@ -1,4 +1,4 @@
-import { ENTRY_DOCS } from '#lib/entries.ts';
+import { ENTRY_DOCS, ruleText } from '#lib/entries.ts';
 import { SKEPTIC, TECHNICAL } from '#lib/reviewers.ts';
 import type { Edit, Proposal } from '#lib/types.ts';
 
@@ -18,12 +18,12 @@ export interface Version {
 	stale: boolean;
 }
 
-const { path: RULES, fields } = ENTRY_DOCS.rules;
+const { path: RULES } = ENTRY_DOCS.rules;
 /** A rule as a change in its document, to see it like any other. */
 const ruleEdit = (title: string, values: Record<string, string>, replaces?: string): Edit => ({
 	path: RULES,
 	before: replaces ? `## ${replaces}` : '',
-	after: [`## ${title}`, ...fields.filter((f) => values[f.key]).map((f) => `- ${f.label}: ${values[f.key]}`)].join('\n')
+	after: ruleText(title, values)
 });
 
 export function changeOf(p: Proposal): Version | null {

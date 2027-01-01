@@ -387,6 +387,13 @@ export class Chat {
 		this.show(blank ?? new Tab(null, personality));
 	}
 
+	/** From any view: the chat opens on it, ready to write. */
+	newThread() {
+		this.visible = true;
+		this.startNew();
+		this.writing++;
+	}
+
 	remove = (id: string) =>
 		this.guard(async () => {
 			project.setQuestions(await api.removeChatSession(id));
@@ -567,6 +574,10 @@ export class Chat {
 				break;
 			case 'tool-end':
 				message.tools!.push(event.run);
+				if (event.run.name === 'withdraw_finding' && event.run.ok) {
+					void review.load();
+					void project.loadQuestions();
+				}
 				running.doing = THINKING;
 				running.drawing = false;
 				break;

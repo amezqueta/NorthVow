@@ -50,6 +50,30 @@ function words(before: string, after: string): [Part[], Part[]] {
 	return [join(a, new Set(pairs.map(([i]) => i))), join(b, new Set(pairs.map(([, j]) => j)))];
 }
 
+/** A run of lines that stay, or that change as a whole. */
+export interface Block {
+	same: boolean;
+	before: string[];
+	after: string[];
+}
+
+/** A text and what it becomes, in the blocks a person decides on. Their lines, put together, are each of the texts. before null: it did not exist. */
+export function blocksOf(before: string | null, after: string): Block[] {
+	const [a, b] = [before === null ? [] : before.split('\n'), after.split('\n')];
+	const out: Block[] = [];
+	let [i, j] = [0, 0];
+	for (const [x, y] of [...common(a, b), [a.length, b.length]]) {
+		if (x > i || y > j) out.push({ same: false, before: a.slice(i, x), after: b.slice(j, y) });
+		if (x < a.length) {
+			if (!out.at(-1)?.same) out.push({ same: true, before: [], after: [] });
+			out.at(-1)!.before.push(a[x]);
+			out.at(-1)!.after.push(b[y]);
+		}
+		[i, j] = [x + 1, y + 1];
+	}
+	return out;
+}
+
 /** What changes from one text to another, line by line. What does not change is only counted. */
 export function compare(before: string[], after: string[]): Row[] {
 	const rows: Row[] = [];

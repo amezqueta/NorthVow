@@ -44,6 +44,16 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 const unquote = (s: string) => /^`([^`]*)`$/.exec(s)?.[1] ?? s;
 const QUOTED = new Set(['scope', 'check']);
 
+/** A rule as it is shown and retouched in its proposal. */
+export const ruleText = (title: string, values: Record<string, string>) =>
+	[`## ${title}`, ...ENTRY_DOCS.rules.fields.filter((f) => values[f.key]).map((f) => `- ${f.label}: ${values[f.key]}`)].join('\n');
+
+/** What ruleText wrote, read back. null if it is no longer one rule with its fields. */
+export function readRule(text: string): { title: string; fields: Record<string, string> } | null {
+	const [rule, ...more] = parseEntries('rules', text);
+	return !rule || more.length || rule.notes || splitSections(text).intro ? null : { title: rule.title, fields: rule.fields };
+}
+
 export interface Section {
 	title: string;
 	body: string;

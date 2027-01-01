@@ -839,6 +839,16 @@ test('a finding is talked over in its thread, and what is agreed there is what g
 	await proposals.undoProposal(first.id);
 	await proposals.resolveProposal(first.id, false);
 
+	// Another one that was not a real problem is taken out by the AI itself, and it does not come back.
+	await proposals.addFindings([{ ...finding, title: 'Not a problem', kind: 'change', quotes: [{ path: target, text: other ?? line }] }], [], thread, async () => {});
+	const wrong = (await proposals.listProposals()).find((p) => p.title === 'Not a problem')!;
+	await say2('Is it?', wrong.id, use('withdraw_finding', { finding: 'Another' }), use('withdraw_finding', { finding: 'not a problem' }), say('It was not.'));
+	assert.ok(requests[0].tools.some((t) => t.function.name === 'withdraw_finding'));
+	assert.match(requests[1].messages.at(-1).content, /Error: .*"Not a problem"/);
+	assert.ok(!(await now(wrong.id)));
+	assert.match((await proposals.proposedIn(thread)).decided.at(-1)!.how, /withdrawn/);
+	await proposals.addFindings([{ ...finding, title: 'Not a problem', quotes: [] }], [], crypto.randomUUID(), async () => assert.fail('it was withdrawn'));
+
 	// Deleting the thread does not decide for the person: what waits moves to another one.
 	await sessions.removeSession(thread);
 	const home = (await sessions.listSessions()).find((s) => s.title === 'What still waits')!;

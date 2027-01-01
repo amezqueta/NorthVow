@@ -43,7 +43,7 @@ export async function startTurn(id: string, content: string, signal: AbortSignal
 		const images = await saveImages(id, sent);
 		if (!session.messages.length) session.title = titleFrom(content || images[0]?.name || passages[0].text);
 		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString(), ...(images.length ? { images } : {}), ...(passages.length ? { passages } : {}) });
-		const tools = await toolsNow(!!screen);
+		const tools = await toolsNow(!!screen, (await proposedIn(id)).waiting.some((p) => p.by));
 		const log = [describeWhere(panes), await proposalLog(session, about), screen && describeScreen(screen)].filter(Boolean).join('\n\n');
 		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), session.by ? await asReviewer(session.by) : personalityOf(session.personality)), ...await history(session, log)];
 		try {

@@ -1,5 +1,5 @@
 import { readBody, route, text } from '#lib/server/http.ts';
-import { forgetProject, listProjects, openProject } from '#lib/server/projects.ts';
+import { forgetProject, listProjects, newFolder, openProject } from '#lib/server/projects.ts';
 import type { RequestHandler } from './$types';
 
 /** Address the browser is using. Not event.url: in production it comes from ORIGIN. */
@@ -10,7 +10,9 @@ export const GET: RequestHandler = route(({ request }) => listProjects(portOf(re
 
 export const POST: RequestHandler = route(async ({ request }) => {
 	const url = address(request);
-	url.port = String(await openProject(text((await readBody(request)).path, 'path'), portOf(request)));
+	const { path, create } = await readBody(request);
+	const folder = create === undefined ? text(path, 'path') : await newFolder(text(path, 'path'), text(create, 'create'));
+	url.port = String(await openProject(folder, portOf(request)));
 	return { url: url.href };
 });
 

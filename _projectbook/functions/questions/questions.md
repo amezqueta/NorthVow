@@ -6,7 +6,7 @@ description: The doubts the AI has, outside the documents, each with suggested a
 
 A doubt is not part of the project, so it is stored in `_projectbook/.cache/` and reaches neither the documents nor `AGENTS.md`.
 
-The AI writes every question. It comes from a finding of a [review](../review/review.md) the person does not know how to resolve yet, from a [chat](../chat/chat.md) question they left unanswered, or from what it asked about a proposal of a [design](../../screens/design/design.md) that was accepted without answering. Each one carries {{question.answers}} suggested answers, with the one it recommends first.
+The AI writes every question. It comes from a finding of a [review](../review/review.md) the person does not know how to resolve yet, from a [chat](../chat/chat.md) question they left unanswered, or from what it asked about a proposal of a [design](../../screens/design/design.md) that was accepted without answering. A new project starts with an interview: the AI asks one question at a time to define its bases. Each one carries {{question.answers}} suggested answers, with the one it recommends first.
 
 Questions are seen as a list of cards, one open at a time. Each one says what depends on it and shows its answers in full view, and below them what the chosen one changes in its document. The AI says whether a question blocks the start: only when building without the answer would mean redoing work or going against the documents. The person changes it with one click. The ones that block go first, and [Hand off to the AI](../handoff/handoff.md) says so.
 

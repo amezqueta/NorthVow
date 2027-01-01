@@ -1,6 +1,6 @@
 <script module lang="ts">
 	/** A variables.json line rendered as "lighthouse.battery = 60 seconds". */
-	function variable(line: string): string {
+	export function variable(line: string): string {
 		try {
 			const v = JSON.parse(line.trim().replace(/,$/, ''));
 			return `${v.key} = ${valueText(v) || 'no value'}${v.unit ? ` ${v.unit}` : ''}${v.description ? ` (${v.description})` : ''}`;

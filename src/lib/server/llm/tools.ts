@@ -8,7 +8,7 @@ import { draftOf, proposeDesign, readDesign } from '#lib/server/design.ts';
 import { linesLost, MANY_LINES } from '#lib/lost.ts';
 import { applyEdit } from '#lib/server/edits.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
-import { draftText, proposeEdit, proposeRule } from '#lib/server/proposals.ts';
+import { draftText, proposeEdit, proposeRule, withdrawFinding } from '#lib/server/proposals.ts';
 import { variableEdit, VARIABLES_PATH } from '#lib/server/variables.ts';
 import { parseValue } from '#lib/components/pages/variables.ts';
 import { searchAll } from '#lib/server/search.ts';
@@ -83,7 +83,11 @@ const DRAW = tool('draw_design', 'Draws or changes the design the person has ope
 	request: text('What to draw or change, complete and on its own, in the language you talk to the person in. If they sent images, say what has to be taken from them.'),
 	path: text('Path of the design it changes: only the one the log says is open. Any other goes with write_file or edit_file.')
 }, ['request', 'path']);
-export const toolsNow = async (drawing = false) => [...TOOLS, ...(drawing ? [DRAW] : []), ...((await listCode()).length ? CODE_TOOLS : [])];
+/** Only offered in a thread with findings that wait. */
+const WITHDRAW = tool('withdraw_finding', 'Takes out a finding of this thread that you now see is not a real problem. It stops waiting, without the person deciding it.', {
+	finding: text('Exact title of the finding, as the log gives it.')
+}, ['finding']);
+export const toolsNow = async (drawing = false, findings = false) => [...TOOLS, ...(drawing ? [DRAW] : []), ...(findings ? [WITHDRAW] : []), ...((await listCode()).length ? CODE_TOOLS : [])];
 
 /** The design the person talks about, with their words and what stops the answer. */
 export interface Drawing {
@@ -241,6 +245,8 @@ export async function runTool(name: string, args: Args, session: string | null =
 			}, session, str(args, 'replaces', true));
 			return proposed(`Proposed the rule «${title}».`);
 		}
+		case 'withdraw_finding':
+			return read(`Withdrawn: "${await withdrawFinding(session, str(args, 'finding', true), about)}". It no longer waits. Say why in your answer.`);
 		case 'search': {
 			const hits = await searchAll(str(args, 'query'));
 			if (!hits.length) return read('No results.');

@@ -13,8 +13,10 @@
 	--accent-soft: #35205f;
 	--accent-text: #cdb0ff;
 	--ok: #4fd08a;
+	--ok-soft: #15301f;
 	--warn: #f2b84b;
 	--danger: #ff7a86;
+	--danger-soft: #321a26;
 	--radius: 10px;
 	--radius-sm: 7px;
 	--font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;

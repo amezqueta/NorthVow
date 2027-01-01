@@ -35,6 +35,9 @@ export const api = {
 	leaveAsQuestion: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, question: true }),
 	/** Takes back an acceptance: its documents say what they said and the proposal is pending again. */
 	undoProposal: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, undo: true }),
+	/** The person retouches one of its changes before accepting it. was: what it said when they started. */
+	retouchProposal: (id: string, edit: number, was: string, after: string) => request<Proposal[]>('POST', '/api/proposals', { id, edit, was, after }),
+	restoreProposal: (id: string) => request<Proposal[]>('POST', '/api/proposals', { id, restore: true }),
 	resolveProposal: (id: string, accept: boolean) => request<Proposal[]>('POST', '/api/proposals', { id, accept }),
 	handoff: () => request<Handoff>('GET', '/api/handoff'),
 	/** Writes AGENTS.md and, if asked, imports it from CLAUDE.md. */
@@ -120,7 +123,8 @@ export const api = {
 	saveReads: (reads: Reads, agreed: string | null) => request<ReadsInfo>('PUT', '/api/settings/reads', { ...reads, agreed }),
 	projects: () => request<Projects>('GET', '/api/projects'),
 	/** Starts the server of that project, unless it is already running, and returns its address. */
-	openProject: (path: string) => request<{ url: string }>('POST', '/api/projects', { path }),
+	/** create: a folder for a new project, which is made if it does not exist. */
+	openProject: (path: string, create?: string) => request<{ url: string }>('POST', '/api/projects', { path, ...(create === undefined ? {} : { create }) }),
 	/** Only removes it from the list: the project stays as it is. */
 	forgetProject: (path: string) => request<Projects>('DELETE', '/api/projects', { path }),
 	/** Folders of this computer. Without a path, those beside the open project. */

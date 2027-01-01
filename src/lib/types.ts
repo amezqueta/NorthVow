@@ -170,6 +170,8 @@ export interface Proposal {
 	session: string | null;
 	/** The person changed it by talking it over in its thread. */
 	talked?: boolean;
+	/** What was proposed, if the person has retouched it by hand. */
+	proposed?: Pick<Proposal, 'title' | 'edits' | 'rule'>;
 	/** Left for later: it also waits in Questions. */
 	later?: boolean;
 	/** The text has changed since then: the change no longer fits, or the quoted phrase is gone. unread: it leans on code the AI no longer reads. */

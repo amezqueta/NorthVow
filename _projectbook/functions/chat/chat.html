@@ -119,6 +119,16 @@
   .line.add { background: var(--ok-soft); }
   .line.add mark { background: rgb(79 208 138 / 0.32); color: #d9ffe9; border-radius: 3px; }
 
+  .block { position: relative; box-shadow: inset 3px 0 0 var(--ok); }
+  .block.editing { padding: 8px; background: var(--ok-soft); }
+  .block-control { position: absolute; top: -12px; right: 8px; display: flex; gap: 12px; padding: 2px 9px; font-family: inherit; font-size: 12px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .field-edit { min-height: 62px; padding: 8px 10px; resize: vertical; overflow: auto; background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+
+  /* ---- what the thread waits for ---- */
+  .strip { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 9px 20px; font-size: 13px; color: var(--text-dim); background: var(--bg-raised); border-top: 1px solid var(--border); }
+  .strip i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--accent); }
+  .strip .yours, .strip u { color: var(--accent-text); }
+
   /* ---- composer ---- */
   .composer {
     display: grid;
@@ -126,14 +136,6 @@
     padding: 12px 20px 16px;
     border-top: 1px solid var(--border);
   }
-  .composer-bar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 12px;
-    color: var(--text-dim);
-  }
-  .composer-bar .spacer { flex: 1; }
   .field { display: flex; align-items: flex-end; gap: 10px; }
   .field .box {
     flex: 1;
@@ -208,12 +210,19 @@
             </div>
             <details class="diff" open="">
               <summary>See the change</summary>
-              <div class="diff-body">
-                <div class="fold">⋯ 8 unchanged lines</div>
-                <div class="line del"><i>−</i><span>A design that does not take them from `design.css`, or brings its own type or more colors of its own than shared ones, is marked "Off-look" in its card, and the mark says why. Black, white, greys and see-through colors do not count.</span></div>
-                <div class="line add"><i>+</i><span>A design that does not take them from `design.css`, or brings its own type or more colors of its own than shared ones, is marked "Off-look" in its card, and the mark says why. Black, white, greys and see-through colors do not count. <mark>Clicking the mark opens a chat that asks the AI to bring the design to the shared look, and proposes the changes to accept.</mark></span></div>
-                <div class="fold">⋯ 3 unchanged lines</div>
-              </div>
+              <div style="display:flex; flex-direction:column;">
+  <div role="tablist" aria-label="Proposal text view" style="display:flex; align-items:flex-end; gap:4px; padding:8px 10px 0;">
+    <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Result</span>
+    <span role="tab" aria-selected="true" style="padding:6px 13px; font-size:12px; color:var(--text); background:var(--bg-raised); border:1px solid var(--border-strong); border-bottom:none; border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:-1px;">Change</span>
+    <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Before</span>
+  </div>
+  <div class="diff-body">
+    <div class="fold">⋯ 8 unchanged lines</div>
+    <div class="line del"><i>−</i><span>A design that does not take them from `design.css`, or brings its own type or more colors of its own than shared ones, is marked "Off-look" in its card, and the mark says why. Black, white, greys and see-through colors do not count.</span></div>
+    <div class="line add"><i>+</i><span>A design that does not take them from `design.css`, or brings its own type or more colors of its own than shared ones, is marked "Off-look" in its card, and the mark says why. Black, white, greys and see-through colors do not count. <mark>Clicking the mark opens a chat that asks the AI to bring the design to the shared look, and proposes the changes to accept.</mark></span></div>
+    <div class="fold">⋯ 3 unchanged lines</div>
+  </div>
+</div>
             </details>
           </div>
 
@@ -227,19 +236,37 @@
               <button class="button small accept" type="button">Accept</button>
               <button class="button small" type="button">Reject</button>
             </div>
+            <details class="diff" open="">
+              <summary>See the change</summary>
+              <div role="tablist" aria-label="Proposal text view" style="display:flex; align-items:flex-end; gap:4px; padding:8px 10px 0;">
+                <span role="tab" aria-selected="true" style="padding:6px 13px; font-size:12px; color:var(--text); background:var(--bg-raised); border:1px solid var(--border-strong); border-bottom:none; border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:-1px;">Result</span>
+                <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Change</span>
+                <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Before</span>
+              </div>
+              <div class="diff-body">
+                <div class="block">
+                  <div class="line add"><span>A proposal says only what the product is like.</span></div>
+                  <div class="block-control"><span>Edit</span></div>
+                </div>
+                <div class="block editing">
+                  <div class="field-edit">- Reason: What explains itself ends up written in the documents.</div>
+                  <div style="display:flex; gap:8px; margin-top:8px;"><button class="button small" type="button">Done</button><button class="button small" type="button">Cancel</button></div>
+                </div>
+              </div>
+            </details>
+            <div class="note">You changed this. <u>Go back to what was proposed</u></div>
           </div>
           <div>Which wording do you keep for the rule?</div>
         </div>
       </div>
     </div>
 
+    <div class="strip" title="What this thread waits for">
+      <span><i></i> The AI is answering in another thread <u>Go to it</u></span>
+      <span class="yours"><u>3 decisions waiting for you</u></span>
+    </div>
+
     <div class="composer">
-      <div class="composer-bar">
-        <span>3 decisions waiting</span>
-        <span>Accepted here</span>
-        <span class="spacer"></span>
-        
-      </div>
       <div class="chips">
         <span class="option rec">Keep it as it is<span class="pill wait">Recommended</span></span>
         <span class="option">Shorter: "A proposal says only the product."</span>

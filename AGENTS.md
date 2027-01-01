@@ -35,6 +35,7 @@ SvelteKit with Svelte 5 and TypeScript, on Node 22.17 or later.
 - It must work on Windows: case-insensitive paths, CRLF and files locked for an instant
 - Keep what is between `<!--prompt-->` and `<!--/prompt-->` word for word
 - Write documents as prose in paragraphs; use a heading when a document holds two distinct things, and many headings is a sign the document should split into separate ones.
+- When editing a design, propose the same fix in the sibling designs of its folder; never change them without proposing it.
 
 When touching `src/**`:
 

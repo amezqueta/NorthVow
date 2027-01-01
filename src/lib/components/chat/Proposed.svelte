@@ -5,12 +5,13 @@
 	import type { Proposal } from '#lib/types.ts';
 	import { pointTo } from '#lib/doc.ts';
 	import { linesLost, MANY_LINES } from '#lib/lost.ts';
-	import Diff, { rowsOf } from '../pages/Diff.svelte';
+	import { rowsOf } from '../pages/Diff.svelte';
+	import Versions from './Versions.svelte';
 	import { changeOf, hasToBeBuilt, labelOf } from '../pages/proposals.ts';
 	import { errorMessage } from '../pages/util.ts';
 
 	/** A proposal inside the answer that made it. */
-	let { proposal, disabled = false, talk }: { proposal: Proposal; disabled?: boolean; talk?: (id: string) => void } = $props();
+	let { proposal, talk }: { proposal: Proposal; talk?: (id: string) => void } = $props();
 	const finding = $derived(!!proposal.by);
 	/** Already written. It is taken back from here. */
 	const done = $derived(review.accepted.some((p) => p.id === proposal.id));
@@ -31,7 +32,15 @@
 
 	let busy = $state(false);
 	let error = $state<string | null>(null);
-	const resolve = (accept: boolean) => act(() => review.resolve(proposal, accept));
+	let versions = $state<Versions>();
+	/** The person left everything as it was: nothing would be written. */
+	const nothing = $derived(!!version?.edits.every((e) => e.before === e.after));
+	const resolve = (accept: boolean) => act(async () => {
+		// What is being written in a block is part of what is accepted.
+		if (accept) await versions?.save();
+		else versions?.cancel();
+		await review.resolve(review.proposals.find((p) => p.id === proposal.id) ?? proposal, accept);
+	});
 	async function act(work: () => Promise<void>) {
 		busy = true;
 		error = null;
@@ -47,7 +56,7 @@
 
 <section class={['proposal', { finding, done }]} data-point={proposal.id} out:shrink|global={() => ![...review.proposals, ...review.accepted].some((p) => p.id === proposal.id)} aria-label={`${done ? 'Accepted' : 'Proposed'} change: ${proposal.title}`}>
 	{#if finding}{const kind = $derived(labelOf(proposal))}<p class="kind" style:color={done ? 'var(--text-dim)' : kind.color}>{kind.label}</p>{/if}
-	{#snippet undo()}<span class="pill">Resolved</span><button class="btn undo" disabled={disabled || busy} title="The document says again what it said, and this waits to be decided" onclick={() => act(() => review.undo(proposal.id))}>Undo</button>{/snippet}
+	{#snippet undo()}<span class="pill">Resolved</span><button class="btn undo" disabled={busy} title="The document says again what it said, and this waits to be decided" onclick={() => act(() => review.undo(proposal.id))}>Undo</button>{/snippet}
 	{#snippet accepted()}{#if done}<span class="accepted">Accepted</span>{/if}{/snippet}
 	{#if proposal.rule}
 		<div class="head"><code>rules</code> <span>{proposal.replaces ? `Replaces the rule "${proposal.replaces}"` : 'New rule'}</span>{#if done}{@render undo()}{/if}</div>
@@ -64,22 +73,23 @@
 	{#if lost >= MANY_LINES && !done}<p class="warn">Removes {lost} lines from what is written now. Look at the change before accepting.</p>{/if}
 	<div class="foot">
 		{#if version}
-			<details>
+			<details open={!done}>
 				<summary>See the change</summary>
 				{#if proposal.why && !finding}<p class="muted">{proposal.why}</p>{/if}
-				<Diff edits={version.edits} compact />
+				<Versions bind:this={versions} {proposal} edits={version.edits} locked={done || version.stale || busy} />
 			</details>
 		{/if}
 		{#if !done}<div class="decide">
-			{#if version && !version.stale}<button class="btn accept" disabled={disabled || busy} onclick={() => resolve(true)}>Accept</button>{/if}
-			<button class="btn" disabled={disabled || busy} title={finding ? 'It is not a problem. It does not come back while the text is the same' : undefined} onclick={() => resolve(false)}>Reject</button>
+			{#if version && !version.stale && !nothing}<button class="btn accept" disabled={busy} onclick={() => resolve(true)}>Accept</button>{/if}
+			<button class="btn" disabled={busy} title={finding ? 'It is not a problem. It does not come back while the text is the same' : undefined} onclick={() => resolve(false)}>Reject</button>
 			{#if finding}
-				{#if !proposal.later}<button class="btn" disabled={disabled || busy} title="Everything stays as it is for now. It also waits in Questions, with answers to choose from" onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>{/if}
+				{#if !proposal.later}<button class="btn" disabled={busy} title="Everything stays as it is for now. It also waits in Questions, with answers to choose from" onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>{/if}
 				{#if talk}<button class="btn" onclick={() => talk(proposal.id)}>Talk it over</button>{/if}
 			{/if}
 		</div>{/if}
 	</div>
 	{#if done}{#if hasToBeBuilt(proposal)}<p class="muted">It still has to be built.</p>{/if}
+	{:else if nothing}<p class="muted">You left everything as it was, so there is nothing to accept.</p>
 	{:else if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
 	{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>
 	{:else if proposal.stale === 'unread'}<p class="warn" role="status">The AI no longer reads that code: this may be out of date.</p>
@@ -114,5 +124,4 @@
 	summary { width: fit-content; line-height: 30px; font-size: 13px; color: var(--text-dim); cursor: pointer; }
 	summary:hover { color: var(--text); }
 	details p { margin: 4px 0 8px; }
-	details > :global(.diff + .diff) { margin-top: 8px; }
 </style>

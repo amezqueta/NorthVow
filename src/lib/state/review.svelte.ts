@@ -62,6 +62,14 @@ class Review {
 		if (accept) await project.refresh();
 	}
 
+	/** was: what that change said when the person started to edit it. */
+	async retouch(id: string, edit: number, was: string, after: string) {
+		this.proposals = await api.retouchProposal(id, edit, was, after);
+	}
+	async restore(id: string) {
+		this.proposals = await api.restoreProposal(id);
+	}
+
 	/** Its documents say again what they said, and it waits to be decided. */
 	async undo(id: string) {
 		const back = await api.undoProposal(id);

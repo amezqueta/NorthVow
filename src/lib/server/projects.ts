@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { access, readdir, readFile, stat } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -166,6 +166,20 @@ async function serve(folder: string): Promise<number> {
 	await start(folder, port);
 	await remember({ path: folder, name: last?.name ?? (path.basename(folder) || folder), port });
 	return port;
+}
+
+/** The folder of a new project, made if it does not exist. name: a new folder inside it; empty for that same one. */
+export async function newFolder(written: string, name: string): Promise<string> {
+	const inside = name.trim();
+	if (/[\\/:*?"<>|\0]/.test(inside) || /^\.+$|[. ]$/.test(inside)) throw new AppError(`"${inside}" cannot be the name of a folder`);
+	const folder = path.join(absolute(written), inside);
+	if (isBook(path.basename(folder)) || (await hasProject(folder))) throw new AppError('That folder already has a project. Open it with "Open folder…"', 409);
+	await mkdir(folder).catch((e) => {
+		if (e.code === 'ENOENT') throw new AppError(`The folder "${path.dirname(folder)}" does not exist`, 404);
+		// Already there is fine: if it is a file, opening it says so. Windows denies creating a drive.
+		if (e.code !== 'EEXIST' && !(e.code === 'EPERM' && folder === path.parse(folder).root)) throw e;
+	});
+	return folder;
 }
 
 /** Port where that project is open. here: the port of this server. */

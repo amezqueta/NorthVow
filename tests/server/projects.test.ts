@@ -29,7 +29,7 @@ await writeFile(
 	createServer((_, res) => res.end(JSON.stringify({ path: process.env.PROJECTBOOK_ROOT }))).listen(+process.env.PORT, '127.0.0.1');`
 );
 process.argv[1] = stand;
-const { forgetProject, listFolders, listProjects, openProject } = await import('../../src/lib/server/projects.ts');
+const { forgetProject, listFolders, listProjects, newFolder, openProject } = await import('../../src/lib/server/projects.ts');
 const starts = async () => (await readFile(path.join(base, 'starts.txt'), 'utf8')).trim().split('\n');
 
 after(() => rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
@@ -57,6 +57,18 @@ test('a folder that cannot be opened says why and does not enter the list', asyn
 	await assert.rejects(openProject(path.join(base, 'file.txt'), 5273), /is a file/);
 	await assert.rejects(openProject(path.join(base, 'broken'), 5273), /did not start/);
 	assert.deepEqual((await listProjects(5273)).recent, []);
+});
+
+test('a new project gets its folder, and one that already has a project is not touched', async () => {
+	const made = path.join(base, 'Brand new');
+	assert.equal(await newFolder(base, ' Brand new '), made);
+	assert.equal(await newFolder(made, ''), made, 'an empty folder that exists also counts');
+	assert.deepEqual((await listFolders(made)).folders, []);
+	await assert.rejects(newFolder(base, 'Other game'), /already has a project/);
+	for (const bad of ['a/b', '..', 'a:b', 'dot.']) await assert.rejects(newFolder(base, bad), /cannot be the name/, bad);
+	await assert.rejects(newFolder(path.join(base, 'nowhere'), 'x'), /does not exist/);
+	await assert.rejects(newFolder('relative', 'x'), /full path/);
+	await rm(made, { recursive: true });
 });
 
 test('the list from when the app had its old name is kept', async () => {
