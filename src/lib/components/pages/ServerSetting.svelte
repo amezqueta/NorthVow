@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
@@ -81,7 +82,7 @@
 			<button type="button" class="btn" disabled={busy || !info.chosen} title={info.chosen ? undefined : 'It is the one in use'} onclick={() => save({ url: '' })}>Default server</button>
 		</div>
 	</form>
-{:else if !error}<p class="muted">Loading…</p>{/if}
+{:else if !error}<Skeleton shape="form" count={3} />{/if}
 <p class={{ result, ok: result?.ok }} role="status">{result?.text ?? ''}</p>
 {#if error}
 	<p class="error-text" role="alert">{error}</p>

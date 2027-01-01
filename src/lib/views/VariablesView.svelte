@@ -1,11 +1,16 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
-	import { tick } from 'svelte';
-	import { Plus, Trash2, TriangleAlert, X } from '@lucide/svelte';
+	import { tick, untrack } from 'svelte';
+	import { ChevronDown, Plus, Search, Trash2, TriangleAlert, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
+	import { chat } from '#lib/components/chat/chat.svelte.ts';
+	import More from '#lib/components/More.svelte';
+	import Places from '#lib/components/pages/Places.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { errorMessage } from '#lib/components/pages/util.ts';
 	import { isEmpty, parseValue, valueText } from '#lib/components/pages/variables.ts';
-	import { pointTo } from '#lib/doc.ts';
+	import type { Place } from '#lib/mentions.ts';
+	import { getHere } from '#lib/state/panes.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 	import type { Variable } from '#lib/types.ts';
@@ -36,6 +41,15 @@
 		api.variables().then((v) => { if (id === request) { list = v; loadError = null; } }, (e) => { if (id === request) loadError = errorMessage(e); });
 	});
 
+	const here = getHere();
+	/** How many rows are written: the rest come as the person scrolls. What a link points to is always there. */
+	const STEP = 60;
+	let limit = $state(STEP);
+	$effect(() => {
+		void [query, filter];
+		limit = STEP;
+	});
+
 	const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 	const rows = $derived((list ?? []).map((v) => {
@@ -56,6 +70,9 @@
 	};
 	const shown = $derived(rows.filter((r) => is[filter](r) && fold(query).split(/\s+/).every((t) => fold(`${r.v.key} ${r.v.description} ${r.folder} ${valueText(r.v)}`).includes(t))));
 
+	const pointed = $derived(here.url.searchParams.get('quote'));
+	const visible = $derived(shown.slice(0, Math.max(limit, shown.findIndex((r) => r.v.key === pointed) + 1)));
+
 	async function run(fn: () => Promise<Variable[]>): Promise<boolean> {
 		error = null;
 		try {
@@ -69,17 +86,77 @@
 		}
 	}
 
-	/** Each sentence that cites it, to jump straight there. */
-	let lines = $state.raw<Map<string, string>>(new Map());
-	async function toggle(v: Variable) {
+	// --- Where it is: looked for only when its row is opened, or when the person asks ---
+
+	let places = $state.raw<{ value: Place[]; key: Place[] } | null>(null);
+	let placesError = $state<string | null>(null);
+	/** The places chosen, to write the key and to write the value. */
+	let toKey = $state.raw<Place[]>([]);
+	let toValue = $state.raw<Place[]>([]);
+	let proposing = $state(false);
+	const free = (list: Place[]) => list.filter((p) => !p.prompt);
+	const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+	/** Only a text or a number is written in the middle of a sentence. */
+	const word = (v: Pick<Variable, 'type' | 'value'>) => (v.type === 'string' || v.type === 'number' ? valueText(v).trim() : '');
+
+	let looking = 0;
+	async function look(v: Variable) {
+		const id = ++looking;
+		places = null;
+		placesError = null;
+		try {
+			const found = await api.variablePlaces(v.id);
+			if (id !== looking) return;
+			places = found;
+			[toKey, toValue] = [free(found.value), free(found.key)];
+		} catch (e) {
+			if (id === looking) placesError = errorMessage(e);
+		}
+	}
+	function toggle(v: Variable) {
 		open = open === v.id ? null : v.id;
-		if (!open) return;
-		lines = new Map();
-		const texts = await api.texts().catch(() => []);
-		if (open === v.id) lines = new Map(texts.flatMap((t) => {
-			const line = t.text.split(/\r?\n/).find((l) => l.replace(/\s/g, '').includes(`{{${v.key}}}`));
-			return line ? [[t.path, line] as const] : [];
-		}));
+		if (open) void look(v);
+	}
+	// What is open follows what the documents say, and what the variable says.
+	let seen = '';
+	$effect(() => {
+		const v = list?.find((x) => x.id === open);
+		const now = `${project.revision} ${v?.key} ${v && valueText(v)}`;
+		if (v && seen && seen !== now && !proposing) untrack(() => void look(v));
+		seen = now;
+	});
+
+	async function replace(id: string, to: 'key' | 'value', chosen: Place[]) {
+		proposing = true;
+		placesError = null;
+		try {
+			const { thread } = await api.replacePlaces(id, to, chosen);
+			await chat.bring(thread);
+			return true;
+		} catch (e) {
+			placesError = errorMessage(e);
+			return false;
+		} finally {
+			proposing = false;
+		}
+	}
+
+	/** Where the value of the new one is already written. null: it has not been looked for. */
+	let found = $state.raw<Place[] | null>(null);
+	let foundFor = $state('');
+	let picked = $state.raw<Place[]>([]);
+	const wanted = $derived(fresh.env ? '' : word(parseValue(fresh.value)));
+	const ready = $derived(found && foundFor === wanted ? picked : []);
+	async function find() {
+		placesError = null;
+		const value = wanted;
+		try {
+			const { value: there } = await api.valuePlaces(value);
+			if (value !== wanted) return;
+			[found, foundFor, picked] = [there, value, free(there)];
+		} catch (e) {
+			placesError = errorMessage(e);
+		}
 	}
 
 	const current = (v: Variable, field: Field) => (field === 'value' ? valueText(v) : field === 'unit' ? (v.unit ?? '') : v[field]);
@@ -116,6 +193,11 @@
 		const { key, value, unit, description, env } = fresh;
 		const ok = await run(() => api.addVariable({ key: key.trim(), unit: unit.trim(), description: description.trim(), ...(env ? { type: 'env', value: null } : parseValue(value)) }));
 		if (ok) {
+			const chosen = ready;
+			found = null;
+			const made = chosen.length && list?.find((v) => v.key === key.trim());
+			// If it fails, its row is left open to try again.
+			if (made && !(await replace(made.id, 'key', chosen))) open = made.id;
 			fresh = { key: '', value: '', unit: '', description: '', env: false };
 			await tick();
 			screen.querySelector<HTMLInputElement>('.new input')?.focus();
@@ -161,9 +243,16 @@
 				<label class="pg-field"><span>Value</span><input class="input" bind:value={fresh.value} disabled={fresh.env} autocomplete="off" placeholder={fresh.env ? 'Defined on each machine' : '60'} /></label>
 				<label class="pg-field"><span>Unit</span><input class="input" bind:value={fresh.unit} disabled={fresh.env} autocomplete="off" placeholder="seconds" /></label>
 				<label class="pg-field"><span>What it is for</span><input class="input" bind:value={fresh.description} autocomplete="off" placeholder="How long the light lasts with a full battery" /></label>
-				<button class="btn primary">Add</button>
+				<button class="btn primary" disabled={proposing}>{ready.length ? `Add and replace ${count(ready.length, 'match', 'matches')}` : 'Add'}</button>
 				<label class="check"><input type="checkbox" bind:checked={fresh.env} /> <span>It is a password or an environment variable: save only the name</span></label>
+				<div class="seek">
+					{#if found && foundFor === wanted}
+						<p role="status">{#if found.length}"{wanted}" appears in {count(found.length, 'place', 'places')}, {free(found).length} replaceable. What you choose arrives as proposals in the chat.{:else}No document says "{wanted}".{/if}</p>
+						<Places places={found} bind:chosen={picked} label="Replace" />
+					{:else}<button type="button" class="btn" disabled={!wanted} title={wanted ? 'Look for its value in the documents, to cite the variable there' : 'Write its value first'} onclick={find}><Search size={15} /> Find {wanted ? `"${wanted}"` : 'its value'} in the documents</button>{/if}
+				</div>
 			</form>
+			{#if placesError && !open}<p class="error-text" role="alert">{placesError}</p>{/if}
 		{/if}
 		{#if error}<div class="pg-notice danger" role="alert"><p>It could not be saved: {error}</p></div>{/if}
 		{#if loadError}<div class="pg-notice danger" role="alert"><p>The variables could not be read: {loadError}</p><button class="btn" onclick={() => project.refresh()}>Retry</button></div>{/if}
@@ -174,7 +263,7 @@
 			<table>
 				<thead><tr><th class="c1">Folder</th><th class="c2">Key</th><th class="c3 num">Value</th><th class="c4">Unit</th><th>What it is for</th><th class="c6 num">Used in</th></tr></thead>
 				<tbody>
-					{#each shown as r, i (r.v.id)}
+					{#each visible as r, i (r.v.id)}
 						<tr class={{ bad: r.bad }} data-point={r.v.key}>
 							<td class="folder">{i === 0 || shown[i - 1].folder !== r.folder ? r.folder : ''}</td>
 							<th scope="row" class="mono">{#if r.bad}<TriangleAlert size={14} aria-label="In conflict" />{/if}{@render cell(r.v, 'key', 'Key')}</th>
@@ -182,25 +271,40 @@
 							<td class="dim">{@render cell(r.v, 'unit', 'Unit')}</td>
 							<td>{@render cell(r.v, 'description', 'What it is for')}</td>
 							<td class="num dim">
-								<button aria-expanded={open === r.v.id} onclick={() => toggle(r.v)}>{r.uses.length === 1 ? '1 place' : `${r.uses.length} places`}</button>
+								<button class="places" aria-expanded={open === r.v.id} onclick={() => toggle(r.v)}>{r.uses.length === 1 ? '1 place' : `${r.uses.length} places`} <ChevronDown size={13} aria-hidden="true" /></button>
 							</td>
 						</tr>
 						{#if open === r.v.id}
 							<tr class="uses"><td colspan="6">
-								<div>
-									{#if r.uses.length}{#each r.uses as u (u.path)}{const line = $derived(lines.get(u.path) ?? '')}<span class="use"><a href={pointTo(u.path, line)}>{u.title}</a>{#if line}: <q>{project.show(line.replace(/^\s*(?:[-*+]|#+|\d+\.)\s+/, ''))}</q>{/if}</span>{/each}
-									{:else}<span class="muted">No document cites it. To use it, write <code>{`{{${r.v.key}}}`}</code>.</span>{/if}
-									<button class="btn ghost" onclick={() => remove(r.v, r.uses.length)}><Trash2 size={15} /> Remove</button>
+								<div class="peek">
+									{#if !places}{#if !placesError}<Skeleton shape="lines" count={3} />{/if}
+									{:else}
+										{const says = $derived(word(r.v))}
+										<p class="peek-head"><span class="mono">{r.v.key}</span> {places.key.length ? `is cited in ${count(places.key.length, 'place', 'places')}` : 'is not cited in any document'}</p>
+										{#if places.key.length}<Places places={places.key} bind:chosen={toValue} label={`Write "${says}" in`} fixed={!says} show={(t) => project.show(t)} />
+										{:else}<p class="muted">To use it, write <code>{`{{${r.v.key}}}`}</code>.</p>{/if}
+										{#if says}
+											<p class="peek-head">"{says}" {places.value.length ? `appears in ${count(places.value.length, 'place', 'places')}, ${free(places.value).length} replaceable` : 'is not written by hand in any document'}</p>
+											<Places places={places.value} bind:chosen={toKey} label="Replace in" />
+										{/if}
+									{/if}
+									{#if placesError}<p class="error-text" role="alert">{placesError}</p>{/if}
+									<div class="peek-actions">
+										{#if toKey.length && places}<button class="btn primary" disabled={proposing} title="Each document gets a proposal that cites the variable" onclick={() => replace(r.v.id, 'key', toKey)}>Replace {count(toKey.length, 'match', 'matches')}</button>{/if}
+										{#if toValue.length && places && word(r.v)}<button class="btn" disabled={proposing} title={`Each document gets a proposal that says "${word(r.v)}" instead of citing the variable`} onclick={() => replace(r.v.id, 'value', toValue)}>Put the word back</button>{/if}
+										<button class="btn ghost" onclick={() => remove(r.v, r.uses.length)}><Trash2 size={15} /> Remove</button>
+									</div>
 								</div>
 							</td></tr>
 						{/if}
 					{/each}
 				</tbody>
 			</table>
+			{#if visible.length < shown.length}<More bind:limit step={STEP} />{/if}
 			{#if !shown.length}<p class="muted none">{list.length ? 'No variable matches.' : 'Save here every piece of data that repeats, like a price or a duration, and cite it in the documents by its key.'}</p>{/if}
 		</div>
 		<p class="foot muted">{shown.length} of {list.length} shown. Click a cell to change it: on save, the AI reviews the places where it is used.</p>
-	{:else if !loadError}<p class="muted foot" role="status">Loading…</p>{/if}
+	{:else if !loadError}<Skeleton shape="table" count={8} />{/if}
 </div>
 
 <style>
@@ -234,11 +338,19 @@
 	.env { padding: 0 8px; }
 	.missing { color: var(--warn); font-weight: 600; }
 	.bad > * { background: #2a1722; }
-	.uses td { height: auto; padding: 6px 12px; background: var(--bg-raised); }
+	td .places:not(.btn) { display: flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--accent-text); }
+	.places > :global(svg) { flex: none; transition: transform 0.15s; }
+	.places[aria-expanded='true'] > :global(svg) { transform: rotate(180deg); }
+	.uses td { height: auto; padding: 2px 12px 10px; }
 	/* In view even when the table scrolls sideways. */
-	.uses div { position: sticky; left: 12px; box-sizing: border-box; max-width: calc(100cqw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-	.use { color: var(--text-dim); }
-	.uses .btn { margin-left: auto; }
+	.peek { position: sticky; left: 12px; box-sizing: border-box; max-width: calc(100cqw - 24px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px 12px; background: var(--bg-raised); border-left: 2px solid var(--accent); border-radius: 0 8px 8px 8px; }
+	.peek p, .seek p { margin: 0; font-size: 13px; }
+	.peek-head, .seek { color: var(--text-dim); }
+	.peek-head .mono { color: var(--text); }
+	.peek-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+	.peek-actions .ghost { margin-left: auto; }
+	.seek { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: 40vh; overflow-y: auto; }
+	.seek .btn { justify-self: start; }
 	.none { margin: 0; padding: 24px; text-align: center; }
 	.foot { margin: 8px 0 0; font-size: 13px; }
 	@container panel (max-width: 760px) { .new { grid-template-columns: 1fr 1fr; } }

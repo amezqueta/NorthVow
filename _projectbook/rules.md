@@ -80,3 +80,11 @@ description: What holds across the whole project
 ## When editing a design, propose the same fix in the sibling designs of its folder; never change them without proposing it.
 
 - Reason: Sibling designs drift apart and the folder looks inconsistent.
+
+## A list with many items shows a limited number and loads more as the person scrolls.
+
+- Reason: Rendering everything at once slows the interface.
+
+## While content loads, show a skeleton placeholder in its final shape, never an empty space.
+
+- Reason: An empty area while loading reads as broken.

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onMount } from 'svelte';
 	import { ChevronDown, Folder, FolderOpen, Plus, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
@@ -100,7 +101,7 @@
 				{/each}
 			</ul>
 		{/if}
-	{:else if !error}<p class="muted">Loading…</p>{/if}
+	{:else if !error}<Skeleton shape="lines" count={3} />{/if}
 	<p class="state" role="status">
 		{#if opening}Opening {opening}…{:else if blocked}The browser did not allow a new tab. <a href={blocked.url} target="_blank" rel="noopener">Open {blocked.name}</a>{/if}
 	</p>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import ReadsSetting from '#lib/components/pages/ReadsSetting.svelte';
@@ -71,7 +72,7 @@
 				<option value="">The one I write in</option>
 				{#each LANGUAGES as { code, label } (code)}<option value={code} lang={code}>{label}</option>{/each}
 			</select>
-		{:else if !error}<p class="muted">Loading…</p>{/if}
+		{:else if !error}<Skeleton shape="form" count={1} />{/if}
 		<p class={{ saved }} role="status">{saved ? 'Saved' : ''}</p>
 		{#if error}
 			<p class="error-text" role="alert">{error}</p>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.ts';
@@ -164,7 +165,7 @@
 		</div>
 	</div>
 {:else if !error}
-	<p class="muted" role="status">Loading…</p>
+	<Skeleton shape="cards" count={3} />
 {/if}
 
 <style>

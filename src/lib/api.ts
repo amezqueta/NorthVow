@@ -1,6 +1,7 @@
 import type { Brief } from './brief.ts';
 import type { Reads, ReadsInfo } from './code.ts';
 import type { DesignAnswer, DesignDraft, DesignFile, DesignWaiting, Look, Style } from './design.ts';
+import type { Place } from './mentions.ts';
 import type { FolderList, Projects } from './projects.ts';
 import type { Animations, ServerInfo, Settings } from './settings.ts';
 import type { Entry, EntryKind } from './entries.ts';
@@ -90,6 +91,11 @@ export const api = {
 	addVariable: (v: Partial<Variable>) => request<Variable[]>('POST', '/api/variables', v),
 	editVariable: (id: string, v: Partial<Variable>) => request<Variable[]>('PATCH', '/api/variables', { ...v, id }),
 	removeVariable: (id: string) => request<Variable[]>('DELETE', '/api/variables', { id }),
+	/** Where its value is written by hand and where its key is cited. */
+	variablePlaces: (id: string) => request<{ value: Place[]; key: Place[] }>('GET', `/api/variables/places?id=${q(id)}`),
+	valuePlaces: (value: string) => request<{ value: Place[] }>('GET', `/api/variables/places?value=${q(value)}`),
+	/** Proposes to write the key, or the value, in those places. They wait in a thread of their own. */
+	replacePlaces: (id: string, to: 'key' | 'value', places: Pick<Place, 'path' | 'at'>[]) => request<{ thread: string }>('POST', '/api/variables/places', { id, to, places: places.map(({ path, at }) => ({ path, at })) }),
 	questions: () => request<Question[]>('GET', '/api/questions'),
 	/** The AI writes its suggested answers. If it was not a doubt about the project, the question goes away. */
 	prepareQuestion: (id: string) => request<Question[]>('POST', '/api/questions', { id }),

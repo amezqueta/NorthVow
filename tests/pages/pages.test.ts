@@ -8,12 +8,12 @@ import { addParagraph, editable, joinFront, setIndex, splitFront, withEditable, 
 import { format, leaves, openFrom, parse, place, replace, resize, sameContent, split, type Pane } from '../../src/lib/panes.ts';
 import { phrases } from '../../src/lib/point.ts';
 import { linksIn, relativeLink, renderAnswer, renderMarkdown, unclosedTags } from '../../src/lib/markdown.ts';
-import { citeValue, linkName, looseValues, mentionsOf, namesIn, valuesIn } from '../../src/lib/mentions.ts';
+import { citesOf, citeValue, linkName, looseValues, mentionsOf, namesIn, placesOf, swapEdit, valuesIn } from '../../src/lib/mentions.ts';
 import { optionsFor, replaced, typingAt } from '../../src/lib/complete.ts';
 import { compare } from '../../src/lib/diff.ts';
 import { cleanCss, dropSpot, freeDesign, hexColor, readAnswer, readTokens, relinkStyle, setToken, styleHref, visibleLines } from '../../src/lib/design.ts';
 import { claimsDone, mayClaim } from '../../src/lib/claims.ts';
-import { elementAt, linesOf, spansOf } from '../../src/lib/markup.ts';
+import { elementAt, joinStyle, linesOf, rulesOf, spansOf, splitStyle, still } from '../../src/lib/markup.ts';
 import { PERSONALITIES } from '../../src/lib/personalities.ts';
 import type { Doc, FolderNode, ProjectInfo, Proposal, Variable } from '../../src/lib/types.ts';
 
@@ -394,4 +394,38 @@ test('the code of a design leads to its elements and back', () => {
 	// A line with nothing of its own belongs to the one around it.
 	assert.deepEqual(elementAt(html, html.indexOf('</header>')), [0]);
 	assert.equal(elementAt(html, 0), null);
+});
+
+test('the style of a design is taken apart from its markup and put back', () => {
+	const html = '<html><head><style>p { color: red; }</style></head><body><style>b {}</style></body></html>';
+	const { html: markup, css } = splitStyle(html);
+	assert.deepEqual([css, markup.includes('red'), joinStyle(markup, css)], ['p { color: red; }', false, html]);
+	assert.equal(joinStyle('<html><head></head><body></body></html>', 'i {}'), '<html><head><style>i {}</style>\n</head><body></body></html>');
+	assert.equal(joinStyle(markup, 'a {}</style><p>'), html.replace('p { color: red; }', 'a {}><p>'));
+});
+
+test('the rules of a style sheet, with their lines', () => {
+	const css = [
+		'/* .no { } */', ':root { --a: "}"; }', '.tile,', '.card:hover {', '\tcolor: red;', '}', '@media (max-width: 9px) {', '\t.tile { gap: 0; }', '}',
+		'@keyframes x { from { top: 0; } }', '@import "a.css"; p { & b { top: 0; } margin: 0; }'
+	].join('\n');
+	assert.deepEqual(rulesOf(css).map((r) => [r.selector.replace(/\s+/g, ' '), r.from, r.to]), [[':root', 1, 1], ['.tile, .card:hover', 2, 5], ['.tile', 7, 7], ['p', 10, 10]]);
+	assert.deepEqual(['a:hover, b::before', 'li > :focus', 'p:first-child', '::selection'].map(still), ['a, b', 'li > *', 'p:first-child', '']);
+});
+
+test('a value and its key: whole words, prompts apart, and a change that finds its place', () => {
+	const text = ['---', 'description: Mira keeps the light', '---', '# Mira', '', 'Mira waits. Miranda does not, nor mira or img/Mira.png.', '[Mira](../Mira.md)', '', '<!--prompt-->', 'You are Mira.', '<!--/prompt-->', '', 'Mira waits for {{hero}}.'].join('\n');
+	const t = { path: 'a/a.md', text };
+	const found = placesOf(t, 'Mira');
+	assert.deepEqual(found.map((p) => [p.before, p.after, p.prompt]), [
+		['description: ', ' keeps the light', false], ['', ' waits. Miranda does not, nor mira or img/Mira.png.', false], ['[', '](../Mira.md)', false], ['You are ', '.', true], ['', ' waits for {{hero}}.', false]
+	]);
+	assert.deepEqual(placesOf({ path: 'n.md', text: '60 s, 60.5, 160, 1,60 and 60.' }, '60').map((p) => p.at), [0, 26]);
+	assert.deepEqual([placesOf(t, ' '), citesOf(t, 'hero').length, citesOf(t, 'her')], [[], 1, []]);
+	const edit = swapEdit(t, [found[4], found[1]], '{{hero}}');
+	assert.equal(text.split(edit.before!).length, 2);
+	assert.equal(text.replace(edit.before!, () => edit.after), text.replace('\nMira waits.', '\n{{hero}} waits.').replace('\nMira waits for', '\n{{hero}} waits for'));
+	// The same line twice: it takes what is around.
+	const twice = { path: 'b.md', text: '\nsix\nsix' };
+	assert.deepEqual(swapEdit(twice, placesOf(twice, 'six').slice(1), '6'), { path: 'b.md', before: 'six\nsix', after: 'six\n6' });
 });

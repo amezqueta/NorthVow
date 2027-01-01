@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import More from '#lib/components/More.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import Highlight from '#lib/components/pages/Highlight.svelte';
@@ -72,6 +74,14 @@
 		(hit.section && !hit.snippet.endsWith(hit.section) ? hit.section : '') || (hit.line ? `line ${hit.line}` : hit.kind === 'document' && hit.path === 'project.md' ? project.info?.type : '')
 	].filter(Boolean).join(' · ');
 
+	/** How many of each type are written. */
+	const STEP = 25;
+	let limits = $state<Record<string, number>>({});
+	$effect(() => {
+		void shown;
+		limits = {};
+	});
+
 	let request = 0;
 	$effect(() => {
 		void project.revision;
@@ -113,8 +123,9 @@
 			autocomplete="off" spellcheck="false" autofocus bind:value={query} {oninput} />
 	</form>
 	<p class="hint">Search ignores accents and case. A result opens beside, at the phrase found.</p>
+	{#if searching && !shown}<Skeleton shape="rows" count={5} label="Searching" />{/if}
 	<p class="hint" role="status">
-		{#if searching && !shown}Searching…{:else if shown && !hits.length}Nothing matches "{shown}".{:else if shown}<span class="sr">{hits.length === 1 ? '1 result' : `${hits.length} results`}</span>{/if}
+		{#if shown && !hits.length}Nothing matches "{shown}".{:else if shown}<span class="sr">{hits.length === 1 ? '1 result' : `${hits.length} results`}</span>{/if}
 	</p>
 	{#if error}
 		<div class="pg-notice danger" role="alert">
@@ -128,7 +139,7 @@
 		<section aria-labelledby={`${id}-${kind}`}>
 			<div class="group"><h2 id={`${id}-${kind}`}>{GROUPS[kind].label}</h2><span>{items.length}</span></div>
 			<ul>
-				{#each items as hit, i (i)}
+				{#each items.slice(0, limits[kind] ?? STEP) as hit, i (i)}
 					{const href = $derived(hrefOf(hit))}
 					<li>
 						<a class={['panel', { open: opened.has(href) }]} {href} aria-current={opened.has(href) ? 'true' : undefined}>
@@ -141,6 +152,7 @@
 						</a>
 					</li>
 				{/each}
+				{#if items.length > (limits[kind] ?? STEP)}<li><More bind:limit={() => limits[kind] ?? STEP, (n) => (limits[kind] = n)} step={STEP} /></li>{/if}
 			</ul>
 		</section>
 	{/each}

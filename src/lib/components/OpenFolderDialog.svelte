@@ -1,4 +1,6 @@
 <script lang="ts">
+	import More from '#lib/components/More.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { ArrowUp, Folder } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import type { FolderList } from '#lib/projects.ts';
@@ -15,6 +17,12 @@
 	let dialog: HTMLDialogElement;
 	let box = $state<HTMLUListElement>();
 	let list = $state.raw<FolderList | null>(null);
+	const STEP = 60;
+	let limit = $state(STEP);
+	$effect(() => {
+		void list;
+		limit = STEP;
+	});
 	/** What the field says: the folder that is going to be opened. */
 	let path = $state('');
 	/** It is for a new project, in a folder of its own inside that one unless its name is empty. */
@@ -78,12 +86,13 @@
 			<div class="folders">
 				<button type="button" class="row up" disabled={list.parent === null} onclick={() => go(list?.parent ?? undefined)}><ArrowUp size={16} /> <span>Up one folder</span></button>
 				<ul bind:this={box} aria-label={list.path ? `Folders in ${list.path}` : 'Drives'}>
-					{#each list.folders as f (f.path)}
+					{#each list.folders.slice(0, limit) as f (f.path)}
 						<li><button type="button" class="row" onclick={() => go(f.path)}><Folder size={16} /> <span>{f.name}</span>{#if f.hasProject}<span class="mark" title="It already has a project"><Logo size={16} /> Projectbook</span>{/if}</button></li>
 					{:else}<li class="muted none">No folders inside</li>{/each}
+					{#if limit < list.folders.length}<li><More bind:limit step={STEP} /></li>{/if}
 				</ul>
 			</div>
-		{/if}
+		{:else if !error}<Skeleton shape="lines" count={6} />{/if}
 		{#if creating}
 			<label class="pg-field">
 				<span>Name of its folder</span>

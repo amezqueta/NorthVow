@@ -8,19 +8,22 @@
 	interface Part { id: string; title: string; top: number; bottom: number }
 	type Kind = 'text' | 'title' | 'link' | 'code';
 	const PAD = 10;
+	/** Both are fixed: making the pane wider or narrower never makes the miniature larger or smaller. */
+	const WIDTH = 116;
+	const WIDEST = 1100;
 
 	let canvas: HTMLCanvasElement;
 	let width = $state(0);
 	let height = $state(0);
 	/** Sizes in pixels of the page. */
-	let page = $state.raw({ width: 1, height: 1, view: 1 });
+	let page = $state.raw({ height: 1, view: 1 });
 	let scroll = $state(0);
 	let marks = $state.raw<Mark[]>([]);
 	let images = $state.raw<{ img: HTMLImageElement; x: number; y: number; w: number; h: number }[]>([]);
 	let parts = $state.raw<Part[]>([]);
 	let colors: Record<Kind | 'soft' | 'accent', string>;
 
-	const scale = $derived(Math.max(0, width - PAD * 2) / page.width);
+	const scale = (WIDTH - PAD * 2) / WIDEST;
 	const total = $derived(page.height * scale);
 	const max = $derived(Math.max(0, page.height - page.view));
 	/** If the miniature does not fit either, it moves with the page. */
@@ -56,7 +59,7 @@
 			const r = a.getBoundingClientRect();
 			return { id: a.id, title: a.querySelector('h2')?.textContent ?? '', top: r.top - dy, bottom: r.bottom - dy };
 		});
-		page = { width: body.width || 1, height: scroller.scrollHeight, view: scroller.clientHeight };
+		page = { height: scroller.scrollHeight, view: scroller.clientHeight };
 		scroll = scroller.scrollTop;
 	}
 
@@ -160,7 +163,7 @@
 
 <!-- Only for the mouse: the keyboard and the screen reader have the page itself and its index. -->
 <div
-	class={['map', { dragging }]} aria-hidden="true" bind:clientWidth={width} bind:clientHeight={height}
+	class={['map', { dragging }]} aria-hidden="true" style:width={`${WIDTH}px`} bind:clientWidth={width} bind:clientHeight={height}
 	{onpointerdown} {onpointermove} onpointerleave={() => (hover = null)} onlostpointercapture={() => (dragging = false)}
 	onwheel={(e) => scroller.scrollBy({ top: e.deltaMode ? e.deltaY * 40 : e.deltaY })}
 >
@@ -170,7 +173,7 @@
 </div>
 
 <style>
-	.map { position: relative; flex: none; width: 116px; height: 100%; border-left: 1px solid var(--border); background: var(--bg-panel); cursor: pointer; touch-action: none; user-select: none; }
+	.map { position: relative; flex: none; height: 100%; border-left: 1px solid var(--border); background: var(--bg-panel); cursor: pointer; touch-action: none; user-select: none; }
 	canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 	.lens { position: absolute; inset-inline: 0; background: color-mix(in srgb, var(--accent) 13%, transparent); border-block: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); transition: background-color 0.15s; }
 	.map:hover .lens { background: color-mix(in srgb, var(--accent) 20%, transparent); }

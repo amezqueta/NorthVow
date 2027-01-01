@@ -36,6 +36,8 @@ SvelteKit with Svelte 5 and TypeScript, on Node 22.17 or later.
 - Keep what is between `<!--prompt-->` and `<!--/prompt-->` word for word
 - Write documents as prose in paragraphs; use a heading when a document holds two distinct things, and many headings is a sign the document should split into separate ones.
 - When editing a design, propose the same fix in the sibling designs of its folder; never change them without proposing it.
+- A list with many items shows a limited number and loads more as the person scrolls.
+- While content loads, show a skeleton placeholder in its final shape, never an empty space.
 
 When touching `src/**`:
 

@@ -244,6 +244,15 @@ export function proposeEdit(session: string | null, title: string, why: string, 
 	});
 }
 
+/** Several changes at once, each one decided on its own in the same thread. open creates it, before anything is left in it. */
+export function proposeApart(session: string, changes: { title: string; why: string; edit: Edit }[], open: (made: Proposal[]) => Promise<void>): Promise<void> {
+	return serial(async () => {
+		const made = changes.map(({ title, why, edit }) => create({ kind: 'change', title, why, edits: [edit], session }));
+		await open(made);
+		await save(made.reduce(withLatest, await load()));
+	});
+}
+
 export function proposeRule(title: string, fields: Record<string, string>, session: string | null = null, replaces = ''): Promise<Proposal> {
 	return serial(async () => {
 		const store = await load();

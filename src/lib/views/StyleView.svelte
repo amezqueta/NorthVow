@@ -1,4 +1,6 @@
 <script lang="ts">
+	import More from '#lib/components/More.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { ChevronDown, SlidersHorizontal, Undo2 } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
@@ -77,6 +79,9 @@
 	// --- Folded sections, remembered in this browser ---
 
 	const closed = new SvelteSet<string>();
+	/** How many designs of each section are written. */
+	const STEP = 24;
+	let limits = $state<Record<string, number>>({});
 	const key = $derived(project.info && `projectbook:style:${project.info.name}`);
 	$effect.pre(() => {
 		if (!key) return;
@@ -134,7 +139,7 @@
 			<h2><button aria-expanded={open} onclick={() => toggle(f.path)}><ChevronDown size={16} aria-hidden="true" /> {f.title} <span>{f.designs.length === 1 ? '1 design' : `${f.designs.length} designs`}</span></button></h2>
 			{#if open}
 				<ul class="grid">
-					{#each f.designs as path (path)}
+					{#each f.designs.slice(0, limits[f.path] ?? STEP) as path (path)}
 						{const off = $derived(style?.off[path])}
 						<li class={['card', { off }]}>
 							<a href={pageOf(path)} data-beside>
@@ -152,11 +157,12 @@
 						</li>
 					{/each}
 				</ul>
+				{#if f.designs.length > (limits[f.path] ?? STEP)}<More bind:limit={() => limits[f.path] ?? STEP, (n) => (limits[f.path] = n)} step={STEP} />{/if}
 			{/if}
 		</section>
 	{:else}
 		{#if sections}<p class="muted">There are no designs yet. The first one is drawn from the card of a folder, in the <a href="/">map</a>.</p>
-		{:else}<p class="muted">Loading…</p>{/if}
+		{:else}<Skeleton shape="designs" count={6} />{/if}
 	{/each}
 </div>
 

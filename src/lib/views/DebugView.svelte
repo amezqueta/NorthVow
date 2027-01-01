@@ -1,4 +1,6 @@
 <script lang="ts">
+	import More from '#lib/components/More.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onMount } from 'svelte';
 	import { ChevronRight, RefreshCw } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
@@ -30,6 +32,9 @@
 		loading = false;
 	}
 	onMount(load);
+
+	const STEP = 30;
+	let limit = $state(STEP);
 </script>
 
 <div class="page">
@@ -45,12 +50,12 @@
 		<p class="error-text" role="alert">The log could not be read: {error}</p>
 	{/if}
 	{#if calls === null}
-		{#if loading}<p class="muted">Loading…</p>{/if}
+		{#if loading}<Skeleton shape="rows" count={6} />{/if}
 	{:else if !calls.length}
 		<p class="muted">There are no calls yet. They will appear here when you use the chat or the AI reviews a change.</p>
 	{:else}
 		<ul class="panel">
-			{#each calls as call (call.id)}
+			{#each calls.slice(0, limit) as call (call.id)}
 				<li>
 					<button class="row" aria-expanded={open === call.id} onclick={() => (open = open === call.id ? null : call.id)}>
 						<span class={['chevron', { expanded: open === call.id }]}><ChevronRight size={16} /></span>
@@ -87,6 +92,7 @@
 					{/if}
 				</li>
 			{/each}
+			{#if limit < calls.length}<li><More bind:limit step={STEP} /></li>{/if}
 		</ul>
 	{/if}
 </div>

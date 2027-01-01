@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { api } from '#lib/api.ts';
 	import { sizeOf, type Look } from '#lib/design.ts';
 	import { still, tidy } from './dom.ts';
@@ -11,16 +12,31 @@
 	const page = $derived(look ? still(css === null ? look : { html: look.html, css }) : '');
 	let size = $state(sizeOf(null));
 
+	/** It is read when it comes near the view: a page can have many. */
+	let box: HTMLElement;
+	let near = $state(false);
 	$effect(() => {
+		if (near) return;
+		const watch = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) near = true; }, { rootMargin: '300px' });
+		watch.observe(box);
+		return () => watch.disconnect();
+	});
+	/** It could not be read, or there is nothing drawn yet. */
+	let none = $state(false);
+
+	$effect(() => {
+		if (!near) return;
 		void version;
 		let alive = true;
 		api.design(path).then((d) => {
 			// A design that is only a proposal yet is seen as it was proposed.
 			const next = d.html ? { html: d.html, css: d.css } : d.drafts.at(-1);
-			if (!alive || !next) return;
+			if (!alive) return;
+			none = !next;
+			if (!next) return;
 			size = sizeOf(tidy(next.html, path).size);
 			look = next;
-		}, () => {});
+		}, () => { if (alive) none = true; });
 		return () => (alive = false);
 	});
 
@@ -28,10 +44,10 @@
 	const scale = $derived(Math.min(width / size.w, (width * 0.625) / size.h) || 0);
 </script>
 
-<span class="thumb" bind:clientWidth={width} aria-hidden="true">
+<span class="thumb" bind:this={box} bind:clientWidth={width} aria-hidden="true">
 	{#if page && width}
 		<iframe srcdoc={page} sandbox="" title="" tabindex="-1" loading="lazy" style:width={`${size.w}px`} style:height={`${size.h}px`} style:transform={`translate(-50%, 0) scale(${scale})`}></iframe>
-	{/if}
+	{:else if !none}<Skeleton shape="block" count={1} />{/if}
 </span>
 
 <style>

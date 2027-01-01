@@ -1,5 +1,5 @@
 ---
-description: Go to another project without closing the open one
+description: Open another project, or start a new one, without closing the open one
 ---
 
 # Projects

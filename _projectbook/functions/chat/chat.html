@@ -200,20 +200,20 @@
           <div class="proposal done">
             <div class="proposal-head">
               <code>screens/style/style.md</code>
-              <span class="pill done">Resolved</span>
+              <span class="pill done">Resolved</span><span class="pill done">Accepted</span>
               <span class="spacer"></span>
               <button class="button small" type="button">Undo</button>
             </div>
             <div class="change">
               <span>The Off-look mark opens a chat that asks the AI to fix the design.</span>
-              <span class="result">Accepted</span>
+              
             </div>
             <details class="diff" open="">
               <summary>See the change</summary>
               <div style="display:flex; flex-direction:column;">
   <div role="tablist" aria-label="Proposal text view" style="display:flex; align-items:flex-end; gap:4px; padding:8px 10px 0;">
-    <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Result</span>
     <span role="tab" aria-selected="true" style="padding:6px 13px; font-size:12px; color:var(--text); background:var(--bg-raised); border:1px solid var(--border-strong); border-bottom:none; border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:-1px;">Change</span>
+    <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Result</span>
     <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Before</span>
   </div>
   <div class="diff-body">
@@ -226,6 +226,19 @@
             </details>
           </div>
 
+          <div class="proposal done">
+            <div class="proposal-head">
+              <code>project.md</code>
+              <span class="pill done">Resolved</span><span class="pill done">Accepted</span>
+              <span class="spacer"></span>
+              <button class="button small" type="button">Undo</button>
+            </div>
+            <div class="change">
+              <span>The game is built with Unity (C#) and targets PC first.</span>
+              
+            </div>
+          </div>
+
           <div class="proposal">
             <div class="proposal-head">
               <code>rules</code>
@@ -233,14 +246,12 @@
             </div>
             <div class="change">
               <span>A proposal says only what the product is like.</span>
-              <button class="button small accept" type="button">Accept</button>
-              <button class="button small" type="button">Reject</button>
             </div>
             <details class="diff" open="">
               <summary>See the change</summary>
               <div role="tablist" aria-label="Proposal text view" style="display:flex; align-items:flex-end; gap:4px; padding:8px 10px 0;">
-                <span role="tab" aria-selected="true" style="padding:6px 13px; font-size:12px; color:var(--text); background:var(--bg-raised); border:1px solid var(--border-strong); border-bottom:none; border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:-1px;">Result</span>
                 <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Change</span>
+                <span role="tab" aria-selected="true" style="padding:6px 13px; font-size:12px; color:var(--text); background:var(--bg-raised); border:1px solid var(--border-strong); border-bottom:none; border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:-1px;">Result</span>
                 <span role="tab" style="padding:5px 12px; font-size:12px; color:var(--text-faint); border:1px solid var(--border); border-radius:var(--radius-sm) var(--radius-sm) 0 0; margin-bottom:0px;">Before</span>
               </div>
               <div class="diff-body">
@@ -255,6 +266,10 @@
               </div>
             </details>
             <div class="note">You changed this. <u>Go back to what was proposed</u></div>
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+              <button class="button small accept" type="button">Accept</button>
+              <button class="button small" type="button">Reject</button>
+            </div>
           </div>
           <div>Which wording do you keep for the rule?</div>
         </div>

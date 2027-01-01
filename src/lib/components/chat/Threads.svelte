@@ -1,4 +1,6 @@
 <script lang="ts">
+	import More from '#lib/components/More.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { Trash2 } from '@lucide/svelte';
 	import { personalityOf, STANDARD } from '#lib/personalities.ts';
 	import { chat } from './chat.svelte.ts';
@@ -32,6 +34,13 @@
 		return sort === 'oldest' ? list.toReversed() : sort === 'waiting' ? list.toSorted((a, b) => chat.waitsIn(b.id) - chat.waitsIn(a.id)) : list;
 	});
 
+	const STEP = 30;
+	let limit = $state(STEP);
+	$effect(() => {
+		void [only, sort];
+		limit = STEP;
+	});
+
 	const today = new Date().toDateString();
 	const when = (at: string) => {
 		const date = new Date(at);
@@ -50,7 +59,7 @@
 	</div>
 {/if}
 <ul aria-label="Threads">
-	{#each listed as s (s.id)}
+	{#each listed.slice(0, limit) as s (s.id)}
 		{const count = $derived(chat.waitsIn(s.id))}
 		{const answering = $derived(chat.running?.sessionId === s.id)}
 		<li class={{ waits: count }}>
@@ -73,7 +82,8 @@
 				</div>
 			{/if}
 		</li>
-	{:else}<li class="none">{chat.loading ? 'Loading threads…' : chat.sessions.length ? 'Nothing waits for you in any thread.' : 'There are no threads yet.'}</li>{/each}
+	{:else}<li class="none">{#if chat.loading}<Skeleton shape="rows" count={5} label="Loading threads" />{:else}{chat.sessions.length ? 'Nothing waits for you in any thread.' : 'There are no threads yet.'}{/if}</li>{/each}
+	{#if limit < listed.length}<li class="none"><More bind:limit step={STEP} /></li>{/if}
 </ul>
 </div>
 

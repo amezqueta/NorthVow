@@ -19,6 +19,7 @@ const { addQuestion, answerQuestion, listQuestions, changeQuestion, prepared, re
 const { searchAll } = await import('../../src/lib/server/search.ts');
 const { readVariables, serializeVariables, validateVariables, variableEdit } = await import('../../src/lib/server/variables.ts');
 const { addVariable, editVariable, removeVariable } = await import('../../src/lib/server/variable-edit.ts');
+const { placesOfVariable, proposePlaces } = await import('../../src/lib/server/variable-places.ts');
 const { linksIn } = await import('../../src/lib/markdown.ts');
 const snapshot = await import('../../src/lib/server/snapshot.ts');
 const { runValidation } = await import('../../src/lib/server/validation.ts');
@@ -363,6 +364,31 @@ test('variables: one cell at a time, and changing the key updates its quotes', a
 	assert.deepEqual([apply(variableEdit(text, 'fresh', { value: 'x' })).key, variableEdit(text, 'lighthouse.battery', { value: 60 })], ['fresh', null]);
 	assert.throws(() => variableEdit(text, 'PROJECTBOOK_ROOT', { value: 'x' }), /has no value/);
 	assert.equal((await removeVariable(id)).length, count);
+});
+
+test('variables: a value becomes its key where the person chooses, and back', async () => {
+	await files.writeProjectFile('data/hero.md', '# Hero\n\nMira lives alone.\n\n<!--prompt-->\nMira speaks.\n<!--/prompt-->\n\nAt night Mira sleeps.\n');
+	await files.writeProjectFile('data/boat.md', '# Boat\n\nMira rows.\n');
+	const id = (await addVariable({ key: 'story.hero', value: 'Mira', type: 'string', description: 'Name' })).at(-1)!.id;
+	const { value, key } = await placesOfVariable(id);
+	assert.deepEqual([value.map((p) => [p.path, p.prompt]), key], [[['data/boat.md', false], ['data/hero.md', false], ['data/hero.md', true], ['data/hero.md', false]], []]);
+	await assert.rejects(proposePlaces(id, 'key', [value[2]]), /has changed/, 'a prompt is not touched');
+	await assert.rejects(proposePlaces(id, 'key', [{ path: 'data/hero.md', at: 1 }]), /has changed/);
+	await assert.rejects(proposePlaces(id, 'key', []), /No place/);
+
+	const thread = await proposePlaces(id, 'key', [value[0], value[3]]);
+	const made = (await listProposals()).filter((p) => p.session === thread);
+	assert.deepEqual(made.map((p) => p.edits.map((e) => e.path)), [['data/boat.md'], ['data/hero.md']]);
+	assert.equal(await disk('data/boat.md'), '# Boat\n\nMira rows.\n', 'nothing is written until it is accepted');
+	for (const p of made) await resolveProposal(p.id, true);
+	assert.match(await disk('data/hero.md'), /Mira lives alone[\s\S]*Mira speaks[\s\S]*At night \{\{story\.hero\}\} sleeps/);
+
+	const back = await placesOfVariable(id);
+	assert.deepEqual([back.value.length, back.key.length], [2, 2]);
+	const other = await proposePlaces(id, 'value', back.key);
+	for (const p of (await listProposals()).filter((x) => x.session === other)) await resolveProposal(p.id, true);
+	assert.match(await disk('data/boat.md'), /^Mira rows\.$/m);
+	await assert.rejects(proposePlaces('v1', 'value', []), /No place|no value/);
 });
 
 test('search: by relevance and then by type, ignoring accents and case', async () => {

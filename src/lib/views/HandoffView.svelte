@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import IssueList from '#lib/components/pages/IssueList.svelte';
@@ -114,7 +115,7 @@
 			</section>
 		{/if}
 	{:else if !error}
-		<p class="muted" role="status">Preparing…</p>
+		<Skeleton shape="text" count={3} />
 	{/if}
 </div>
 

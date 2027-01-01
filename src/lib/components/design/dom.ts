@@ -1,3 +1,4 @@
+import { rulesOf, still as withoutState, type Rule } from '#lib/markup.ts';
 import { ASKED, cleanCss, dropSpot, styleHref, TARGET, type Area, type DesignDraft, type DesignPart, type Look } from '#lib/design.ts';
 
 /** Nothing in a design can run or load anything: neither what the model writes nor a file that came with Git. */
@@ -467,3 +468,17 @@ export function resizeTo(el: HTMLElement, w: number | null, h: number | null): v
 	if (parent && styleOf(parent).display.includes('flex')) el.style.flex = 'none';
 }
 
+/** The rules of a style sheet that style an element. The ones for every element say nothing about it. */
+export function rulesFor(el: Element, css: string): Rule[] {
+	return rulesOf(css).filter((r) => {
+		const selector = withoutState(r.selector).split(',').filter((s) => !/^\s*\*?\s*$/.test(s)).join(',');
+		try {
+			return !!selector && el.matches(selector);
+		} catch {
+			return false;
+		}
+	});
+}
+
+/** An element of a design that is not drawn, found by its way. */
+export const elementOf = (html: string, way: number[]) => (way.length ? follow(open(html).doc, way) : null);

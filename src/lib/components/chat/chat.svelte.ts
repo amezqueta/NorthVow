@@ -303,6 +303,13 @@ export class Chat {
 		if (session && !this.tabOf(id)) this.add(new Tab(session));
 	}
 
+	/** A thread just made outside the chat, with what waits in it. */
+	async bring(id: string) {
+		await Promise.all([this.refreshList(), review.load()]);
+		this.visible = true;
+		await this.open(id);
+	}
+
 	/** The thread where something is decided, right at it. */
 	async reveal(proposal: Pick<Proposal, 'id' | 'session'>) {
 		this.visible = true;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { api } from '#lib/api.ts';
 	import { chat, interview } from '#lib/components/chat/chat.svelte.ts';
 	import QuestionCard from '#lib/components/pages/QuestionCard.svelte';
@@ -111,7 +112,8 @@
 			</ul>
 		</section>
 	{:else}
-		{#if !project.questionsError}
+		{#if !project.info && !project.error && !project.questionsError}<Skeleton shape="cards" count={3} />
+		{:else if !project.questionsError}
 			<div class="panel pg-empty">
 				<h2>There is nothing to answer</h2>
 				<p>What the AI asks in the chat and you leave unanswered comes here, and also the review notes you do not know how to resolve yet.</p>

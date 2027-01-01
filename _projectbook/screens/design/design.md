@@ -4,7 +4,7 @@ description: Draw a screen with the AI and arrange it by hand
 
 # Design
 
-Each folder can have several designs, one per view or state: a screen in HTML and CSS, seen as it will look and changed by hand on the canvas. The canvas is the source; the AI proposes changes, and nothing is saved until the person accepts. They open beside the map from the folder card and from the [Style](../style/style.md).
+Each folder can have several designs, one per view or state: a screen in HTML and CSS, seen as it will look and changed by hand on the canvas. The canvas is the source; the AI proposes changes, and nothing is saved until the person accepts. They open beside the map from the [folder card](../folder-card/folder-card.md) and from the [Style](../style/style.md).
 
 The person says what they want to see. The AI reads the project, the folders above and the folder of the design, and draws it. What the AI draws is a proposal. It is compared with what there was, and nothing is saved until it is accepted. The proposal opens in the editor; if the editor is already open on the same design, the proposal comes into view without opening another one. When accepted, the editor stays with the proposal applied, ready to polish by hand.
 
@@ -34,7 +34,7 @@ The design is responsive and seen at any width: a control shows the width in pix
 
 The canvas also has a fixed height, set next to the width in the same way: Short 640, Medium 800, Standard 900, any number from 240 to 5000, or Full, which shows the whole design. It opens at 900. A design that is longer has its own scroll: over it the wheel scrolls it, and with `Ctrl` it zooms. `Shift` with the wheel scrolls a list inside it.
 
-Under the design, a horizontal code bar like developer tools shows the file's HTML and CSS and can be edited there; a button opens and folds it. Its upper edge is dragged to change its height, remembered per project. With a proposal in view, it shows the code of the proposal, only to read. What is chosen in the preview is highlighted in the code, and choosing a line chooses the element it holds in the preview, also one nested inside others.
+Under the design, a code bar like developer tools shows the file in two columns, HTML on the left and CSS on the right, and both are edited there. The CSS column holds the styles of this design and, under them, the ones shared by all the designs. A button opens and folds the bar. Its upper edge is dragged to change its height, remembered per project. With a proposal in view, it shows the code of the proposal, only to read. What is chosen in the preview is highlighted in the code, and the CSS column highlights the rules that style it, marked with the chosen element's name; choosing a line chooses the element it holds in the preview, also one nested inside others.
 
 ## Acceptance criteria
 

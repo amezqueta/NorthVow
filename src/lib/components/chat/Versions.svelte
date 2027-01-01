@@ -11,9 +11,9 @@
 	/** The text of a proposal in its three views. locked: it is only looked at. */
 	let { proposal, edits, locked = false }: { proposal: Proposal; edits: Edit[]; locked?: boolean } = $props();
 
-	const VIEWS = ['Result', 'Change', 'Before'] as const;
+	const VIEWS = ['Change', 'Result', 'Before'] as const;
 	const uid = $props.id();
-	let view = $state<(typeof VIEWS)[number]>('Result');
+	let view = $state<(typeof VIEWS)[number]>('Change');
 	let error = $state<string | null>(null);
 	let box = $state<HTMLElement>();
 

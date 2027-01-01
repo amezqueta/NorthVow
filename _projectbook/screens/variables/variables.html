@@ -74,6 +74,19 @@
   td.in-variables-view button:where(.in-variables-view):not(.btn), th.in-variables-view button:where(.in-variables-view) { display: block; width: 100%; min-height: 30px; padding: 0px 8px; border: 1px solid transparent; border-radius: 5px; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: inherit;  font-variant-numeric: tabular-nums; }
   .bad.in-variables-view > :where(.in-variables-view) { background: rgb(42, 23, 34); }
   .foot.in-variables-view { margin: 8px 0px 0px; font-size: 13px; }
+  .peek.in-variables-view { margin: 2px 12px 10px; padding: 10px 12px 12px; background: var(--bg-raised); border-left: 2px solid var(--accent); border-radius: 0 8px 8px 8px; }
+.places.in-variables-view { display: flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--accent-text); }
+.places.in-variables-view > svg { transition: transform 0.15s; }
+.places.in-variables-view[aria-expanded="true"] > svg { transform: rotate(180deg); }
+  .peek-head.in-variables-view { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-dim); }
+  .peek-list.in-variables-view { list-style: none; margin: 8px 0px 12px; padding: 0px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .peek-list.in-variables-view li { display: flex; align-items: baseline; gap: 8px; }
+  .peek-list.in-variables-view input { accent-color: var(--accent); flex: 0 0 auto; }
+  .peek-list.in-variables-view .file:where(.in-variables-view) { font-family: var(--mono); font-size: 12px; color: var(--accent-text); white-space: nowrap; }
+  .peek-list.in-variables-view .quote:where(.in-variables-view) { color: var(--text-dim); min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peek-list.in-variables-view li.excluded:where(.in-variables-view) { opacity: 0.5; }
+  .peek-list.in-variables-view li.excluded:where(.in-variables-view) .quote:where(.in-variables-view) { text-decoration: line-through; }
+  .peek-actions.in-variables-view { display: flex; gap: 8px; }
   .strip.in-pane-frame { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; height: 36px; padding: 0px 6px 0px 14px; border-bottom: 1px solid var(--border); background: var(--bg-panel); }
   .label.in-pane-frame { flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-dim); }
   .tool.in-pane-frame { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 28px; padding: 0px; color: var(--text-dim); background: none; border: 1px solid transparent; border-radius: 6px; }
@@ -189,7 +202,7 @@
                         <td class="num strong in-variables-view"><button class="in-variables-view" aria-label="Change value of shop.price: 40">40</button></td>
                         <td class="dim in-variables-view"><button class="in-variables-view" aria-label="Change unit of shop.price: coins">coins</button></td>
                         <td class="in-variables-view"><button class="in-variables-view" aria-label="Change what it is for of shop.price: price of the large battery">price of the large battery</button></td>
-                        <td class="num dim in-variables-view"><button class="in-variables-view" aria-expanded="false">1 place</button></td>
+                        <td class="num dim in-variables-view"><button class="places in-variables-view" aria-expanded="false">1 place<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
                       </tr>
                       <tr class="bad in-variables-view">
                         <td class="folder in-variables-view">Lighthouse</td>
@@ -197,7 +210,33 @@
                         <td class="num strong in-variables-view"><button class="in-variables-view" aria-label="Change value of lighthouse.battery: 60">60</button></td>
                         <td class="dim in-variables-view"><button class="in-variables-view" aria-label="Change unit of lighthouse.battery: seconds">seconds</button></td>
                         <td class="in-variables-view"><button class="in-variables-view" aria-label="Change what it is for of lighthouse.battery: how long a full battery lasts">how long a full battery lasts</button></td>
-                        <td class="num dim in-variables-view"><button class="in-variables-view" aria-expanded="false">2 places</button></td>
+                        <td class="num dim in-variables-view"><button class="places in-variables-view" aria-expanded="true">2 places<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></td>
+                      </tr>
+                      <tr class="in-variables-view">
+                        <td class="in-variables-view" colspan="6">
+                          <div class="peek in-variables-view">
+                            <div class="peek-head in-variables-view">
+                              <span class="mono in-variables-view">lighthouse.battery</span>
+                              <span class="in-variables-view">is cited in 2 places</span>
+                            </div>
+                            <ul class="peek-list in-variables-view">
+                              <li><input type="checkbox" checked="" aria-label="Write 60 in lighthouse/lighthouse.md"><span class="file in-variables-view">lighthouse/lighthouse.md</span><span class="quote in-variables-view">"A full battery keeps the light on for 60 seconds."</span></li>
+                              <li><input type="checkbox" checked="" aria-label="Write 60 in economy/economy.md"><span class="file in-variables-view">economy/economy.md</span><span class="quote in-variables-view">"The large battery lasts 60 seconds more than the small one."</span></li>
+                            </ul>
+                            <div class="peek-head in-variables-view">
+                              <span class="in-variables-view">"60" appears in 3 places, 2 replaceable</span>
+                            </div>
+                            <ul class="peek-list in-variables-view">
+                              <li><input type="checkbox" checked="" aria-label="Replace in vision/vision.md"><span class="file in-variables-view">vision/vision.md</span><span class="quote in-variables-view">"…a full battery lights the beacon for 60 seconds…"</span></li>
+                              <li><input type="checkbox" checked="" aria-label="Replace in functions/open/open.md"><span class="file in-variables-view">functions/open/open.md</span><span class="quote in-variables-view">"…the light lasts 60 seconds, then it must be recharged…"</span></li>
+                              <li class="excluded in-variables-view"><input type="checkbox" disabled="" aria-label="Prompt, left untouched"><span class="file in-variables-view">functions/chat/personalities/critic.md</span><span class="quote in-variables-view">"prompt — the value stays word for word"</span></li>
+                            </ul>
+                            <div class="peek-actions in-variables-view">
+                              <button class="btn primary in-variables-view">Replace 2 matches</button>
+                              <button class="btn in-variables-view">Put the word back</button>
+                            </div>
+                          </div>
+                        </td>
                       </tr>
                     </tbody>
                   </table>

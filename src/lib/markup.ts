@@ -64,3 +64,62 @@ export function elementAt(html: string, offset: number): number[] | null {
 	const spans = spansOf(html);
 	return (spans.find((s) => s.start >= from && s.start < to) ?? spans.findLast((s) => s.start <= text && s.end > text))?.way ?? null;
 }
+
+/** The style of a design, apart from its markup: the content of the first <style> of its head. */
+export function splitStyle(html: string): { html: string; css: string } {
+	const at = styleIn(html);
+	return at ? { html: html.slice(0, at.start) + html.slice(at.end), css: html.slice(at.start, at.end) } : { html, css: '' };
+}
+
+/** The opposite. If the markup no longer has where to put it, it gets it. */
+export function joinStyle(html: string, css: string): string {
+	const clean = css.replace(/<\/style/gi, '');
+	const at = styleIn(html);
+	if (at) return html.slice(0, at.start) + clean + html.slice(at.end);
+	if (!clean.trim()) return html;
+	const head = html.search(/<\/head\s*>/i);
+	const style = `<style>${clean}</style>\n`;
+	return head < 0 ? style + html : html.slice(0, head) + style + html.slice(head);
+}
+
+function styleIn(html: string): { start: number; end: number } | null {
+	const body = html.search(/<body[\s>]/i);
+	const m = /(<style\b[^>]*>)([\s\S]*?)<\/style\s*>/i.exec(body < 0 ? html : html.slice(0, body));
+	return m ? { start: m.index + m[1].length, end: m.index + m[1].length + m[2].length } : null;
+}
+
+export interface Rule {
+	selector: string;
+	/** First and last line. */
+	from: number;
+	to: number;
+}
+
+/** The rules of a style sheet, also the ones inside @media and the like, in the order they are written. */
+export function rulesOf(css: string): Rule[] {
+	// Comments and texts can hold braces: they are hidden without moving anything.
+	const clean = css.replace(/\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (s) => (s.startsWith('/*') ? s.replace(/[^\n]/g, ' ') : s.replace(/[{};]/g, ' ')));
+	const rules: Rule[] = [];
+	const open: { selector: string | null; start: number }[] = [];
+	let from = 0;
+	for (const m of clean.matchAll(/[{};]/g)) {
+		if (m[0] === '{') {
+			const raw = clean.slice(from, m.index);
+			const head = raw.trim();
+			// What is inside a rule, or inside @keyframes and @font-face, is a part of it.
+			const inside = open.some((o) => o.selector !== null);
+			const group = /^@(?:media|supports|container|layer|scope)\b/i.test(head);
+			open.push({ selector: !inside && group ? null : inside || head.startsWith('@') ? '' : head, start: from + raw.search(/\S|$/) });
+		} else if (m[0] === '}') {
+			const rule = open.pop();
+			if (rule?.selector) rules.push({ selector: rule.selector, from: lineAt(css, rule.start), to: lineAt(css, m.index) });
+		}
+		from = m.index + 1;
+	}
+	return rules;
+}
+
+/** The selector without what depends on the moment, such as the mouse being over it, and without the pieces that are not elements. */
+export const still = (selector: string) => selector
+	.replace(/::[\w-]+(?:\([^)]*\))?|:(?:before|after|first-line|first-letter|hover|active|focus-within|focus-visible|focus|visited|target)\b/gi, '')
+	.split(',').map((s) => s.trim().replace(/[>+~]$/, (c) => `${c} *`)).filter(Boolean).join(', ');

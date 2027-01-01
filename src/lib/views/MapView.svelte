@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { Check, CircleQuestionMark, ListTree, Pencil, Plus, Search, TriangleAlert, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import NewProject from '#lib/components/pages/NewProject.svelte';
@@ -194,7 +195,7 @@
 	</div>
 	<FolderDialog bind:this={dialog} ondone={(p) => here.goto(mapPage(p))} />
 {:else if !project.error}
-	<p class="muted loading" role="status">Loading the map…</p>
+	<Skeleton shape="map" count={6} label="Loading the map" />
 {/if}
 
 <style>
@@ -235,7 +236,6 @@
 	.hint { position: absolute; left: 50%; top: 60%; translate: -50% 0; margin: 0; color: var(--text-dim); text-align: center; pointer-events: none; }
 	.gone { position: absolute; left: 50%; bottom: 20px; translate: -50% 0; display: flex; align-items: center; gap: 14px; padding: 10px 14px; }
 	.gone p { margin: 0; }
-	.loading { padding: 20px; }
 	@container panel (max-width: 760px) {
 		.box .btn { width: 28px; min-height: 28px; }
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { ArrowLeft, Paperclip, Plus, SendHorizontal, Sparkles, Square, Upload, X } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
@@ -280,7 +281,7 @@
 		onscroll={measure}
 	>
 		{#if chat.loading}
-			<p class="muted">Loading conversations…</p>
+			<Skeleton shape="text" count={2} label="Loading conversations" />
 		{:else if empty}
 			<div class="empty">
 				{#if !chat.current}

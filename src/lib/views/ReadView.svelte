@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { tick, untrack } from 'svelte';
 	import { Network, Pencil, Undo2 } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
@@ -207,7 +208,7 @@
 					{:else}<p class="muted">No document contains that text.</p>{/each}
 				</div>
 			</div>
-		{:else if !error}<p class="muted" role="status">Loading…</p>{/if}
+		{:else if !error}<Skeleton shape="text" count={4} />{/if}
 	</div>
 	{#if left.length}<button class="btn back" onclick={back}><Undo2 size={16} /> Back to where you were</button>{/if}
 	{#if scroller && content}

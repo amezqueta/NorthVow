@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { ChevronRight, MessageSquare, PenTool, RefreshCw } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
@@ -91,6 +92,7 @@
 				</li>
 			{/if}
 		</ul>
+	{:else if !review.loaded && !review.error}<Skeleton shape="rows" count={4} />
 	{:else}
 		<div class={['panel pg-empty', { flowing: thinking }]}>
 			<h2>{thinking ? 'The AI is reviewing' : 'Nothing waits for you'}</h2>

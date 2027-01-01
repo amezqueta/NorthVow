@@ -10,7 +10,9 @@ The page is made for a long read: large text, room between parts and the folder 
 
 The text itself is indented, to see what is inside what while reading. A subfolder starts further to the right than its folder, one step per level, with its title and all its text. Inside a document, each section (`##`), with its title and its text, starts one step further to the right than the opening text.
 
-The index on the left lists only the folders and documents, each subfolder indented under its folder. It does not list the sections of a document. It softly highlights the part being read and follows along. In a narrow pane only its filter is left. On the right there is the whole text in miniature, with titles, links, code and images told apart. A click or a drag moves the page, and resting on it says which part is there. In a very narrow pane it is hidden.
+The index on the left lists only the folders and documents, each subfolder indented under its folder. It does not list the sections of a document. It softly highlights the part being read and follows along. In a narrow pane only its filter is left.
+
+On the right there is the whole text in miniature, with titles, links, code and images told apart. A click or a drag moves the page, and resting on it says which part is there. The minimap keeps a fixed 116px width and never scales with the pane. In a very narrow pane it is hidden.
 
 A link to another document goes to its part of this same page, because the reading continues there. A button goes back to where the person was. Resting on one of those links shows what the document is about and offers to see it on the map, which opens beside. What is not a document, such as the variables, a design or an image, opens beside.
 

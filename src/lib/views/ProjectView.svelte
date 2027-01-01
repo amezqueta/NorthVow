@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import Suggest from '#lib/components/pages/Suggest.svelte';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.ts';
@@ -129,7 +130,7 @@
 			</form>
 		</section>
 	{:else if !error}
-		<p class="muted" role="status">Loading…</p>
+		<Skeleton shape="form" count={5} />
 	{/if}
 </div>
 

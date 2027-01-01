@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { tick, untrack } from 'svelte';
 	import { ChevronRight, Eye, FilePlus, Pencil, Save } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
@@ -241,7 +242,7 @@
 			<pre class="panel body" tabindex="0" data-text={file.path}>{file.raw}</pre>
 		{/if}
 	{:else if !error}
-		<p class="muted" role="status">Loading…</p>
+		<Skeleton shape="text" count={3} />
 	{/if}
 </div>
 

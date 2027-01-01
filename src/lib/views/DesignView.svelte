@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { AArrowDown, AArrowUp, Bold, ChevronRight, Code, Copy, CornerLeftUp, Italic, List, MessageSquare, MessageSquareQuote, Redo2, Sparkles, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte';
 	import { api } from '#lib/api.ts';
@@ -445,13 +446,13 @@
 				{#if !proposal && !theirs}<p class="hint">Drag to move · edges resize · double click edits text · arrows move · Del removes · empty space pans · Ctrl and the wheel zoom</p>{/if}
 				{#if coding}
 					<CodeBar
-						bind:this={code} look={shown} {path} editable={!proposal && !asking && !theirs && !!now} way={picked?.way ?? null}
+						bind:this={code} look={shown} {path} editable={!proposal && !asking && !theirs && !!now} way={picked?.way ?? null} name={picked?.name ?? ''}
 						onpick={(way) => canvas?.show(way)} onchange={step} onclose={() => (coding = false)}
 					/>
 				{/if}
 			{:else if loaded}
 				<div class="blank"><Sparkles size={26} aria-hidden="true" /><h2>Design {title}</h2><p>Say what you want to see. The AI already knows what the project and this folder say.</p><button class="btn primary" onclick={askInChat}><MessageSquare size={15} /> Describe it in the chat</button></div>
-			{:else}<div class="blank">{#if !error}<p role="status">Loading…</p>{/if}</div>{/if}
+			{:else}<div class="blank waiting">{#if !error}<Skeleton shape="block" count={1} label="Loading the design" />{/if}</div>{/if}
 		</div>
 
 		<aside class="pane" aria-label="AI proposals">
@@ -516,6 +517,7 @@
 	.link { padding: 0; color: var(--accent-text); text-decoration: underline; background: none; border: 0; cursor: pointer; }
 	.hint { flex: none; padding: 6px 10px; font-size: 12px; text-align: center; color: var(--text-dim); }
 	.blank { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 20px; text-align: center; color: var(--text-dim); }
+	.waiting { place-content: stretch; justify-items: stretch; padding: 24px 32px; }
 	.blank h2 { font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--text); }
 	.blank p { max-width: 46ch; }
 

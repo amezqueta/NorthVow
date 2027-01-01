@@ -2,7 +2,7 @@
 
 import { INDEX, sectionAt, splitFront } from './doc.ts';
 import { linksIn, relativeLink } from './markdown.ts';
-import type { Variable } from './types.ts';
+import type { Edit, Variable } from './types.ts';
 
 export interface Text {
 	path: string;
@@ -30,10 +30,11 @@ interface Span {
 const blank = (s: string) => s.replace(/[^\n]/g, '\0');
 const FENCES = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[^\n]*$|$(?![\s\S]))/gm;
 
-/** Hides what the person does not write as text, without moving anything: the metadata, the index, the code blocks and the citations. */
-function mask(text: string): string {
+/** Hides what the person does not write as text, without moving anything: the metadata, the index, the code blocks and the citations. described: the description stays, because it also cites. */
+function mask(text: string, described = false): string {
 	const front = text.length - splitFront(text).body.length;
-	const lines = (blank(text.slice(0, front)) + text.slice(front)).split('\n');
+	const meta = text.slice(0, front).split('\n').map((l) => (described && l.startsWith('description:') ? blank('description:') + l.slice(12) : blank(l))).join('\n');
+	const lines = (meta + text.slice(front)).split('\n');
 	const index = sectionAt(lines, INDEX);
 	if (index) for (let i = index.start; i < index.end; i++) lines[i] = blank(lines[i]);
 	return lines.join('\n').replace(FENCES, blank).replace(/<!--[\s\S]*?-->/g, blank).replace(/\{\{[^}\n]+\}\}/g, blank);
@@ -43,7 +44,7 @@ const lineAt = (text: string, at: number) => text.slice(text.lastIndexOf('\n', a
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 /** The whole word or value: not a piece of another one, of a path or of a longer number. */
-const whole = (pattern: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}_./:-])${pattern}(?![\\p{L}\\p{N}_]|[./:,-][\\p{L}\\p{N}])`, flags);
+const whole = (pattern: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}_./:-])(?<!\\p{N},)${pattern}(?![\\p{L}\\p{N}_]|[./:,-][\\p{L}\\p{N}])`, flags);
 
 /** Where a text names a title without linking it. */
 export function namesIn(text: string, title: string): Span[] {
@@ -121,3 +122,61 @@ export const linkName = (from: string, text: string, to: string, title: string) 
 
 /** Cites the variable everywhere its value was written by hand. */
 export const citeValue = (text: string, v: Variable) => swap(text, valuesIn(text, v), () => `{{${v.key}}}`);
+
+// --- A value and its key, in every document, when the person asks ---
+
+/** A place where a value is written, or where its key is cited. */
+export interface Place {
+	path: string;
+	/** Where it starts in the text. */
+	at: number;
+	/** What is around it in its line. */
+	before: string;
+	match: string;
+	after: string;
+	/** Inside a prompt, which stays word for word. */
+	prompt: boolean;
+}
+
+const PROMPTS = /<!--[ \t]*prompt[ \t]*-->[\s\S]*?<!--[ \t]*\/prompt[ \t]*-->/g;
+const AROUND = 70;
+
+function placesAt({ path, text }: Text, found: Span[]): Place[] {
+	const prompts = [...text.matchAll(PROMPTS)].map((m) => [m.index, m.index + m[0].length]);
+	return found.map(({ start, end }) => {
+		const from = text.lastIndexOf('\n', start - 1) + 1;
+		const to = text.indexOf('\n', end) < 0 ? text.length : text.indexOf('\n', end);
+		return {
+			path, at: start, match: text.slice(start, end),
+			before: (start - from > AROUND ? '…' : '') + text.slice(Math.max(from, start - AROUND), start),
+			after: text.slice(end, Math.min(to, end + AROUND)) + (to - end > AROUND ? '…' : ''),
+			prompt: prompts.some(([a, b]) => start >= a && end <= b)
+		};
+	});
+}
+
+/** Every place where a value is written as a whole word. Unlike valuesIn, it takes any value: the person looks at each place. */
+export function placesOf(t: Text, value: string): Place[] {
+	if (!value.trim() || /[\n{}]/.test(value)) return [];
+	const clean = mask(t.text, true).replace(/^#\s.*$/gm, blank).replace(/\]\([^)\n]*\)/g, blank);
+	return placesAt(t, [...clean.matchAll(whole(escape(value.trim()), 'gu'))].map((m) => ({ start: m.index, end: m.index + m[0].length })));
+}
+
+/** Every place that cites a key. */
+export const citesOf = (t: Text, key: string): Place[] =>
+	placesAt(t, [...t.text.matchAll(new RegExp(escape(`{{${key}}}`), 'g'))].map((m) => ({ start: m.index, end: m.index + m[0].length })));
+
+/** The change that writes something else in those places: the lines from the first one to the last one, with as many around as it takes to find them again. */
+export function swapEdit({ path, text }: Text, places: Pick<Place, 'at' | 'match'>[], write: string): Edit {
+	const spans = places.map(({ at, match }) => ({ start: at, end: at + match.length })).sort((a, b) => a.start - b.start);
+	let from = text.lastIndexOf('\n', spans[0].start - 1) + 1;
+	let to = text.indexOf('\n', spans.at(-1)!.end);
+	if (to < 0) to = text.length;
+	const unique = () => text.indexOf(text.slice(from, to)) === text.lastIndexOf(text.slice(from, to));
+	while (!unique() && (from > 0 || to < text.length)) {
+		if (from > 0) from = from === 1 ? 0 : text.lastIndexOf('\n', from - 2) + 1;
+		if (to < text.length) to = (text.indexOf('\n', to + 1) + 1 || text.length + 1) - 1;
+	}
+	const before = text.slice(from, to);
+	return { path, before, after: swap(before, spans.map((s) => ({ start: s.start - from, end: s.end - from })), () => write) };
+}

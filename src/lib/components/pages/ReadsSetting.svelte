@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './pages.css';
+	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import type { ReadsInfo, ReadScope } from '#lib/code.ts';
@@ -104,7 +105,7 @@
 		<button class="btn primary" disabled={saving || !changed || (scope === 'folders' && !folders.length)} onclick={() => (wider ? dialog.showModal() : save())}>{saving ? 'Saving…' : 'Save'}</button>
 		<span class="saved" role="status">{saved ? (info.scope === 'book' ? 'Saved. It only reads the project book.' : `Saved. It can read ${info.files === 1 ? '1 file' : `${info.files} files`} of your code.`) : ''}</span>
 	</div>
-{:else if !error}<p class="muted">Loading…</p>{/if}
+{:else if !error}<Skeleton shape="rows" count={3} />{/if}
 {#if error}
 	<p class="error-text" role="alert">{error}</p>
 	{#if !info}<button class="btn" onclick={load}>Retry</button>{/if}

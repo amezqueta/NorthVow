@@ -56,38 +56,27 @@
 
 <section class={['proposal', { finding, done }]} data-point={proposal.id} out:shrink|global={() => ![...review.proposals, ...review.accepted].some((p) => p.id === proposal.id)} aria-label={`${done ? 'Accepted' : 'Proposed'} change: ${proposal.title}`}>
 	{#if finding}{const kind = $derived(labelOf(proposal))}<p class="kind" style:color={done ? 'var(--text-dim)' : kind.color}>{kind.label}</p>{/if}
-	{#snippet undo()}<span class="pill">Resolved</span><button class="btn undo" disabled={busy} title="The document says again what it said, and this waits to be decided" onclick={() => act(() => review.undo(proposal.id))}>Undo</button>{/snippet}
-	{#snippet accepted()}{#if done}<span class="accepted">Accepted</span>{/if}{/snippet}
+	{#snippet undo()}<span class="pill">Resolved</span><span class="pill">Accepted</span><button class="btn undo" disabled={busy} title="The document says again what it said, and this waits to be decided" onclick={() => act(() => review.undo(proposal.id))}>Undo</button>{/snippet}
 	{#if proposal.rule}
 		<div class="head"><code>rules</code> <span>{proposal.replaces ? `Replaces the rule "${proposal.replaces}"` : 'New rule'}</span>{#if done}{@render undo()}{/if}</div>
-		<p class="line">{proposal.title} {@render accepted()}</p>
+		<p class="line">{proposal.title}</p>
 	{:else}
 		{#each files as [path, edits], n (path)}
 			<div class="head">{#if done}<a href={pointTo(path, '')} data-beside><code>{path}</code></a>{:else}<code>{path}</code>{/if}{#if !n && count > 1}<span>{count} changes, decided together</span>{/if}{#if done && !n}{@render undo()}{/if}</div>
 			{#each edits as edit, i (i)}
 				{const s = $derived(summary(edit))}
-				<p class="line">{#if s.removed}<span class="muted">Removes:</span> {/if}{s.text}{#if s.more > 0}<span class="muted"> and {s.more} more {s.more === 1 ? 'line' : 'lines'}</span>{/if} {@render accepted()}</p>
+				<p class="line">{#if s.removed}<span class="muted">Removes:</span> {/if}{s.text}{#if s.more > 0}{' '}<span class="muted">and {s.more} more {s.more === 1 ? 'line' : 'lines'}</span>{/if}</p>
 			{/each}
 		{:else}<p class="muted">There is no change to accept yet. Talk it over and say what you want.</p>{/each}
 	{/if}
 	{#if lost >= MANY_LINES && !done}<p class="warn">Removes {lost} lines from what is written now. Look at the change before accepting.</p>{/if}
-	<div class="foot">
-		{#if version}
-			<details open={!done}>
-				<summary>See the change</summary>
-				{#if proposal.why && !finding}<p class="muted">{proposal.why}</p>{/if}
-				<Versions bind:this={versions} {proposal} edits={version.edits} locked={done || version.stale || busy} />
-			</details>
-		{/if}
-		{#if !done}<div class="decide">
-			{#if version && !version.stale && !nothing}<button class="btn accept" disabled={busy} onclick={() => resolve(true)}>Accept</button>{/if}
-			<button class="btn" disabled={busy} title={finding ? 'It is not a problem. It does not come back while the text is the same' : undefined} onclick={() => resolve(false)}>Reject</button>
-			{#if finding}
-				{#if !proposal.later}<button class="btn" disabled={busy} title="Everything stays as it is for now. It also waits in Questions, with answers to choose from" onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>{/if}
-				{#if talk}<button class="btn" onclick={() => talk(proposal.id)}>Talk it over</button>{/if}
-			{/if}
-		</div>{/if}
-	</div>
+	{#if version}
+		<details open={!done}>
+			<summary>See the change</summary>
+			{#if proposal.why && !finding}<p class="muted">{proposal.why}</p>{/if}
+			<Versions bind:this={versions} {proposal} edits={version.edits} locked={done || version.stale || busy} />
+		</details>
+	{/if}
 	{#if done}{#if hasToBeBuilt(proposal)}<p class="muted">It still has to be built.</p>{/if}
 	{:else if nothing}<p class="muted">You left everything as it was, so there is nothing to accept.</p>
 	{:else if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
@@ -96,6 +85,14 @@
 	{:else if version && hasToBeBuilt(proposal)}<p class="muted">This only changes the document. What it says still has to be built.</p>{/if}
 	{#if proposal.kind === 'code' && !done}<p class="muted">If the code is what is wrong, the AI that builds has to fix it. Projectbook never touches the code.</p>{/if}
 	{#if proposal.later && !done}<p class="muted">You left it for later: it also waits in <a href="/questions">Questions</a>.</p>{/if}
+	{#if !done}<div class="decide">
+		{#if version && !version.stale && !nothing}<button class="btn accept" disabled={busy} onclick={() => resolve(true)}>Accept</button>{/if}
+		<button class="btn" disabled={busy} title={finding ? 'It is not a problem. It does not come back while the text is the same' : undefined} onclick={() => resolve(false)}>Reject</button>
+		{#if finding}
+			{#if !proposal.later}<button class="btn" disabled={busy} title="Everything stays as it is for now. It also waits in Questions, with answers to choose from" onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>{/if}
+			{#if talk}<button class="btn" onclick={() => talk(proposal.id)}>Talk it over</button>{/if}
+		{/if}
+	</div>{/if}
 	{#if error}<p class="error-text" role="alert">{done ? 'It was not undone.' : 'Could not apply.'} {error}</p>{/if}
 </section>
 
@@ -107,17 +104,11 @@
 	.head span { font-size: 12px; color: var(--text-dim); }
 	.head .pill { padding: 1px 9px; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--border)); border-radius: 999px; }
 	.undo { min-height: 28px; margin-left: auto; padding: 3px 10px; font-size: 13px; }
-	.accepted { margin-left: 4px; font-size: 12px; color: var(--ok); }
 	p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 	.line { font-size: 14px; }
 	.warn { color: var(--warn); }
-	/* The buttons stay at the right; the open change takes the whole width under them. */
-	.foot { position: relative; min-height: 30px; }
-	.decide { position: absolute; top: 0; right: 0; display: flex; gap: 8px; }
+	.decide { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 	.kind { font-weight: 600; }
-	/* More to choose from: the buttons take their own line. */
-	.finding .decide { position: static; flex-wrap: wrap; }
-	.finding .foot { display: grid; gap: 8px; }
 	.btn { min-height: 30px; padding: 3px 10px; font-size: 13px; background: var(--bg-panel); border-color: var(--border); border-radius: var(--radius); }
 	.accept { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 	.accept:hover:not(:disabled) { background: var(--accent-text); }
