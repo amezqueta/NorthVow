@@ -292,16 +292,12 @@ export class Chat {
 
 	open = (id: string) => this.guard(async () => {
 		this.show(this.tabOf(id) ?? new Tab(await api.chatSession(id)));
+		// A review that had not been opened is from now on in the list.
+		this.sessions = this.sessions.map((s) => (s.id === id && s.unopened ? { ...s, unopened: false } : s));
 	});
 
-	/** The thread of a review opens behind: it never takes over the one being written in. */
-	async arrive(id: string) {
-		// What it found has to be known first: with nothing to decide it would close at once.
-		await Promise.all([this.refreshList(), review.load()]);
-		if (this.tabOf(id)) return;
-		const session = await api.chatSession(id).catch(() => null);
-		if (session && !this.tabOf(id)) this.add(new Tab(session));
-	}
+	/** What a review just found waits in its list. Its thread is not in the chat until the person opens it from there. */
+	refresh = () => this.refreshList();
 
 	/** A thread just made outside the chat, with what waits in it. */
 	async bring(id: string) {
@@ -392,13 +388,6 @@ export class Chat {
 		const blank = this.tabs.find((t) => !t.session && !t.draft && !t.attached.length && !t.marked.length && t !== this.running?.tab && !this.queuedIn(t).length);
 		if (blank) Object.assign(blank, { personality, design: null, effort: null });
 		this.show(blank ?? new Tab(null, personality));
-	}
-
-	/** From any view: the chat opens on it, ready to write. */
-	newThread() {
-		this.visible = true;
-		this.startNew();
-		this.writing++;
 	}
 
 	remove = (id: string) =>

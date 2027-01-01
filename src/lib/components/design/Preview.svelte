@@ -23,8 +23,9 @@
 </div>
 
 <style>
-	.preview { display: grid; gap: 7px; padding: 8px; font-size: 11px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-	.top { display: flex; align-items: center; gap: 6px; }
+	/* The design seen small: never as wide as the canvas above it. */
+	.preview { display: grid; gap: 6px; max-width: 220px; font-size: 11px; color: var(--text-dim); }
+	.top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 	.top span { margin-left: auto; font-family: var(--mono); }
 	.frame { position: relative; overflow: hidden; border: 1px dashed var(--border-strong); border-radius: 4px; }
 	iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }

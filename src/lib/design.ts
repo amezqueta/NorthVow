@@ -53,6 +53,14 @@ export interface DesignPart {
 	name: string;
 	before: string;
 	after: string;
+	/** Rules it needs that the design does not have. */
+	styles?: string;
+}
+
+/** A block that repeats in several designs, under one name. */
+export interface NamedBlock {
+	name: string;
+	designs: string[];
 }
 
 /** What the AI has proposed and the person has not decided yet. */
@@ -68,10 +76,12 @@ export interface DesignDraft extends Look {
 	/** Without it, it changes the whole design. */
 	part?: DesignPart;
 	note?: DesignNote;
+	/** It makes a block like the one of the same name in another design. Nobody asked for it: it is there while they differ. */
+	shared?: { name: string; like: string };
 }
 
 /** A proposal that waits, without its text. */
-export interface DesignWaiting extends Pick<DesignDraft, 'id' | 'session' | 'talk' | 'at'> {
+export interface DesignWaiting extends Pick<DesignDraft, 'id' | 'session' | 'talk' | 'at' | 'shared'> {
 	path: string;
 }
 
@@ -89,12 +99,20 @@ export interface OnScreen extends Look {
 	part?: Pick<DesignPart, 'way' | 'name'> & { before?: string };
 }
 
+/** How a design was last looked at. h null: whole. */
+export interface Seen {
+	w: number;
+	h: number | null;
+}
+
 export interface DesignFile {
 	/** null: it has not been created yet. */
 	html: string | null;
 	css: string;
 	/** The proposals that wait, the newest last. */
 	drafts: DesignDraft[];
+	/** The size of the canvas the last time it was changed. Without it, the one it was made for. */
+	seen?: Seen;
 }
 
 /** The shared look. off: the designs that do not follow it, and why. */

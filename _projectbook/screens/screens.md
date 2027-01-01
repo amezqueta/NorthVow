@@ -4,7 +4,7 @@ description: What is seen and how it is operated
 
 # Screens
 
-Dark interface with violet accents. The menu is on the left, the chat opens on the right and is made wider or narrower by dragging its edge, and the AI bar is always at the bottom.
+Dark interface with violet accents. The menu is on the left, the chat opens on the right and is made wider or narrower by dragging its edge, and the AI bar is always at the bottom. Up to 860 pixels wide, the menu is a row of icons under the header.
 
 Hand off, Debug and [Settings](settings/settings.md) go at the end of the menu. They are not needed day to day.
 

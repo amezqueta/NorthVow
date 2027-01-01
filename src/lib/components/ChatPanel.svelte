@@ -266,7 +266,7 @@
 					{const session = $derived(tab.session && (chat.sessions.find((s) => s.id === tab.id) ?? tab.session))}
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the menu key opens it from the tab) -->
 					<li class={{ on: tab === chat.tab }} oncontextmenu={(e) => openMenu(e, tab)}>
-						<button class="tab" aria-current={tab === chat.tab ? 'true' : undefined} title={name} onclick={() => chat.show(tab)}><Origin {session} done={chat.resolved(session)} /><span class="name">{name}</span>{#if count}<i class="dot" title={`${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}></i><span class="sr">, {count} waiting</span>{:else if chat.resolved(session)}<i class="dot done" title="Resolved"></i><span class="sr">, resolved</span>{/if}</button>
+						<button class="tab" aria-current={tab === chat.tab ? 'true' : undefined} title={name} onclick={() => chat.show(tab)}><Origin {session} done={chat.resolved(session)} /><span class="name">{name}</span>{#if count}<i class="dot" title={`${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}></i><span class="sr">, {count} waiting</span>{:else if chat.resolved(session)}<span class="sr">, resolved</span>{/if}</button>
 						<button class="shut" aria-label={`Close the tab "${name}"`} title="Close tab" onclick={() => chat.close(tab)}><X size={13} /></button>
 					</li>
 				{/each}
@@ -401,7 +401,6 @@
 	.tabs .more { position: sticky; right: 0; align-self: center; margin-bottom: 5px; background: var(--bg-raised); border: 0; }
 	.more button { display: grid; place-items: center; width: 28px; height: 26px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 	.more button:hover { background: var(--bg-hover); }
-	.tab .dot.done { background: var(--text-faint); }
 	.menu { position: fixed; z-index: 30; display: grid; width: 220px; padding: 5px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); }
 	.menu button { padding: 7px 10px; font: inherit; font-size: 14px; text-align: left; color: var(--text); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 	.menu button:is(:hover, :focus-visible):not(:disabled) { background: var(--bg-hover); outline: none; }

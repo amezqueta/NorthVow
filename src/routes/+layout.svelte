@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
-	import { MessageSquare, MessageSquarePlus } from '@lucide/svelte';
+	import { MessageSquare } from '@lucide/svelte';
 	import ChatPanel from '#lib/components/ChatPanel.svelte';
 	import { homeOf, SECTIONS, TOOLS } from '#lib/components/sections.ts';
 	import Logo from '#lib/components/Logo.svelte';
@@ -21,10 +21,12 @@
 	let { children }: LayoutProps = $props();
 	/** The menu changes the first pane; the others carry their own icons. */
 	const current = $derived(homeOf(sectionOf(panes.main.at)));
-	const counts = $derived<Record<string, number>>({ '/review': review.waiting.length + review.designs.length, '/questions': project.questions.length });
+	const counts = $derived<Record<string, number>>({ '/review': review.waiting.length + review.drawn.length + review.blocks.length, '/questions': project.questions.length });
 
 	// When a document changes, a notice may stop fitting.
 	$effect(() => {
+		// A question that is not asked takes its finding back to what waits.
+		void project.questions.length;
 		if (project.revision) void review.load();
 	});
 
@@ -64,7 +66,7 @@
 			// The usual width.
 		}
 		void motion.load();
-		const disconnect = review.connect((thread) => void chat.arrive(thread));
+		const disconnect = review.connect(() => void chat.refresh());
 		project.refresh();
 		// Picks up what was edited outside (editor, Git) when returning to the window.
 		const onFocus = () => project.refresh();
@@ -85,7 +87,6 @@
 		<a class="brand" href="/" data-menu aria-label="Go to the map"><Logo /></a>
 		<ProjectMenu />
 		{#if project.info?.type}<span class="meta">{project.info.type}</span>{/if}
-		<button class="btn thread" title="New thread in the chat" aria-label="New thread" onclick={() => chat.newThread()}><MessageSquarePlus size={17} /> <span>New thread</span></button>
 		<button class="btn toggle" aria-pressed={chat.visible} onclick={() => (chat.visible = !chat.visible)}><MessageSquare size={17} /> Chat</button>
 	</header>
 
@@ -136,7 +137,7 @@
 	header { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 	.brand { display: flex; }
 	.meta { color: var(--text-dim); font-size: 14px; white-space: nowrap; }
-	.thread { margin-left: auto; }
+	.toggle { margin-left: auto; }
 	.toggle[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent-strong); }
 	nav { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; overflow-y: auto; border-right: 1px solid var(--border); }
 	nav a {
@@ -164,8 +165,18 @@
 	@media (max-width: 1099px) {
 		.app, .app.chat-open { grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: 'head head' 'nav main' 'status status'; }
 		nav a { position: relative; justify-content: center; padding: 0; }
-		nav a > span, .thread > span { display: none; }
+		nav a > span { display: none; }
 		nav b { position: absolute; top: 2px; right: 0; margin: 0; min-width: 16px; padding: 0 3px; font-size: 11px; line-height: 16px; }
 		aside { position: fixed; inset: 52px 0 40px auto; width: min(var(--chat), 100vw); z-index: 20; }
+	}
+	/* Without room for a column, the menu is a row of icons under the header. */
+	@media (max-width: 860px) {
+		.app, .app.chat-open { grid-template: 52px auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: 'head' 'nav' 'main' 'status'; }
+		header { gap: 8px; padding: 0 12px; }
+		.meta { display: none; }
+		nav { flex-direction: row; align-items: center; gap: 2px; padding: 8px 10px; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--border); }
+		nav a { flex: none; gap: 6px; min-width: 44px; padding: 0 10px; }
+		nav b { position: static; }
+		nav hr { display: none; }
 	}
 </style>

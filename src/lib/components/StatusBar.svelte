@@ -172,5 +172,6 @@
 		max-height: min(260px, 30vh); margin: 0 0 12px; padding-right: 12px; overflow-y: auto; scrollbar-width: auto; scrollbar-color: var(--text-faint) transparent;
 		font-size: 14px; color: var(--text-dim); white-space: pre-wrap; overflow-wrap: anywhere;
 	}
+	@media (max-width: 860px) { footer { gap: 8px; padding: 0 12px; } .right a { display: none; } }
 	@media (max-width: 700px) { .text { display: none; } }
 </style>

@@ -88,3 +88,7 @@ description: What holds across the whole project
 ## While content loads, show a skeleton placeholder in its final shape, never an empty space.
 
 - Reason: An empty area while loading reads as broken.
+
+## Blocks repeated across designs carry the same `shared-block` name; each design keeps its own copy and nothing is unified without confirmation.
+
+- Reason: A clear name says the block is shared, not a generic attribute.

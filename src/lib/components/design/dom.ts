@@ -158,6 +158,14 @@ export function partOf(before: string, after: string, way: number[], name: strin
 	return a && b ? { way, name, before: a, after: b } : null;
 }
 
+/** A piece as the browser writes it: a file changed outside can have it in other words. */
+function written(html: string): string {
+	const box = document.createElement('template');
+	box.innerHTML = html;
+	strip(box.content);
+	return box.innerHTML;
+}
+
 /**
  * How the design would be with a proposal. One that changes a single element is put into the design as it is now, so what was accepted or done by hand since then stays.
  * way: to that element. whole: it is no longer as it was, and the proposal brings the whole design it was made from.
@@ -167,10 +175,15 @@ export function applied(now: Look | null, draft: DesignDraft, path: string): Loo
 	if (now && part) {
 		const { doc } = open(now.html);
 		const there = follow(doc, part.way);
-		const old = there?.outerHTML === part.before ? there : [...doc.body.querySelectorAll('*')].find((el) => el.outerHTML === part.before);
+		const before = written(part.before);
+		const old = there?.outerHTML === before ? there : [...doc.body.querySelectorAll('*')].find((el) => el.outerHTML === before);
 		if (old) {
 			const way = wayTo(old);
 			old.outerHTML = part.after;
+			if (part.styles) {
+				const own = doc.head.querySelector('style') ?? doc.head.appendChild(doc.createElement('style'));
+				own.textContent = `${own.textContent.trimEnd()}\n${part.styles}\n`;
+			}
 			strip(doc);
 			return { html: write(doc.documentElement, path), css: now.css, way, whole: false };
 		}

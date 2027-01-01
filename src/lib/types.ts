@@ -259,6 +259,8 @@ export interface ChatSessionMeta {
 	effort: string | null;
 	/** Section it was opened from, apart from the reviews. null: the chat itself. */
 	from: 'questions' | null;
+	/** A review made it and the person has not opened it yet: it only shows in Review. */
+	unopened?: boolean;
 	/** If it is a subsection, id of the conversation it hangs from. */
 	parentId: string | null;
 	createdAt: string;

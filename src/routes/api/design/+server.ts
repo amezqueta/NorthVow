@@ -1,5 +1,6 @@
 import type { DesignDraft, DesignNote, DesignPart } from '#lib/design.ts';
-import { dropDraft, listDrafts, readDesign, saveDesign, saveDraft, talkOver } from '#lib/server/design.ts';
+import { compareBlocks, keepBlock } from '#lib/server/blocks.ts';
+import { dropDraft, listDrafts, readDesign, rememberSize, saveDesign, saveDraft, talkOver } from '#lib/server/design.ts';
 import { AppError, readBody, route, text } from '#lib/server/http.ts';
 import { askDesign } from '#lib/server/llm/design.ts';
 import type { RequestHandler } from './$types';
@@ -13,6 +14,7 @@ function way(value: unknown): number[] {
 
 /** Without a path, the proposals that wait. */
 export const GET: RequestHandler = route(async ({ url }) => {
+	await compareBlocks();
 	const path = url.searchParams.get('path');
 	return path === null ? listDrafts() : readDesign(path);
 });
@@ -30,7 +32,10 @@ export const POST: RequestHandler = route(async ({ request }) => {
 
 export const PUT: RequestHandler = route(async ({ request }) => {
 	const b = await readBody(request);
-	return saveDesign(text(b.path, 'path'), { html: text(b.html, 'html'), css: text(b.css, 'css') }, typeof b.accepted === 'string' ? b.accepted : undefined);
+	const path = text(b.path, 'path');
+	await saveDesign(path, { html: text(b.html, 'html'), css: text(b.css, 'css') }, typeof b.accepted === 'string' ? b.accepted : undefined);
+	await compareBlocks();
+	return readDesign(path);
 });
 
 function readNote(n: Fields): DesignNote {
@@ -39,11 +44,12 @@ function readNote(n: Fields): DesignNote {
 }
 const readPart = (p: Fields): DesignPart => ({ way: way(p.way), name: text(p.name, 'name'), before: text(p.before, 'before'), after: text(p.after, 'after') });
 
-/** Keeps what the AI proposed until it is decided, or says in which conversation it is talked over. */
+/** Keeps what the AI proposed until it is decided, says in which conversation it is talked over, or the size it is looked at. */
 export const PATCH: RequestHandler = route(async ({ request }) => {
 	const b = await readBody(request);
 	const path = text(b.path, 'path');
-	const d = fields(b.draft);
+	const [d, seen] = [fields(b.draft), fields(b.seen)];
+	if (seen) return rememberSize(path, { w: Number(seen.w), h: seen.h === null ? null : Number(seen.h) });
 	if (!d) return talkOver(path, text(b.id, 'id'), text(b.talk, 'talk'));
 	const [part, note] = [fields(d.part), fields(d.note)];
 	const draft: DesignDraft = {
@@ -57,5 +63,7 @@ export const PATCH: RequestHandler = route(async ({ request }) => {
 /** The proposal is discarded. */
 export const DELETE: RequestHandler = route(async ({ request }) => {
 	const b = await readBody(request);
-	return dropDraft(text(b.path, 'path'), text(b.id, 'id'));
+	const [path, id] = [text(b.path, 'path'), text(b.id, 'id')];
+	if ((await readDesign(path)).drafts.some((d) => d.id === id && d.shared)) await keepBlock(id);
+	return dropDraft(path, id);
 });

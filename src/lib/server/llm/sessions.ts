@@ -64,10 +64,20 @@ export async function saveSession(session: StoredSession, at = new Date().toISOS
 /** How the message that opens the conversation about a question starts: the ones from before do not say where they come from. */
 const ABOUT_QUESTION = /^Help me decide this question: "/;
 
-const metaOf = ({ id, title, personality, by, effort, from, parentId, createdAt, updatedAt, messages }: StoredSession): ChatSessionMeta => ({
+const metaOf = ({ id, title, personality, by, effort, from, unopened, parentId, createdAt, updatedAt, messages }: StoredSession): ChatSessionMeta => ({
 	// The ones from before have none.
-	id, title, personality: personalityOf(personality)?.id ?? null, by: by ?? null, effort: effort ?? null, from: from ?? (ABOUT_QUESTION.test(messages[0]?.content ?? '') ? 'questions' : null), parentId, createdAt, updatedAt
+	id, title, personality: personalityOf(personality)?.id ?? null, by: by ?? null, effort: effort ?? null, from: from ?? (ABOUT_QUESTION.test(messages[0]?.content ?? '') ? 'questions' : null), ...(unopened ? { unopened } : {}), parentId, createdAt, updatedAt
 });
+
+/** The person opens it. */
+export async function openSession(id: string): Promise<StoredSession> {
+	const session = await loadSession(id);
+	if (session.unopened) {
+		delete session.unopened;
+		await saveSession(session, session.updatedAt);
+	}
+	return session;
+}
 
 export const publicSession = (s: StoredSession): ChatSession => ({ ...metaOf(s), messages: s.messages });
 
@@ -83,11 +93,11 @@ export async function listSessions(): Promise<ChatSessionMeta[]> {
 
 const fileNames = async () => (await readdir(await cacheDir('chat'))).filter((n) => n.endsWith('.json'));
 
-/** A thread that opens with what waits to be decided, each thing in its own message. */
-export async function createThread(id: string, title: string, by: Reviewer | null, found: Proposal[]): Promise<void> {
+/** A thread that opens with what waits to be decided, each thing in its own message. unopened: it is not in the chat until the person opens it. */
+export async function createThread(id: string, title: string, by: Reviewer | null, found: Proposal[], unopened = false): Promise<void> {
 	const at = new Date().toISOString();
 	await saveSession({
-		id, title: titleFrom(title), personality: null, by, effort: null, from: null, parentId: null, createdAt: at, updatedAt: at, inherited: [],
+		id, title: titleFrom(title), personality: null, by, effort: null, from: null, ...(unopened ? { unopened } : {}), parentId: null, createdAt: at, updatedAt: at, inherited: [],
 		messages: found.map((p): ChatMessage => ({ id: randomUUID(), role: 'assistant', at, finding: p.id, content: [`**${p.title}**`, p.why, quotesOf(p)].filter(Boolean).join('\n\n') }))
 	});
 }

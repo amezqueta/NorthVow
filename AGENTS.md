@@ -38,6 +38,7 @@ SvelteKit with Svelte 5 and TypeScript, on Node 22.17 or later.
 - When editing a design, propose the same fix in the sibling designs of its folder; never change them without proposing it.
 - A list with many items shows a limited number and loads more as the person scrolls.
 - While content loads, show a skeleton placeholder in its final shape, never an empty space.
+- Blocks repeated across designs carry the same `shared-block` name; each design keeps its own copy and nothing is unified without confirmation.
 
 When touching `src/**`:
 

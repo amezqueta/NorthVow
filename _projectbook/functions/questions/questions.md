@@ -16,7 +16,7 @@ The design is redone from how it is now, and the result waits in its editor as o
 
 "Ask the AI" opens a conversation about that question in the chat, where the AI explains each answer. Going back to it continues the same conversation. If the question comes from a review finding, that conversation is the thread of the review. If the person accepts there what the AI proposes, the question is answered. A question that comes from a review finding resolves with it: accepting the finding writes its change and answers the question, rejecting it removes the question without answering.
 
-A question can be removed without answering. The last answer or removal can be undone while its document stays the same. What the AI asks in the chat only to go on talking does not stay as a question. If the AI cannot prepare the answers, the question stays and can be asked again.
+A question can be removed without answering. The last answer or removal can be undone while its document stays the same. What the AI asks in the chat only to go on talking does not stay as a question. A question the AI cannot ground in a folder, a document or a design is removed instead of asked, because its findings stay in the review.
 
 ## How it will look
 

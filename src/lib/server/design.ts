@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { getSection, INDEX, pageOf, setSection, splitFront, VIEWS } from '#lib/doc.ts';
-import { belongs, cleanCss, isDesign, offLook, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look, type Style } from '#lib/design.ts';
+import { belongs, cleanCss, isDesign, HEIGHTS, offLook, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look, type Seen, type Style, WIDTHS } from '#lib/design.ts';
 import { linksIn } from '#lib/markdown.ts';
 import { assertWritable, change, exclusive, getProject, readText, titleFromName, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
@@ -15,7 +15,7 @@ const MAX = 1_000_000;
 /** What is proposed is not part of the project yet: it goes in .cache. */
 const draftsFile = async () => path.join(await cacheDir('designs'), 'drafts.json');
 
-async function readDrafts(): Promise<Record<string, DesignDraft[]>> {
+export async function readDrafts(): Promise<Record<string, DesignDraft[]>> {
 	try {
 		const all: Record<string, DesignDraft[] | DesignDraft> = JSON.parse(await readFile(await draftsFile(), 'utf8'));
 		// Before, a design had only one.
@@ -24,6 +24,29 @@ async function readDrafts(): Promise<Record<string, DesignDraft[]>> {
 		if ((e as NodeJS.ErrnoException).code === 'ENOENT' || e instanceof SyntaxError) return {};
 		throw e;
 	}
+}
+
+/** Call only inside exclusive(). */
+export const writeDrafts = async (drafts: Record<string, DesignDraft[]>) => writeText(await draftsFile(), JSON.stringify(drafts));
+
+const sizesFile = async () => path.join(await cacheDir('designs'), 'sizes.json');
+
+async function readSizes(): Promise<Record<string, Seen>> {
+	try {
+		return JSON.parse(await readFile(await sizesFile(), 'utf8'));
+	} catch (e) {
+		if ((e as NodeJS.ErrnoException).code === 'ENOENT' || e instanceof SyntaxError) return {};
+		throw e;
+	}
+}
+
+/** The size the person leaves the canvas at. It is how it is looked at, not part of the design. */
+export async function rememberSize(rel: string, { w, h }: Seen): Promise<{ ok: true }> {
+	await check(rel);
+	const within = (n: number, { min, max }: typeof WIDTHS) => Number.isInteger(n) && n >= min && n <= max;
+	if (!within(w, WIDTHS) || (h !== null && !within(h, HEIGHTS))) throw new AppError('That size is out of range');
+	await exclusive(async () => writeText(await sizesFile(), JSON.stringify({ ...(await readSizes()), [rel]: { w, h } })));
+	return { ok: true };
 }
 
 /** Document of the folder where a design lives. */
@@ -46,15 +69,15 @@ const checkSize = (look: Look) => {
 
 export async function readDesign(rel: string): Promise<DesignFile> {
 	await check(rel);
-	const [html, css, drafts] = await Promise.all([readText(rel), readText(STYLE_PATH), readDrafts()]);
-	return { html: html || null, css, drafts: drafts[rel] ?? [] };
+	const [html, css, drafts, sizes] = await Promise.all([readText(rel), readText(STYLE_PATH), readDrafts(), readSizes()]);
+	return { html: html || null, css, drafts: drafts[rel] ?? [], ...(sizes[rel] ? { seen: sizes[rel] } : {}) };
 }
 
 /** The proposals that wait. The ones whose folder is gone can no longer be decided. */
 export async function listDrafts(): Promise<DesignWaiting[]> {
 	const drafts = Object.entries(await readDrafts());
 	const there = await Promise.all(drafts.map(([rel]) => check(rel).then(() => true, () => false)));
-	return drafts.filter((_, i) => there[i]).flatMap(([path, list]) => list.map(({ id, session, talk, at }) => ({ path, id, session, talk, at })));
+	return drafts.filter((_, i) => there[i]).flatMap(([path, list]) => list.map(({ id, session, talk, at, shared }) => ({ path, id, session, talk, at, shared })));
 }
 
 /** The look shared by all the designs, and the ones that do not follow it, with the reason. */
@@ -102,7 +125,7 @@ async function putDrafts(rel: string, next: (list: DesignDraft[]) => DesignDraft
 	const drafts = await readDrafts();
 	drafts[rel] = next(drafts[rel] ?? []);
 	if (!drafts[rel].length) delete drafts[rel];
-	await writeText(await draftsFile(), JSON.stringify(drafts));
+	await writeDrafts(drafts);
 }
 
 /** A proposal with the same id is changed in its place. */

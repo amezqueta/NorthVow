@@ -14,6 +14,10 @@
   p { margin: 0; }
   section { margin-bottom: 36px; }
   .redoing { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 10px 14px; background: linear-gradient(135deg, var(--accent-soft), var(--bg-raised) 55%); border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+  .removed-banner { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding: 12px 16px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .removed-text { flex: 1; font-size: 14px; }
+  .x-close { padding: 6px 9px; border: none; background: none; color: var(--text-dim); font-size: 14px; cursor: pointer; border-radius: var(--radius-sm); }
+  .x-close:hover { background: var(--bg-hover); color: var(--text); }
   .help { margin-bottom: 12px; font-size: 14px; }
   .question { padding: 14px 18px; }
   .question + .question { margin-top: 12px; }
@@ -48,6 +52,16 @@
     <button class="button">Interview me</button>
   </header>
 
+  <div class="removed-banner">
+    <span class="removed-text">Answer written in screens/panes/panes.md: "Four fit at most, so each one stays readable."</span>
+    <button class="button">Undo</button>
+    <button class="x-close" aria-label="Close">✕</button>
+  </div><div class="removed-banner">
+    <span class="removed-text">Question removed: "Is the project folder committed with the code?"</span>
+    <button class="button">Undo</button>
+    <button class="x-close" aria-label="Close">✕</button>
+  </div>
+
   <div class="redoing"><span>Redoing map.html with your answer: "One color or two?"</span><button class="button">Stop</button></div>
 
   <section>
@@ -74,11 +88,7 @@
           <div class="rest"><span>It can wait</span><span>Remove</span></div>
         </div>
       </article>
-      <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 16px; border: 1px dashed var(--border); border-radius: var(--radius-sm); font-size: 14px; opacity: 0.45; transform: scale(0.92); transform-origin: left top;">
-        <span>Four, so they can be read well</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>
-        <span class="muted" style="font-size: 13px;">screens/panes/panes.md</span>
-      </div>
+
       <article class="card question">
         <div class="head"><h3>Is the project folder committed with the code?</h3><span class="muted">⌄</span></div>
         <p class="muted why">Two documents say different things about what Git carries.</p>

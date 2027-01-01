@@ -6,10 +6,10 @@ export interface Span {
 	end: number;
 }
 
-const VOID = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
+export const VOID = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
 /** What they hold is not markup. */
-const RAW = /^(?:style|script|title|textarea)$/;
-const TAG = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi;
+export const RAW = /^(?:style|script|title|textarea)$/;
+export const TAG = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi;
 
 /** Every element inside the body, in the order it is written. A drawing counts as one piece. */
 export function spansOf(html: string): Span[] {

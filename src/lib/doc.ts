@@ -169,5 +169,8 @@ export function pageOf(path: string): string {
 /** A file, right where something is said. quote is a phrase of the document or the key of a variable. */
 export const pointTo = (path: string, quote: string) => `${pageOf(path)}${quote ? `${pageOf(path).includes('?') ? '&' : '?'}quote=${encodeURIComponent(quote)}` : ''}`;
 
+/** A design with one of its proposals in view. */
+export const proposalPage = (path: string, id: string) => `${pageOf(path)}&proposal=${encodeURIComponent(id)}`;
+
 /** The map with something open: the path of a folder or of a document. */
 export const mapPage = (path: string) => `/?open=${encodeURIComponent(path || 'project.md')}`;

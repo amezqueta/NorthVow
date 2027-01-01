@@ -697,3 +697,41 @@ test('design: a proposal stays outside the project; saving links it, moving fixe
 
 	for (const bad of ['map.html', 'nothing/x.html', 'screens/map.md', '../x/y.html', '.cache/x.html']) await assert.rejects(saveDesign(bad, look), undefined, bad);
 });
+
+test('shared blocks: a difference waits in each design until it is gone or kept', async () => {
+	const { compareBlocks, keepBlock, listBlocks } = await import('../../src/lib/server/blocks.ts');
+	const { rememberSize } = await import('../../src/lib/server/design.ts');
+	const page = (body: string) => `<!doctype html>\n<html><head></head><body>${body}</body></html>\n`;
+	const card = (more: string) => page(`<div class="card" shared-block="card"><h3>A</h3>${more}</div>`);
+	const [a, b] = ['screens/map/one.html', 'screens/map/two.html'];
+	await saveDesign(a, { html: card(''), css: '' });
+	await saveDesign(b, { html: card(''), css: '' });
+	await compareBlocks();
+	assert.deepEqual(await listDrafts(), []);
+	assert.deepEqual(await listBlocks(), [{ name: 'card', designs: [a, b] }]);
+
+	await new Promise((r) => setTimeout(r, 15));
+	await saveDesign(b, { html: card('<p>New</p>'), css: '' });
+	await compareBlocks();
+	const [forA, forB] = [(await readDesign(a)).drafts[0], (await readDesign(b)).drafts[0]];
+	assert.deepEqual([forA.shared, forA.html], [{ name: 'card', like: b }, card('<p>New</p>')]);
+	assert.deepEqual([forB.shared, forB.html], [{ name: 'card', like: a }, card('')]);
+	await compareBlocks();
+	assert.deepEqual((await readDesign(a)).drafts, [forA], 'the same difference is the same proposal');
+
+	// Kept as it is, it does not come back until one of them changes.
+	await keepBlock(forA.id);
+	await dropDraft(a, forA.id);
+	await compareBlocks();
+	assert.deepEqual((await readDesign(a)).drafts, []);
+	await saveDesign(b, { html: card('<p>New</p><p>More</p>'), css: '' });
+	await compareBlocks();
+	const [again] = (await readDesign(a)).drafts;
+	await saveDesign(a, again, again.id);
+	await compareBlocks();
+	assert.deepEqual(await listDrafts(), []);
+
+	await rememberSize(a, { w: 375, h: null });
+	assert.deepEqual((await readDesign(a)).seen, { w: 375, h: null });
+	await assert.rejects(rememberSize(a, { w: 10, h: 900 }), { status: 400 });
+});

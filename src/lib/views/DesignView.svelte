@@ -6,14 +6,16 @@
 	import { api } from '#lib/api.ts';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import DesignCanvas, { type Picked } from '#lib/components/design/DesignCanvas.svelte';
+	import BlocksControl from '#lib/components/design/BlocksControl.svelte';
 	import CodeBar from '#lib/components/design/CodeBar.svelte';
 	import ProposalCard from '#lib/components/design/ProposalCard.svelte';
 	import SizeControl from '#lib/components/design/SizeControl.svelte';
 	import { applied, isBlank, markPart, partOf, replacePart, takeAsked, tidy, withSize } from '#lib/components/design/dom.ts';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { errorMessage, parentOf } from '#lib/components/pages/util.ts';
-	import { cleanCss, HEIGHTS, HIGH, sizeFor, sizeOf, STANDARD, STARTER_CSS, TALL, WIDTHS, type DesignAnswer, type DesignDraft, type DesignNote, type Look } from '#lib/design.ts';
+	import { cleanCss, HEIGHTS, HIGH, sizeFor, sizeOf, STANDARD, STARTER_CSS, TALL, WIDTHS, type DesignAnswer, type DesignDraft, type DesignNote, type Look, type NamedBlock } from '#lib/design.ts';
 	import { mapPage } from '#lib/doc.ts';
+	import { blocksOf } from '#lib/blocks.ts';
 	import { spansOf } from '#lib/markup.ts';
 	import { appear } from '#lib/state/motion.svelte.ts';
 	import { editors } from '#lib/state/editors.svelte.ts';
@@ -90,7 +92,11 @@
 	const waitingHere = $derived(review.designs.filter((d) => d.path === path).map((d) => `${d.id} ${d.at} ${d.talk}`).join());
 	let turn = 0;
 	let opened: string | null = null;
+	/** The proposal a link leads to. */
+	let pointed: string | null = null;
+	$effect.pre(() => void (pointed = here.url.searchParams.get('proposal')));
 	$effect(() => {
+		void here.url.searchParams.get('proposal');
 		void project.revision;
 		const target = path;
 		// The chat may draw it while it is open.
@@ -101,12 +107,14 @@
 	async function load(target: string) {
 		const id = ++turn;
 		if (target !== opened) {
+			rememberSize();
 			opened = target;
 			loaded = lossy = before = theirs = false;
 			clash = null;
 			canvas?.recenter();
 			wide = sizeOf(null).w;
 			high = HIGH;
+			sized = null;
 			steps = [];
 			at = -1;
 			kept = picked = null;
@@ -138,13 +146,19 @@
 			if (!clash?.html) theirs = false;
 			if (!saving) {
 				drafts = file.drafts.toReversed();
-				const fresh = drafts.find((d) => !seen.has(versionOf(d)));
+				// A block that differs waits without taking over what is being looked at, unless it is the one the person comes for.
+				const fresh = (pointed && drafts.find((d) => d.id === pointed)) || drafts.find((d) => !d.shared && !seen.has(versionOf(d)));
+				if (fresh?.id === pointed) pointed = null;
 				drafts.forEach((d) => seen.add(versionOf(d)));
 				if (fresh) {
 					view(fresh.id);
 					// A design that is only a proposal yet.
 					if (!loaded && !file.html) wide = sizeOf(tidy(fresh.html, target).size).w;
 				} else if (!drafts.some((d) => d.id === current)) current = null;
+			}
+			if (!loaded) {
+				if (file.seen) ({ w: wide, h: high } = file.seen);
+				sized = { path: target, w: wide, h: high };
 			}
 			loaded = true;
 		} catch (e) {
@@ -153,13 +167,46 @@
 	}
 	onDestroy(() => {
 		turn++;
+		rememberSize();
 		if (redoing) sketching.stop();
 	});
+
+	/** The size of the canvas that is already kept, for each design. */
+	let sized: { path: string; w: number; h: number | null } | null = null;
+	let sizing: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		void [wide, high];
+		// While it is dragged, it is not kept at every step.
+		clearTimeout(sizing);
+		sizing = setTimeout(rememberSize, 500);
+	});
+	function rememberSize() {
+		clearTimeout(sizing);
+		if (!sized || (sized.w === wide && sized.h === high)) return;
+		sized = { path: sized.path, w: wide, h: high };
+		// It is only a convenience.
+		api.seeDesign(sized.path, { w: wide, h: high }).catch(() => {});
+	}
 
 	function view(id: string | null) {
 		current = id;
 		before = false;
 	}
+
+	// --- Blocks that repeat in several designs ---
+
+	let named = $state.raw<NamedBlock[]>([]);
+	$effect(() => {
+		void [project.revision, kept];
+		api.blocks().then((list) => (named = list), () => {});
+	});
+	/** With what is not saved yet in this one. */
+	const blocks = $derived.by(() => {
+		const mine = new Set(now ? blocksOf(now.html).map((b) => b.name) : []);
+		const others = named.map((b) => ({ name: b.name, designs: b.designs.filter((p) => p !== path) }));
+		const fresh = [...mine].filter((n) => !others.some((b) => b.name === n)).map((name) => ({ name, designs: [] as string[] }));
+		return [...others, ...fresh].map((b) => ({ ...b, designs: mine.has(b.name) ? [path, ...b.designs] : b.designs })).filter((b) => b.designs.length).sort((a, b) => a.name.localeCompare(b.name));
+	});
 
 	// --- Changing by hand ---
 
@@ -390,6 +437,7 @@
 			<SizeControl name="height" value={tall} whole={high === null} limits={HEIGHTS} options={TALL.map((s) => ({ label: s.label, size: s.h }))} set={(to) => canvas?.setHeight(to)} drag={(e, ended) => canvas?.dragHeight(e, ended)} />
 		{/if}
 		{#if shown}
+			<BlocksControl {blocks} {path} chosen={picked && !proposal ? { label: picked.name, block: picked.block } : null} name={(to) => canvas?.nameBlock(to)} />
 			<button class="btn" title="The HTML and CSS of the file, to see and change them" aria-pressed={coding} onclick={() => (coding = !coding)}><Code size={15} /> Code</button>{/if}
 		{#if now}
 			<button class="btn icon" aria-label={at > 0 ? `Undo, ${at} left` : 'Undo'} title="Undo (Ctrl+Z)" disabled={at < 1 || !!proposal} onclick={undo}><Undo2 size={15} />{#if at > 0}<small>{at}</small>{/if}</button>
@@ -540,5 +588,12 @@
 		.body { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 		.pane { width: auto; max-height: 45cqh; border-top: 1px solid var(--border); border-left: 0; }
 		.pane .quiet { display: none; }
+		.proposals { flex: none; display: flex; align-items: start; overflow: auto hidden; padding-bottom: 6px; }
+		.preparing { flex: 0 0 380px; }
+	}
+	@container panel (max-width: 700px) {
+		header { row-gap: 8px; }
+		nav { flex: 1 1 100%; }
+		.over { justify-content: safe start; }
 	}
 </style>

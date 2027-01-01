@@ -160,6 +160,26 @@ async function fits(edits: Edit[]): Promise<boolean> {
 	}
 }
 
+/** The ones whose change no longer finds its words in the documents. A rule has none. */
+export const listOutdated = (): Promise<Proposal[]> => serial(async () => {
+	const open = (await split((await load()).list)).open.filter((p) => !p.rule && p.edits.length);
+	const fit = await Promise.all(open.map((p) => fits(p.edits)));
+	return open.filter((_, i) => !fit[i]);
+});
+
+/** The same change, on what the documents say now. old: what it was written from, so that what was changed or decided meanwhile stays. */
+export function rewriteEdits(id: string, old: Edit[], edits: Edit[]): Promise<void> {
+	return serial(async () => {
+		const store = await load();
+		const p = store.list.find((x) => x.id === id);
+		if (!p || JSON.stringify(p.edits) !== JSON.stringify(old) || (await fits(old)) || !(await fits(edits))) return;
+		Object.assign(p, { edits, at: new Date().toISOString() });
+		// What it proposed at first no longer fits: there is nothing to go back to.
+		delete p.proposed;
+		await save(store);
+	});
+}
+
 /** The proposals as they are shown: they say whether the text has changed since they were made. */
 const view = (list: Proposal[]): Promise<Proposal[]> => Promise.all(list.map(async (p) => {
 	const lost = !!p.replaces && !(await readEntries('rules')).some((e) => same(e.title, p.replaces!));
@@ -468,6 +488,17 @@ export function leaveAsQuestion(id: string): Promise<Proposal[]> {
 		proposal.later = true;
 		await save(store);
 		return view((await split(store.list)).open);
+	});
+}
+
+/** What was left for later waits again in its thread, without its question. */
+export function backToReview(id: string): Promise<void> {
+	return serial(async () => {
+		const store = await load();
+		const proposal = store.list.find((p) => p.id === id);
+		if (!proposal?.later) return;
+		delete proposal.later;
+		await save(store);
 	});
 }
 

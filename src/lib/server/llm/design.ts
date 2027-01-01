@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { BRIEF_PATH } from '#lib/brief.ts';
 import { ASKED, cleanCss, readAnswer, readNote, sizeFor, sizeOf, STARTER_CSS, STYLE_PATH, TARGET, type DesignAnswer, type DesignPart, type Look, type OnScreen } from '#lib/design.ts';
+import { SHARED_BLOCK } from '#lib/blocks.ts';
 import { spansOf } from '#lib/markup.ts';
 import { spokenLanguage } from '#lib/server/settings.ts';
 import { OPTIONS } from './options.ts';
@@ -23,7 +24,8 @@ How to design:
 
 Rules of the format:
 - It is a still picture: no scripts, no images, no external fonts and no addresses to other sites. Draw icons with a simple inline <svg>.
-- ${STYLE_PATH} is the look shared by all the designs. Use its variables and classes, and do not repeat its values. What only this design needs goes in one <style> in the <head>.`;
+- ${STYLE_PATH} is the look shared by all the designs. Use its variables and classes, and do not repeat its values. What only this design needs goes in one <style> in the <head>.
+- An element with the attribute ${SHARED_BLOCK} repeats in other designs. Keep the attribute and its name, and change what it is made of only if the request is about it.`;
 
 const WHOLE = 'Answer with the complete document, from <!doctype html> to </html>, in one ```html block. Keep what the request does not mention exactly as it is.';
 const NEW_STYLE = `${STYLE_PATH} does not exist yet: write it first, in one \`\`\`css block. It has ":root" with the variables --bg, --surface, --text, --text-dim, --border, --accent, --accent-text, --radius and --font, using #rrggbb for colors, plus the base of body and the classes that several screens will share (.card, .button, .input). Take the colors from the documents.`;

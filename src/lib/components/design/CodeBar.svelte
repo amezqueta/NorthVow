@@ -2,6 +2,7 @@
 	import { ChevronDown } from '@lucide/svelte';
 	import { cleanCss, STYLE_PATH, type Look } from '#lib/design.ts';
 	import { project } from '#lib/state/project.svelte.ts';
+	import { blocksOf } from '#lib/blocks.ts';
 	import { elementAt, joinStyle, linesOf, splitStyle } from '#lib/markup.ts';
 	import CodeText from './CodeText.svelte';
 	import { elementOf, rulesFor, tidy } from './dom.ts';
@@ -77,6 +78,15 @@
 	}
 
 	const lines = $derived(way ? linesOf(own.html, way) : null);
+	/** The blocks that repeat in other designs, without the ones inside another. */
+	const blocks = $derived(blocksOf(own.html).filter((b, _, all) => !all.some((o) => o !== b && o.start <= b.start && o.end >= b.end)));
+	const shared = $derived(blocks.flatMap((b) => linesOf(own.html, b.way) ?? []));
+	/** The ones around what is chosen or, if there are none, all of them. */
+	const names = $derived.by(() => {
+		const all = blocksOf(own.html);
+		const around = way ? all.filter((b) => b.way.every((n, i) => way[i] === n)) : [];
+		return [...new Set((around.length ? around.slice(-1) : all).map((b) => b.name))];
+	});
 	const element = $derived(way ? elementOf(look.html, way) : null);
 	const ownRules = $derived(element ? rulesFor(element, own.css) : []);
 	const sharedRules = $derived(element ? rulesFor(element, look.css) : []);
@@ -99,9 +109,9 @@
 	</div>
 	<div class="columns">
 		<div class="column">
-			<p class="title">HTML</p>
+			<p class="title">HTML {#if names.length}<span class="key">{names.length === 1 ? 'shared block' : 'shared blocks'} {names.map((n) => `«${n}»`).join(' ')}</span>{/if}</p>
 			<div class="code">
-				<CodeText bind:this={texts.html} says={own.html} label="HTML of the design" {editable} marked={lines ? [lines] : []} clean={(t) => splitStyle(write(t, own.css)).html} onchange={(t) => send(joinStyle(t, own.css))} onchoose={choose} />
+				<CodeText bind:this={texts.html} says={own.html} label="HTML of the design" {editable} marked={lines ? [lines] : []} {shared} clean={(t) => splitStyle(write(t, own.css)).html} onchange={(t) => send(joinStyle(t, own.css))} onchoose={choose} />
 			</div>
 		</div>
 		<div class="column">
@@ -135,6 +145,7 @@
 	p { margin: 0; }
 	.title { flex: none; display: flex; gap: 8px; padding: 4px 14px; font: 11px/18px var(--mono); white-space: nowrap; color: var(--text-faint); background: var(--bg); border-bottom: 1px solid var(--border); }
 	.title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--accent-text); }
+	.title .key { margin-left: auto; color: var(--shared); }
 	.code { flex: 1; min-height: 0; overflow: auto; background: var(--bg); }
 	.code:focus-within { box-shadow: inset 0 0 0 1px var(--accent-strong); }
 	.of { position: sticky; top: 0; left: 0; z-index: 2; width: fit-content; min-width: 100%; box-sizing: border-box; padding: 2px 14px; font-size: 11px; color: var(--text-dim); background: var(--bg-panel); }

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '#lib/components/pages/pages.css';
+	import { X } from '@lucide/svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { api } from '#lib/api.ts';
 	import { chat, interview } from '#lib/components/chat/chat.svelte.ts';
@@ -67,15 +68,15 @@
 
 	<div role="status" class="notices">
 		{#if settled}
-			<div class="pg-notice ok" in:appear>
+			<div class="pg-notice settled" in:appear>
 				<p>
 					{#if settled.error}{settled.error}
-					{:else if settled.answer}Written in <a href={pointTo(settled.question.target, settled.answer)}>{project.titleOf(settled.question.target)}</a>: "{settled.question.title}"
-					{:else}Removed: "{settled.question.title}"{/if}
+					{:else if settled.answer}Answer written in <a href={pointTo(settled.question.target, settled.answer)}>{settled.question.target}</a>: "{settled.answer}"
+					{:else}Question removed: "{settled.question.title}"{/if}
 				</p>
 				<div class="pg-actions">
 					{#if !settled.error}<button class="btn" onclick={undo}>Undo</button>{/if}
-					<button class="btn ghost" onclick={() => (settled = null)}>Close</button>
+					<button class="btn icon ghost" aria-label="Close" title="Close" onclick={() => (settled = null)}><X size={16} /></button>
 				</div>
 			</div>
 		{/if}
@@ -127,6 +128,7 @@
 	.pg-head { margin-bottom: 20px; }
 	/* In sight wherever the question answered was. */
 	.notices { position: sticky; top: 0; z-index: 2; }
+	.settled { background: var(--bg-raised); }
 	.page-head { margin: 0; }
 	.pg-section > h2 { margin-bottom: 2px; }
 	h2 span { font-size: 15px; font-weight: 400; color: var(--text-dim); }

@@ -28,9 +28,11 @@
 			// It is only a convenience.
 		}
 	}
+	/** What a review found is in Review until it is opened from there. */
+	const threads = $derived(chat.sessions.filter((s) => !s.unopened));
 	/** The most recent first, as they come. */
 	const listed = $derived.by(() => {
-		const list = only ? chat.sessions.filter((s) => chat.waitsIn(s.id)) : chat.sessions;
+		const list = only ? threads.filter((s) => chat.waitsIn(s.id)) : threads;
 		return sort === 'oldest' ? list.toReversed() : sort === 'waiting' ? list.toSorted((a, b) => chat.waitsIn(b.id) - chat.waitsIn(a.id)) : list;
 	});
 
@@ -49,7 +51,7 @@
 </script>
 
 <div class="threads">
-{#if chat.sessions.length}
+{#if threads.length}
 	<div class="bar">
 		<div class="show" role="group" aria-label="Which threads">
 			<button aria-pressed={!only} onclick={() => { only = false; keep(); }}>All</button>
@@ -82,7 +84,7 @@
 				</div>
 			{/if}
 		</li>
-	{:else}<li class="none">{#if chat.loading}<Skeleton shape="rows" count={5} label="Loading threads" />{:else}{chat.sessions.length ? 'Nothing waits for you in any thread.' : 'There are no threads yet.'}{/if}</li>{/each}
+	{:else}<li class="none">{#if chat.loading}<Skeleton shape="rows" count={5} label="Loading threads" />{:else}{threads.length ? 'Nothing waits for you in any thread.' : 'There are no threads yet.'}{/if}</li>{/each}
 	{#if limit < listed.length}<li class="none"><More bind:limit step={STEP} /></li>{/if}
 </ul>
 </div>

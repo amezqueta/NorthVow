@@ -10,6 +10,10 @@ class Review {
 	proposals = $state.raw<Proposal[]>([]);
 	/** Designs drawn and not decided yet: they are accepted in their editor. */
 	designs = $state.raw<DesignWaiting[]>([]);
+	/** The ones somebody asked for. */
+	drawn = $derived(this.designs.filter((d) => !d.shared));
+	/** The blocks that differ between designs, by name: each one is a single thing to decide. */
+	blocks = $derived([...Map.groupBy(this.designs.filter((d) => d.shared), (d) => d.shared!.name)]);
 	error = $state<string | null>(null);
 
 	/** Already written: they are seen in the message that made them, where they can be taken back. */

@@ -48,6 +48,10 @@
       border-radius:var(--radius-sm); font-size:12px; color:var(--text-dim); }
     .width .menu div.on { background:var(--accent-soft); color:var(--accent-text); }
     .width .menu span { margin-left:auto; color:var(--text-faint); }
+    .width .menu input { width:100%; box-sizing:border-box; margin:2px 0 1px; padding:6px 9px;
+      font:inherit; font-size:12px; background:var(--bg); border:1px solid var(--border);
+      border-radius:var(--radius-sm); color:var(--text); }
+    .width .menu input:focus { border-color:var(--accent); outline:none; }
 
     .warnbar { display:flex; align-items:center; gap:10px; padding:8px 14px;
       background:var(--mark); border-bottom:1px solid var(--border); font-size:13px; }
@@ -141,7 +145,7 @@
     .edit { display:flex; align-items:center; padding:6px 8px;
       border:1px solid var(--accent); border-radius:var(--radius-sm);
       background:var(--bg); font-size:13px; color:var(--text-dim); }
-    .caret { width:2px; height:14px; margin-left:2px; background:var(--accent); }
+    .caret { width:2px; height:14px; margin-left:2px; }
 
     .dropline { display:flex; align-items:center; gap:8px; padding:4px 18px 16px; }
     .dropline .line { flex:1; border-top:2px dashed var(--accent); }
@@ -174,6 +178,15 @@
     .ln:hover { background:var(--bg-hover); }
     .ln.is-selected { background:var(--accent-soft); color:var(--accent-text);
       box-shadow:inset 2px 0 0 var(--accent); }
+    :root { --shared:#4fd8c8; }
+    .ln.is-shared { color:var(--shared); box-shadow:inset 2px 0 0 var(--shared); }
+    .col-head .shared-key { margin-left:auto; color:var(--shared); font-size:11px; }
+
+    /* Shared block under the pointer in the preview: outline and its name */
+    .tile.is-shared-hover { outline:2px solid var(--shared); outline-offset:3px; }
+    .shared-name { position:absolute; top:-26px; left:-3px; padding:1px 8px;
+      border-radius:999px; background:var(--shared); color:var(--on-accent);
+      font-family:var(--mono); font-size:11px; white-space:nowrap; }
     .ln .no { width:22px; flex:none; text-align:right; color:var(--text-faint); user-select:none; }
 
     /* Proposals, newest first, and the way to the chat below them */
@@ -195,23 +208,24 @@
     .asked { margin:0; font-size:13px; color:var(--text); }
     .asked em { color:var(--text-dim); font-style:normal; }
 
-    .preview { display:grid; gap:7px; padding:8px; border:1px solid var(--border);
-      border-radius:var(--radius-sm); background:var(--bg); }
-    .preview-top { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-faint); }
-    .preview-top svg { width:12px; height:12px; flex:none; opacity:.85; }
-    .preview-top .view { margin-left:auto; font-family:var(--mono); }
-    .preview-frame { display:grid; gap:6px; padding:6px;
-      border:1px dashed var(--border-strong); border-radius:4px; }
-    .pbar { height:9px; border-radius:3px; background:var(--bg-raised); border:1px solid var(--border); }
-    .pbar.is-removed { background:transparent; border-style:dashed; }
-    .pcells { display:grid; gap:6px; }
-    .pcells.three { grid-template-columns:repeat(3,1fr); }
-    .pcells.stack { grid-template-columns:1fr; }
-    .pcell { height:24px; border-radius:3px; background:var(--bg-raised); border:1px solid var(--border); }
-    .pcell.is-changed { border-color:var(--accent); background:var(--accent-soft); }
-    .pcell.grows { height:auto; padding:5px; display:grid; gap:4px; }
-    .pln { height:5px; border-radius:3px; background:var(--bg-hover); }
-    .pln:first-child { background:var(--accent-soft); border:1px solid var(--border-strong); }
+    /* The miniature: the design seen small, never as wide as the canvas above */
+    .thumbbox { display:grid; gap:6px; justify-items:start; }
+    .thumb-top { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-faint); }
+    .thumb-top svg { width:12px; height:12px; flex:none; opacity:.85; }
+    .thumb-top .view { margin-left:auto; font-family:var(--mono); }
+    .thumb { width:100%; max-width:220px; aspect-ratio:1280 / 900; padding:5px;
+      display:flex; flex-direction:column; gap:4px; overflow:hidden;
+      border:1px dashed var(--border-strong); border-radius:4px; background:var(--bg); }
+    .thumb .t-head { height:6px; flex:none; border-radius:2px; background:var(--bg-hover); }
+    .thumb .t-head.is-removed { background:transparent; border:1px dashed var(--border); }
+    .thumb .t-row { flex:1; min-height:0; display:flex; gap:4px; }
+    .thumb .t-row.stack { flex-direction:column; }
+    .thumb .t-card { flex:1; border:1px solid var(--border); border-radius:3px; background:var(--bg-raised); }
+    .thumb .t-card.is-changed { border-color:var(--accent); background:var(--accent-soft); }
+    .thumb .t-card.grows { padding:3px; display:grid; gap:3px; align-content:space-between; }
+    .thumb .t-line { height:3px; border-radius:2px; background:var(--bg-hover); }
+    .thumb .t-drop { height:3px; flex:none; border-radius:2px;
+      border:1px dashed var(--accent); background:var(--accent-soft); }
     .preview-key { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:11px; color:var(--text-faint); }
     .preview-key span { display:inline-flex; align-items:center; gap:5px; }
     .key { width:10px; height:10px; border-radius:3px; border:1px solid var(--border-strong);
@@ -249,6 +263,46 @@
     .chat-open { display:flex; align-items:center; justify-content:center; gap:7px; }
     .chat-open svg { width:14px; height:14px; flex:none; }
 
+    /* Tablet: the pane of proposals stops being a column and goes below the center */
+    @media (max-width: 1100px) {
+      .body { flex-direction:column; overflow:auto; }
+      .center { flex:0 0 auto; }
+      .pane { width:auto; flex:none; border-left:0; border-top:1px solid var(--border); }
+      .proposals { flex:none; display:flex; gap:10px; align-content:stretch;
+        overflow-x:auto; overflow-y:hidden; padding-bottom:6px; }
+      /* Narrow pane: the thumbnail goes to the left, the summary beside it */
+      .proposal { flex:0 0 380px; grid-template-columns:136px 1fr; align-items:start; }
+      .proposal-head { grid-column:1 / -1; }
+      .thumbbox { grid-column:1; width:136px; }
+      .thumb { max-width:136px; }
+      .proposal > *:not(.proposal-head):not(.thumbbox) { grid-column:2; }
+      .proposal.preparing { display:flex; flex-direction:column; }
+      .drawer { height:200px; }
+    }
+
+    /* Mobile: one column, topbar in two rows, code bar folded */
+    @media (max-width: 700px) {
+      .topbar { flex-wrap:wrap; row-gap:8px; }
+      .topbar h1, .crumb, .chip, .spacer, .topbar .button.primary { order:1; }
+      .topbar .width, .topbar .btn { order:2; }
+      .crumb { flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .width .menu { right:0; max-width:calc(100vw - 28px); }
+
+      .body { flex-direction:column; overflow:auto; }
+      .center { display:contents; }
+      .stage { order:1; flex:none; padding:52px 14px 48px; }
+      .pane { order:2; }
+      .drawer { order:3; height:auto; }
+      .code-split { display:none; }
+
+      .tools { left:14px; right:14px; transform:none; justify-content:flex-start; overflow-x:auto; }
+      .tools > * { flex:none; }
+      .zoombar { left:14px; right:auto; bottom:14px; }
+
+      .proposal { flex:0 0 320px; grid-template-columns:104px 1fr; gap:9px 10px; }
+      .thumbbox { width:104px; }
+      .thumb { max-width:104px; }
+    }
   </style>
 </head>
 <body>
@@ -261,7 +315,7 @@
       <span class="spacer"></span>
       <span class="chip"><span class="dot"></span>3 proposals waiting</span>
 
-      <div class="width" title="Drag to resize the canvas · click the number to type a width">
+      <div class="width" title="Drag to resize the canvas · click the number to type a width" style="box-sizing: border-box; width: 115px; flex: 0 0 auto;">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"></path></svg>
         1280 px
         <span class="caret"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10l4-4 4 4"></path></svg></span>
@@ -273,7 +327,7 @@
         </div>
       </div>
 
-      <div class="width vert" title="Drag to change the height of the canvas · click the number to type a height">
+      <div class="width vert" title="Drag to change the height of the canvas · click the number to type a height" style="box-sizing: border-box; width: 105px; flex: 0 0 auto;">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v12M5 5l3-3 3 3M5 11l3 3 3-3"></path></svg>
         900 px
         <span class="caret"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10l4-4 4 4"></path></svg></span>
@@ -282,6 +336,17 @@
           <div>Medium <span>800</span></div>
           <div class="on">Standard <span>900</span></div>
           <div>Full <span>auto</span></div>
+        </div>
+      </div>
+
+      <div class="width blocks" title="Blocks with a shared-block name, and where they are used" style="box-sizing: border-box; width: 162px; flex: 0 0 auto;">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"></rect><rect x="5.5" y="5.5" width="5" height="5"></rect></svg>
+        2 shared-block
+        <span class="caret"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10l4-4 4 4"></path></svg></span>
+        <div class="menu">
+          <div>card <span>4 designs</span></div>
+          <div>sidebar <span>3 designs</span></div>
+          <input type="text" placeholder="New name…">
         </div>
       </div>
 
@@ -356,7 +421,8 @@
           </div>
 
           <div class="row">
-            <div class="tile is-dragged">
+            <div class="tile is-shared-hover">
+              <span class="shared-name">card</span>
               <h3>Folder</h3>
               <p>What lives here and how it fits the whole.</p>
             </div>
@@ -397,13 +463,13 @@
         </div>
         <div class="code-split">
           <div class="code-col">
-            <div class="col-head">HTML</div>
+            <div class="col-head">HTML <span class="shared-key">shared block «card»</span></div>
             <div class="code">
               <div class="ln"><span class="no">5</span>&lt;div class="row"&gt;</div>
-              <div class="ln"><span class="no">6</span>  &lt;div class="tile"&gt;</div>
-              <div class="ln"><span class="no">7</span>    &lt;h3&gt;Folder&lt;/h3&gt;</div>
-              <div class="ln"><span class="no">8</span>    &lt;p&gt;What lives here and how it fits the whole.&lt;/p&gt;</div>
-              <div class="ln"><span class="no">9</span>  &lt;/div&gt;</div>
+              <div class="ln is-shared"><span class="no">6</span>  &lt;div class="tile" shared-block="card"&gt;</div>
+              <div class="ln is-shared"><span class="no">7</span>    &lt;h3&gt;Folder&lt;/h3&gt;</div>
+              <div class="ln is-shared"><span class="no">8</span>    &lt;p&gt;What lives here and how it fits the whole.&lt;/p&gt;</div>
+              <div class="ln is-shared"><span class="no">9</span>  &lt;/div&gt;</div>
               <div class="ln is-selected"><span class="no">10</span>  &lt;div class="tile is-selected"&gt;</div>
               <div class="ln is-selected"><span class="no">11</span>    &lt;h3&gt;Index&lt;/h3&gt;</div>
               <div class="ln is-selected"><span class="no">12</span>    &lt;p&gt;One entry per section, in order.&lt;/p&gt;</div>
@@ -449,19 +515,20 @@
             </div>
             <p class="asked">“Even cards, and the Index text back.” <em>Nothing is saved until you accept.</em></p>
 
-            <div class="preview">
-              <div class="preview-top">
+            <div class="thumbbox">
+              <div class="thumb-top">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path></svg>
                 If accepted
                 <span class="view">1280 px</span>
               </div>
-              <div class="preview-frame">
-                <div class="pbar"></div>
-                <div class="pcells three">
-                  <div class="pcell is-changed"></div>
-                  <div class="pcell is-changed"></div>
-                  <div class="pcell is-changed"></div>
+              <div class="thumb">
+                <span class="t-head"></span>
+                <div class="t-row">
+                  <span class="t-card is-changed"></span>
+                  <span class="t-card is-changed"></span>
+                  <span class="t-card is-changed"></span>
                 </div>
+                <span class="t-drop"></span>
               </div>
               <div class="preview-key"><span><span class="key"></span>Changes</span></div>
             </div>
@@ -503,18 +570,19 @@
             </div>
             <p class="asked">“Read the folder like a table, one row per card.” <em>Nothing is saved until you accept.</em></p>
 
-            <div class="preview">
-              <div class="preview-top">
+            <div class="thumbbox">
+              <div class="thumb-top">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path></svg>
                 If accepted
                 <span class="view">1280 px</span>
               </div>
-              <div class="preview-frame">
-                <div class="pbar is-removed"></div>
-                <div class="pcells stack">
-                  <div class="pcell is-changed"></div>
-                  <div class="pcell is-changed"></div>
+              <div class="thumb">
+                <span class="t-head is-removed"></span>
+                <div class="t-row stack">
+                  <span class="t-card is-changed"></span>
+                  <span class="t-card is-changed"></span>
                 </div>
+                <span class="t-drop"></span>
               </div>
               <div class="preview-key">
                 <span><span class="key"></span>Changes</span>
@@ -545,18 +613,21 @@
             </div>
             <p class="asked">“Index lists the sections in order.” <em>Nothing is saved until you accept.</em></p>
 
-            <div class="preview">
-              <div class="preview-top">
+            <div class="thumbbox">
+              <div class="thumb-top">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path></svg>
                 If accepted
                 <span class="view">1280 px</span>
               </div>
-              <div class="preview-frame">
-                <div class="pcells stack">
-                  <div class="pcell grows is-changed">
-                    <span class="pln"></span><span class="pln"></span><span class="pln"></span><span class="pln"></span>
-                  </div>
+              <div class="thumb">
+                <span class="t-head"></span>
+                <div class="t-row">
+                  <span class="t-card"></span>
+                  <span class="t-card grows is-changed">
+                    <span class="t-line"></span><span class="t-line"></span><span class="t-line"></span><span class="t-line"></span>
+                  </span>
                 </div>
+                <span class="t-drop"></span>
               </div>
               <div class="preview-key"><span><span class="key"></span>Changes</span></div>
             </div>

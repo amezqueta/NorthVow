@@ -27,11 +27,11 @@
   .right.in-status-bar { display: flex; align-items: center; gap: 14px; margin-left: auto; }
   .right.in-status-bar a.bad:where(.in-status-bar) { color: var(--warn); }
   .dot.in-status-bar { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
-  .app.in-app-frame { display: grid; height: 800px; overflow: hidden; grid-template: "head head" 52px "nav main" minmax(0px, 1fr) "status status" / 208px minmax(0px, 1fr); }
+  .app.in-app-frame { display: grid; height: 100dvh; overflow: hidden; grid-template: "head head" 52px "nav main" minmax(0px, 1fr) "status status" / 208px minmax(0px, 1fr); }
   header.in-app-frame { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0px 16px; border-bottom: 1px solid var(--border); }
   .brand.in-app-frame { display: flex; }
   .meta.in-app-frame { color: var(--text-dim); font-size: 14px; white-space: nowrap; }
-  .toggle.in-app-frame { margin-left: 0; }
+  .toggle.in-app-frame { margin-left: auto; }
   nav.in-app-frame { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; overflow-y: auto; border-right: 1px solid var(--border); }
   nav.in-app-frame a:where(.in-app-frame) { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0px 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
   nav.in-app-frame a:where(.in-app-frame) > svg { flex: 0 0 auto; }
@@ -125,6 +125,18 @@
   .zoom.in-map-canvas .btn:where(.in-map-canvas) { min-height: 32px; font-size: 14px; }
   .zoom.in-map-canvas .icon:where(.in-map-canvas) { width: 32px; }
   output.in-map-canvas { min-width: 46px; text-align: center; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  @media (max-width: 860px) {
+    .app.in-app-frame { grid-template: "head" 52px "nav" auto "main" minmax(0px, 1fr) "status" auto / minmax(0px, 1fr); }
+    header.in-app-frame { gap: 8px; padding: 0px 12px; overflow-x: auto; }
+    .meta.in-app-frame { display: none; }
+    nav.in-app-frame { flex-direction: row; align-items: center; gap: 2px; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; border-right: 0px; border-bottom: 1px solid var(--border); }
+    nav.in-app-frame a:where(.in-app-frame) > span.in-app-frame { display: none; }
+    nav.in-app-frame a:where(.in-app-frame) { gap: 6px; min-width: 44px; padding: 0px 10px; }
+    nav.in-app-frame b:where(.in-app-frame) { margin-left: 0; }
+    nav.in-app-frame hr:where(.in-app-frame) { display: none; }
+    footer.in-status-bar { gap: 8px; padding: 0px 12px; }
+    .right.in-status-bar a.bad:where(.in-status-bar) { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -138,7 +150,6 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
       <span class="meta in-app-frame">Game</span>
-      <button class="btn in-app-frame" title="New thread in the chat" style="margin-left:auto;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path><path d="M12 8v6"></path><path d="M9 11h6"></path></svg> New thread</button>
       <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat</button>
     </header>
     <nav aria-label="Main" class="in-app-frame">

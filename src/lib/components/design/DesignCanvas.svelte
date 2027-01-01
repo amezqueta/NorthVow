@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { Maximize, ZoomIn, ZoomOut } from '@lucide/svelte';
+	import { SHARED_BLOCK } from '#lib/blocks.ts';
 	import { HEIGHTS, sizeFor, WIDTHS, type Area, type Look } from '#lib/design.ts';
 	import {
 		alignTo, areaOf, backToFlow, bringInside, draw, follow, growText, isFree, landing, moveTo, nameOf, pick, placeOf, plain, read, resizeTo, setBold, setFree, setItalic, SHELL, textLook, toggleList, wayTo, type Align, type Landing, type TextLook
@@ -15,6 +16,8 @@
 		/** It is inside something that can also be taken. */
 		nested: boolean;
 		look: TextLook;
+		/** Its shared-block name, or empty. */
+		block: string;
 	}
 
 	let { look, path, wide = $bindable(), high = $bindable(), tall = $bindable(800), editable, picked = $bindable(null), marked = null, onchange }: {
@@ -97,7 +100,7 @@
 			const [dx, dy] = [m.clientX - from.x, m.clientY - from.y];
 			if (!panning && Math.hypot(dx, dy) < 4) return;
 			panning = true;
-			hover = null;
+			hover = shared = null;
 			take(start.x + dx, start.y + dy);
 		};
 		const end = () => {
@@ -140,7 +143,7 @@
 		const from = page().scrollTop;
 		page().scrollTop += by;
 		scrolled();
-		hover = null;
+		hover = shared = null;
 		if (el || asked) measure();
 		return page().scrollTop !== from;
 	}
@@ -151,6 +154,8 @@
 	let hover = $state<Area | null>(null);
 	let line = $state<Area | null>(null);
 	let asked = $state<Area | null>(null);
+	/** The shared block under the pointer. */
+	let shared = $state<(Area & { name: string }) | null>(null);
 	/** The text being written over the design. */
 	let writing = $state<string | null>(null);
 
@@ -165,7 +170,7 @@
 			const way = drawn && el ? wayTo(el) : null;
 			draw(frame(), next);
 			drawn = next;
-			hover = line = null;
+			hover = line = shared = null;
 			select(way && editable ? (follow(frame(), way) as HTMLElement | null) : null);
 			spread();
 		});
@@ -203,7 +208,7 @@
 		asked = part ? areaOf(part) : null;
 		picked = el && {
 			way: wayTo(el), name: nameOf(el), text: plain(el) ? el.textContent : null,
-			free: isFree(el), nested: !!el.parentElement && el.parentElement !== frame().body, look: textLook(el)
+			free: isFree(el), nested: !!el.parentElement && el.parentElement !== frame().body, look: textLook(el), block: el.getAttribute(SHARED_BLOCK) ?? ''
 		};
 	}
 
@@ -260,6 +265,8 @@
 	export const bold = tool<boolean>(setBold);
 	export const italic = tool<boolean>(setItalic);
 	export const grow = tool<number>(growText);
+	/** Names it as a block that repeats in several designs. Empty: it has no name. */
+	export const nameBlock = tool<string>((el, name) => (name ? el.setAttribute(SHARED_BLOCK, name) : el.removeAttribute(SHARED_BLOCK)));
 	export function list() {
 		if (!el) return;
 		select(toggleList(el));
@@ -368,8 +375,13 @@
 	}
 
 	function onpointermove(e: PointerEvent) {
-		if (!editable || panning) return;
+		if (panning) return;
 		const { x, y } = point(e);
+		if (!grab) {
+			const block = pick(frame(), x, y)?.closest(`[${SHARED_BLOCK}]:not([${SHARED_BLOCK}=""])`);
+			shared = block ? { ...areaOf(block), name: block.getAttribute(SHARED_BLOCK)! } : null;
+		}
+		if (!editable) return;
 		if (!grab) {
 			const over = pick(frame(), x, y);
 			hover = over && over !== el ? areaOf(over) : null;
@@ -380,7 +392,7 @@
 		if (!target || (!dragging && Math.hypot(dx, dy) * scale < 4)) return;
 		if (!dragging) {
 			dragging = true;
-			hover = null;
+			hover = shared = null;
 			select(target);
 			if (!grab.side && !grab.free) {
 				dressed = target.getAttribute('style');
@@ -467,7 +479,7 @@
 			}
 			if (inner && inner !== frame().body && inner !== frame().documentElement) inner.scrollBy(0, by);
 			else roll(by / scale);
-			hover = null;
+			hover = shared = null;
 			if (el || asked) measure();
 		};
 		stage.addEventListener('wheel', onwheel, { passive: false });
@@ -490,10 +502,14 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions (with the keyboard, the arrows and the toolbar do the same) -->
 		<div
 			class={['glass', { editable, dragging }]} bind:this={glass} onpointerdown={(e) => onpointerdown(e)} {onpointermove} {onpointerup} onpointercancel={onpointerup}
-			onpointerleave={() => (hover = null)} {ondblclick}
+			onpointerleave={() => (hover = shared = null)} {ondblclick}
 		>
 			{#if asked}{@render mark(asked, 'asked')}{/if}
 			{#if hover}{@render mark(hover, 'hover')}{/if}
+			{#if shared}
+				{@render mark(shared, 'shared')}
+				<span class="block" style:left={`${shared.x * scale}px`} style:top={`${Math.max(20, shared.y * scale)}px`}>{shared.name}</span>
+			{/if}
 			{#if box}
 				{@render mark(box, 'chosen')}
 				<span class="size" style:left={`${(box.x + box.w) * scale}px`} style:top={`${(box.y + box.h) * scale + 8}px`}>{Math.round(box.w)} × {Math.round(box.h)}</span>
@@ -559,6 +575,8 @@
 	.edge:hover::after, .edge.held::after { background: var(--accent); }
 	.mark { position: absolute; pointer-events: none; }
 	.hover { outline: 1px solid var(--accent); }
+	.shared { outline: 2px solid var(--shared); outline-offset: 3px; }
+	.block { position: absolute; max-width: 100%; transform: translate(-3px, calc(-100% - 5px)); padding: 0 8px; font: 11px/17px var(--mono); white-space: nowrap; color: var(--bg); background: var(--shared); border-radius: 999px; pointer-events: none; }
 	.asked { outline: 2px dashed var(--accent); outline-offset: 3px; background: rgb(139 124 246 / 0.12); }
 	.chosen { outline: 2px solid var(--accent); }
 	.line { width: 0; outline: 1px dashed var(--accent); }

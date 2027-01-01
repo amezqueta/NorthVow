@@ -1,6 +1,6 @@
 import type { Brief } from './brief.ts';
 import type { Reads, ReadsInfo } from './code.ts';
-import type { DesignAnswer, DesignDraft, DesignFile, DesignWaiting, Look, Style } from './design.ts';
+import type { DesignAnswer, DesignDraft, DesignFile, DesignWaiting, Look, NamedBlock, Seen, Style } from './design.ts';
 import type { Place } from './mentions.ts';
 import type { FolderList, Projects } from './projects.ts';
 import type { Animations, ServerInfo, Settings } from './settings.ts';
@@ -69,6 +69,7 @@ export const api = {
 	style: () => request<Style>('GET', '/api/design/style'),
 	/** was: what it said before, so as not to write over another change. */
 	saveStyle: (css: string, was: string) => request<Style>('PUT', '/api/design/style', { css, was }),
+	blocks: () => request<NamedBlock[]>('GET', '/api/design/blocks'),
 	designsWaiting: () => request<DesignWaiting[]>('GET', '/api/design'),
 	/** part: the design carries a marked element and only that one is returned. */
 	askDesign: (path: string, body: Look & { request: string; width: number; part: boolean; follows?: { request: string; question?: string }; again?: boolean }, signal: AbortSignal) =>
@@ -80,6 +81,7 @@ export const api = {
 	saveDesignDraft: (path: string, draft: DesignDraft) => request<{ ok: true }>('PATCH', '/api/design', { path, draft }),
 	/** The proposal is talked over in that conversation, which can change it. */
 	talkOverDesign: (path: string, id: string, talk: string) => request<{ ok: true }>('PATCH', '/api/design', { path, id, talk }),
+	seeDesign: (path: string, seen: Seen) => request<{ ok: true }>('PATCH', '/api/design', { path, seen }),
 	dropDesignDraft: (path: string, id: string) => request<{ ok: true }>('DELETE', '/api/design', { path, id }),
 	/** The state arrives through events from GET /api/review. */
 	review: (action: 'check' | 'retry' | 'stop') => request<{ ok: true }>('POST', '/api/review', { action }),

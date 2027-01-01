@@ -33,11 +33,11 @@
   .right.in-status-bar { display: flex; align-items: center; gap: 14px; margin-left: auto; }
   .right.in-status-bar a.bad:where(.in-status-bar) { color: var(--warn); }
   .dot.in-status-bar { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
-  .app.in-app-frame { display: grid; height: 800px; overflow: hidden; grid-template: "head head" 52px "nav main" minmax(0px, 1fr) "status status" / 208px minmax(0px, 1fr); }
+  .app.in-app-frame { display: grid; height: 100dvh; overflow: hidden; grid-template: "head head" 52px "nav main" minmax(0px, 1fr) "status status" / 208px minmax(0px, 1fr); }
   header.in-app-frame { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 0px 16px; border-bottom: 1px solid var(--border); }
   .brand.in-app-frame { display: flex; }
   .meta.in-app-frame { color: var(--text-dim); font-size: 14px; white-space: nowrap; }
-  .toggle.in-app-frame { margin-left: 0; }
+  .toggle.in-app-frame { margin-left: auto; }
   nav.in-app-frame { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; overflow-y: auto; border-right: 1px solid var(--border); }
   nav.in-app-frame a:where(.in-app-frame) { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0px 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius-sm); }
   nav.in-app-frame a:where(.in-app-frame) > svg { flex: 0 0 auto; }
@@ -72,6 +72,24 @@
   .kind { flex: 0 0 128px; font-size: 13px; }
   .what { display: grid; flex: 1; gap: 1px; }
   .what b { font-weight: 500; }
+  @media (max-width: 860px) {
+    .app.in-app-frame { grid-template: "head" 52px "nav" auto "main" minmax(0px, 1fr) "status" auto / minmax(0px, 1fr); }
+    header.in-app-frame { gap: 8px; padding: 0px 12px; overflow-x: auto; }
+    .meta.in-app-frame { display: none; }
+    nav.in-app-frame { flex-direction: row; align-items: center; gap: 2px; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; border-right: 0px; border-bottom: 1px solid var(--border); }
+    nav.in-app-frame a:where(.in-app-frame) > span.in-app-frame { display: none; }
+    nav.in-app-frame a:where(.in-app-frame) { gap: 6px; min-width: 44px; padding: 0px 10px; }
+    nav.in-app-frame b:where(.in-app-frame) { margin-left: 0; }
+    nav.in-app-frame hr:where(.in-app-frame) { display: none; }
+    .page { padding: 20px 16px 40px; }
+    .page-head h1 { font-size: 22px; }
+    .block-head { flex-wrap: wrap; row-gap: 6px; }
+    .waits { margin-left: 4px; }
+    .row { gap: 10px; align-items: flex-start; }
+    .kind { flex-basis: 96px; }
+    footer.in-status-bar { gap: 8px; padding: 0px 12px; }
+    .right.in-status-bar a.bad:where(.in-status-bar) { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -85,7 +103,6 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
       <span class="meta in-app-frame">Game</span>
-      <button class="btn in-app-frame" title="New thread in the chat" style="margin-left:auto;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path><path d="M12 8v6"></path><path d="M9 11h6"></path></svg> New thread</button>
       <button class="btn toggle in-app-frame" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></svg> Chat</button>
     </header>
     <nav aria-label="Main" class="in-app-frame">
@@ -108,7 +125,7 @@
       <a class="in-app-frame" href="#" title="Review" aria-current="page">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
         <span class="in-app-frame">Review</span>
-        <b class="strong in-app-frame">5<span class="sr in-app-frame">pending</span></b>
+        <b class="strong in-app-frame">6<span class="sr in-app-frame">pending</span></b>
       </a>
       <a class="in-app-frame" href="#" title="Questions">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></svg>
@@ -147,27 +164,31 @@
             </div>
             <div class="content in-pane-frame">
               <div class="page">
-                <div class="page-head pg-head">
-                  <div>
-                    <h1>Review</h1>
-                    <p>Everything that waits for your decision. Each one opens in its thread of the chat, where you decide it or talk it over.</p>
-                  </div>
-                  <button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg> Review the whole project</button>
-                </div>
-                <section class="block on">
-                  <div class="block-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><h2>Review: Shop</h2><small>General</small><span class="waits">2 waiting</span></div>
-                    <a class="row" href="#"><span class="kind" style="color: var(--danger);">Conflict</span><span class="what"><b>The large battery in the shop is worse than the normal one</b><small>Shop</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
-                    <a class="row" href="#"><span class="kind" style="color: var(--warn);">This would also need changing</span><span class="what"><b>The first night says the shop is closed</b><small>First night</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
-                </section>
-                <section class="block">
-                  <div class="block-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><h2>Review of the whole project</h2><small>Skeptic</small><span class="waits">1 waiting</span></div>
-                    <a class="row" href="#"><span class="kind" style="color: var(--accent-text);">Point of friction</span><span class="what"><b>Nobody knows when the night ends</b><small>Lighthouse</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
-                </section>
-                <section class="block">
-                  <div class="block-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><h2>Designs</h2><small>Accepted in their editor</small><span class="waits">2 waiting</span></div>
-                    <a class="row" href="#"><span class="kind" style="color: var(--text-dim);">2 proposals</span><span class="what"><b>Shop</b><small>shop.html</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
-                </section>
-              </div>
+  <div class="page-head pg-head" style="margin-inline: auto;">
+    <div>
+      <h1>Review</h1>
+      <p>Everything that waits for your decision. Each one opens in its thread of the chat, where you decide it or talk it over.</p>
+    </div>
+    <button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg> Review the whole project</button>
+  </div>
+  <section class="block on" style="margin-inline: auto;">
+    <div class="block-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><h2>Review: Shop</h2><small>General</small><span class="waits">2 waiting</span></div>
+      <a class="row" href="#"><span class="kind" style="color: var(--danger);">Conflict</span><span class="what"><b>The large battery in the shop is worse than the normal one</b><small>Shop</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
+      <a class="row" href="#"><span class="kind" style="color: var(--warn);">This would also need changing</span><span class="what"><b>The first night says the shop is closed</b><small>First night</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
+  </section>
+  <section class="block" style="margin-inline: auto;">
+    <div class="block-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><h2>Review of the whole project</h2><small>Skeptic</small><span class="waits">1 waiting</span></div>
+      <a class="row" href="#"><span class="kind" style="color: var(--accent-text);">Point of friction</span><span class="what"><b>Nobody knows when the night ends</b><small>Lighthouse</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
+  </section>
+  <section class="block" style="margin-inline: auto;">
+    <div class="block-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><h2>Designs</h2><small>Accepted in their editor</small><span class="waits">2 waiting</span></div>
+      <a class="row" href="#"><span class="kind" style="color: var(--text-dim);">2 proposals</span><span class="what"><b>Shop</b><small>shop.html</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
+  </section>
+  <section class="block" style="margin-inline: auto;">
+    <div class="block-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M9 21V9"></path></svg><h2>Shared-Blocks</h2><small>Compared without the AI</small><span class="waits">1 waiting</span></div>
+      <a class="row" href="#"><span class="kind" style="color: var(--warn);">Blocks differ</span><span class="what"><b>The card block in map.html and the one in read.html</b><small>A change is proposed in each design</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a>
+  </section>
+</div>
             </div>
           </section>
         </div>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -667,6 +668,11 @@ test('review: it starts by itself on each change, says what it does and does not
 	// It arrives as a thread of its own, where it is decided.
 	const thread = await sessions.loadSession(review.reviewState().thread!);
 	assert.deepEqual([told.session, thread.title, thread.by?.name], [thread.id, 'Review: Vision', 'General']);
+	// It is not in the chat until the person opens it from Review.
+	assert.equal((await sessions.listSessions()).find((s) => s.id === thread.id)?.unopened, true);
+	await sessions.openSession(thread.id);
+	const opened = (await sessions.listSessions()).find((s) => s.id === thread.id)!;
+	assert.deepEqual([opened.unopened, opened.updatedAt], [undefined, thread.updatedAt]);
 	assert.deepEqual(thread.messages.map((m) => [m.role, m.finding]), [['assistant', told.id]]);
 	assert.match(thread.messages[0].content, /^\*\*The cloud clashes with the files\*\*\n\nm\n\n- \[vision\/vision\.md\]\(.*\): "The documents are stored/);
 	assert.match(requests[0].messages[1].content, /\+ - \*\*The documents are stored in the cloud\.\*\*/);
@@ -682,6 +688,44 @@ test('review: it starts by itself on each change, says what it does and does not
 	await review.reviewDone();
 	assert.deepEqual(await proposals.listProposals(), []);
 	assert.equal(review.reviewState().thread, thread.id, 'finding nothing opens no thread');
+});
+
+test('review: what waits on a text that changed is written again for what it says now', { timeout: 20_000 }, async () => {
+	const { writeProjectFile } = await import('#lib/server/files.ts');
+	const target = 'vision/vision.md';
+	const original = await read(target);
+	await settled();
+	await writeProjectFile(target, original.replace('# Vision\n', '# Vision\n\nIt opens in a minute.\n'));
+	replies = [say('[]')];
+	await review.retryReview();
+	await review.reviewDone();
+	const made = await proposals.proposeEdit(null, 'Faster', 'Less waiting', { path: target, before: 'It opens in a minute.', after: 'It opens in a second.' });
+	await settled();
+	await writeProjectFile(target, (await read(target)).replace('opens in a minute.', 'opens in a minute, without network.'));
+	const change = { path: target, before: 'in a minute, without', after: 'in a second, without' };
+	replies = [say('[]'), say(JSON.stringify([change]))];
+	requests = [];
+	await review.retryReview();
+	await review.reviewDone();
+	assert.match(requests[1].messages[1].content, /The change that waits: Faster\nLess waiting[\s\S]*<before>\nIt opens in a minute\.\n/);
+	const now = async () => (await proposals.viewProposals()).find((p) => p.id === made.id)!;
+	assert.deepEqual([(await now()).edits, (await now()).stale], [[change], undefined]);
+
+	// One that cannot be written again waits as it was, and it is not tried twice for the same text.
+	await writeProjectFile(target, (await read(target)).replace('opens in a minute, without', 'opens at once, without'));
+	replies = [say('[]'), say('[]')];
+	requests = [];
+	await review.retryReview();
+	await review.reviewDone();
+	await review.pokeReview();
+	await new Promise((r) => setTimeout(r, 80));
+	assert.equal(requests.length, 2);
+	assert.deepEqual([(await now()).edits, (await now()).stale], [[change], 'change']);
+	await proposals.resolveProposal(made.id, false);
+	await writeProjectFile(target, original);
+	replies = [say('[]')];
+	await review.retryReview();
+	await review.reviewDone();
 });
 
 test('review: stop, and server down without losing what is pending', { timeout: 20_000 }, async () => {
@@ -1037,6 +1081,16 @@ test('questions: what the chat leaves unanswered, with its suggestions', async (
 	assert.equal(talk.title, 'Shall I propose it?');
 	replies = [say('{"question": null}')];
 	assert.deepEqual(await prepareQuestion(talk.id), []);
+
+	// One about nothing the project says is not asked: its finding waits again in its thread.
+	await proposals.addFindings([{ kind: 'friction', title: 'Who pays?', why: 'w', quotes: [] }], [], randomUUID(), async () => {});
+	const finding = (await proposals.listProposals()).find((p) => p.title === 'Who pays?')!;
+	await proposals.leaveAsQuestion(finding.id);
+	const [lost] = await listQuestions();
+	replies = [say(JSON.stringify({ question: 'Who pays?', path: 'nowhere.md', answers: [{ answer: 'a', text: 'A.' }, { answer: 'b', text: 'B.' }] }))];
+	assert.deepEqual(await prepareQuestion(lost.id), []);
+	assert.equal((await proposals.listProposals()).find((p) => p.id === finding.id)?.later, undefined);
+	await proposals.resolveProposal(finding.id, false);
 
 	// What is asked while talking about a question is not another one.
 	const { addQuestion, changeQuestion } = await import('#lib/server/questions.ts');

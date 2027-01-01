@@ -3,6 +3,7 @@
 	import Options from '#lib/components/chat/Options.svelte';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import type { DesignDraft, Look } from '#lib/design.ts';
+	import { pageOf } from '#lib/doc.ts';
 	import { appear, shrink } from '#lib/state/motion.svelte.ts';
 	import { changesOf } from './dom.ts';
 	import Preview from './Preview.svelte';
@@ -42,42 +43,47 @@
 {/snippet}
 
 <article class={{ current, flowing: answering }} in:appear out:shrink={settled} aria-label={`Proposal: ${draft.request}`} aria-current={current ? 'true' : undefined}>
-	<div class="head"><span class={['src', { chat: draft.session }]}>{draft.session ? 'Chat' : 'Editor'}</span><span class="scope">{draft.part?.name ?? 'Whole design'}</span></div>
+	<div class="head"><span class={['src', { chat: draft.session, shared: draft.shared }]}>{draft.shared ? 'Review' : draft.session ? 'Chat' : 'Editor'}</span><span class="scope">{draft.part?.name ?? 'Whole design'}</span></div>
 	<button class="what" title={current ? 'Back to the design' : 'See it in the design'} aria-pressed={current} onclick={onview}>“{draft.request}” <span>Nothing is saved until you accept.</span></button>
-	<Preview before={now} after={look} {wide} />
-	{#if changes.length}<ul>{#each changes as c (c.tag)}<li><span class={['tag', c.tag.toLowerCase()]}>{c.tag}</span> <span>{c.text}</span></li>{/each}</ul>{/if}
-	{#if look.whole}<p class="warn"><TriangleAlert size={13} aria-hidden="true" /> <span>That part has changed since. Accepting it brings back the whole design it was made from.</span></p>{/if}
+	<div class="small"><Preview before={now} after={look} {wide} /></div>
+	<div class="rest">
+		{#if changes.length}<ul>{#each changes as c (c.tag)}<li><span class={['tag', c.tag.toLowerCase()]}>{c.tag}</span> <span>{c.text}</span></li>{/each}</ul>{/if}
+		{#if draft.shared}<p>Both have the name {draft.shared.name}. Compared with <a href={pageOf(draft.shared.like)} title={draft.shared.like} data-beside>{draft.shared.like.split('/').at(-1)}</a>, without the AI.</p>{/if}
+		{#if look.whole}<p class="warn"><TriangleAlert size={13} aria-hidden="true" /> <span>That part has changed since. Accepting it brings back the whole design it was made from.</span></p>{/if}
 
-	{#if draft.note && !answering}
-		<div class="note">
-			<h3>A question about it</h3>
-			<p class="question">{draft.note.question}</p>
-			{#if draft.note.answers.length}<Options options={draft.note.answers} label="Answer the question about the proposal" disabled={busy} choose={onanswer} />{/if}
-			<p>You can accept without answering: it stays in Questions.</p>
-			{@render discuss()}
-		</div>
-	{/if}
-	{#if answering}
-		<div class="actions"><p role="status">Redoing it… It may take a couple of minutes.</p><button class="btn" onclick={onstop}>Stop</button></div>
-	{:else}
-		{#if current && !draft.note}{@render discuss()}{/if}
-		<div class="actions">
-			<button class="btn primary" disabled={busy} onclick={onaccept}>Accept</button>
-			{#if now}<button class="btn" aria-pressed={current && comparing} title="See how it is now" onclick={oncompare}>Compare</button>{/if}
-			<button class="btn" disabled={busy} title="The AI makes another one in place of this one, which is lost" onclick={onretry}><RotateCw size={13} /> Retry</button>
-			<button class="btn" disabled={busy} onclick={ondiscard}>Discard</button>
-		</div>
-		{#if current}<p>Retry replaces this proposal.</p>{/if}
-	{/if}
+		{#if draft.note && !answering}
+			<div class="note">
+				<h3>A question about it</h3>
+				<p class="question">{draft.note.question}</p>
+				{#if draft.note.answers.length}<Options options={draft.note.answers} label="Answer the question about the proposal" disabled={busy} choose={onanswer} />{/if}
+				<p>You can accept without answering: it stays in Questions.</p>
+				{@render discuss()}
+			</div>
+		{/if}
+		{#if answering}
+			<div class="actions"><p role="status">Redoing it… It may take a couple of minutes.</p><button class="btn" onclick={onstop}>Stop</button></div>
+		{:else}
+			{#if current && !draft.note && !draft.shared}{@render discuss()}{/if}
+			<div class="actions">
+				<button class="btn primary" disabled={busy} onclick={onaccept}>Accept</button>
+				{#if now}<button class="btn" aria-pressed={current && comparing} title="See how it is now" onclick={oncompare}>Compare</button>{/if}
+				{#if !draft.shared}<button class="btn" disabled={busy} title="The AI makes another one in place of this one, which is lost" onclick={onretry}><RotateCw size={13} /> Retry</button>{/if}
+				<button class="btn" disabled={busy} title={draft.shared ? 'This one stays as it is until one of the two changes' : undefined} onclick={ondiscard}>Discard</button>
+			</div>
+			{#if current && !draft.shared}<p>Retry replaces this proposal.</p>{/if}
+		{/if}
+	</div>
 </article>
 
 <style>
 	article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 11px; overflow-wrap: anywhere; background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); }
+	.rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 	.flowing { border-color: var(--accent); }
 	.current { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 	.head { display: flex; align-items: center; gap: 7px; min-width: 0; }
 	.src { flex: none; padding: 1px 7px; font: 11px/1.5 var(--mono); color: var(--text-dim); border: 1px solid var(--border); border-radius: 999px; }
 	.src.chat { color: var(--accent-text); border-color: var(--border-strong); }
+	.src.shared { color: var(--shared); border-color: var(--border-strong); }
 	.scope { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
 	.what { padding: 0; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; color: var(--text); background: none; border: 0; cursor: pointer; }
 	.what span { color: var(--text-dim); }
@@ -103,4 +109,12 @@
 	.talk:disabled { opacity: 0.5; cursor: default; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 	.actions p { flex: 1; }
+	/* Below the design there is little height: the miniature goes beside what it says. */
+	@container panel (max-width: 939px) {
+		article { flex: 0 0 380px; align-content: start; grid-template-columns: 136px minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 8px 10px; }
+		.head { grid-column: 1 / -1; }
+		.small { grid-area: 2 / 1 / 4 / 2; }
+		.what, .rest { grid-column: 2; align-content: start; align-self: start; }
+	}
+	@container panel (max-width: 700px) { article { flex-basis: 320px; grid-template-columns: 104px minmax(0, 1fr); } }
 </style>
