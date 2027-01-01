@@ -21,12 +21,15 @@ class Review {
 	waiting = $derived(this.proposals.filter((p) => !p.later));
 	conflicts = $derived(this.waiting.filter((p) => p.kind === 'conflict'));
 
-	/** Listens to the state while the web is open. arrived: a review has opened that thread. */
+	/**
+	 * Listens to the state while the tab is in view. arrived: a review has opened that thread. The browser shares six connections
+	 * among all the tabs of a project: if the hidden ones kept theirs, the next tab would stay loading forever.
+	 */
 	connect(arrived: (thread: string) => void): () => void {
-		const source = new EventSource('/api/review');
+		let source: EventSource | null = null;
 		let finished: number | null | undefined;
 		let thread: string | null | undefined;
-		source.onmessage = (e) => {
+		const onmessage = (e: MessageEvent) => {
 			const next: ReviewState = JSON.parse(e.data);
 			if (next.finishedAt !== finished) {
 				void this.load();
@@ -38,10 +41,24 @@ class Review {
 			thread = next.thread;
 			this.state = next;
 		};
-		// EventSource reconnects on its own; meanwhile a stale state is not shown.
-		source.onerror = () => (this.state = null);
+		const listen = () => {
+			if (document.hidden) {
+				source?.close();
+				source = null;
+			} else if (!source) {
+				source = new EventSource('/api/review');
+				source.onmessage = onmessage;
+				// EventSource reconnects on its own; meanwhile a stale state is not shown.
+				source.onerror = () => (this.state = null);
+			}
+		};
+		listen();
+		document.addEventListener('visibilitychange', listen);
 		void this.load();
-		return () => source.close();
+		return () => {
+			document.removeEventListener('visibilitychange', listen);
+			source?.close();
+		};
 	}
 
 	async load() {
