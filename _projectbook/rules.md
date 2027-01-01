@@ -72,3 +72,7 @@ description: What holds across the whole project
 ## Keep what is between `<!--prompt-->` and `<!--/prompt-->` word for word
 
 - Reason: a reworded prompt changes how the AI behaves.
+
+## Write documents as prose in paragraphs; use a heading when a document holds two distinct things, and many headings is a sign the document should split into separate ones.
+
+- Reason: Without a division criterion, documents grow flat and without identity.

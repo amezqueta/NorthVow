@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en"><head>
-<meta name="projectbook-size" content="desktop">
 <meta charset="utf-8">
+<meta name="projectbook-size" content="desktop">
 <title>AI chat: conversation — Projectbook</title>
 <link rel="stylesheet" href="../../design.css">
 <style>
-  html, body { height: 800px; }
+  html, body { height: 100dvh; }
   body { overflow: hidden; }
 
   /* ---- chat ---- */
-  .chat { display: grid; grid-template-rows: auto 1fr auto; height: 800px; }
+  .chat { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; }
   .chat-head {
     display: flex;
     align-items: center;
@@ -32,7 +32,7 @@
   .chat-head .spacer { flex: 1; }
   .note { font-size: 12px; color: var(--text-dim); }
 
-  .tabs { display: flex; gap: 6px; padding: 8px 20px 0; border-bottom: 1px solid var(--border); background: var(--bg-raised); }
+  .tabs { display: flex; align-items: flex-end; gap: 6px; padding: 8px 20px 0; height: 41px; overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid var(--border); background: var(--bg-raised); }
   .tab { display: flex; align-items: center; gap: 8px; padding: 7px 12px; font-size: 13px; color: var(--text-dim); border: 1px solid var(--border); border-bottom: none; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--bg); }
   .tab.on { color: var(--text); background: var(--surface); border-color: var(--accent); }
   .tab svg { flex: none; color: var(--text-dim); }
@@ -45,11 +45,12 @@
   .change .result { font-size: 13px; color: var(--ok); }
 
   .messages {
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
     padding: 16px 20px;
-    overflow: hidden;
+    overflow-y: auto;
   }
   .row { display: flex; }
   .row.me { justify-content: flex-end; }
@@ -105,6 +106,18 @@
   .small { padding: 4px 10px; font-size: 13px; }
   .accept { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
+  .diff { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); overflow: hidden; }
+  .diff summary { padding: 7px 10px; font-size: 13px; color: var(--text-dim); cursor: pointer; }
+  .diff-body { border-top: 1px solid var(--border); font-family: var(--mono); font-size: 13px; line-height: 1.55; }
+  .fold { padding: 3px 10px; font-size: 12px; color: var(--text-faint); text-align: center; background: var(--bg-raised); }
+  .line { display: flex; gap: 10px; padding: 3px 10px; }
+  .line > span { min-width: 0; overflow-wrap: anywhere; }
+  .line i { flex: none; width: 22px; text-align: right; font-style: normal; color: var(--text-faint); }
+  .line.del { background: var(--danger-soft); }
+  .line.del mark { background: rgb(255 122 134 / 0.28); color: var(--text); border-radius: 3px; }
+  .line.add { background: var(--ok-soft); }
+  .line.add mark { background: rgb(79 208 138 / 0.32); color: #d9ffe9; border-radius: 3px; }
+
   /* ---- composer ---- */
   .composer {
     display: grid;
@@ -153,6 +166,9 @@
       <div class="tab">Map: sections at a glance <span class="dot" title="1 decision waiting"></span> <span class="close" title="Close tab">×</span></div>
       <div class="tab"><svg class="review" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" title="From Review" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>Review of the whole project <span class="dot" title="2 decisions waiting"></span> <span class="close" title="Close tab">×</span></div>
       <div class="tab"><svg class="review" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" title="From Review" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>Review after the map change <span class="dot done" title="Resolved"></span> <span class="close" title="Close tab">×</span></div>
+      <button class="button icon-only" type="button" title="New thread" style="margin-bottom:4px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+      </button>
     </div>
 
     <div class="messages">
@@ -180,19 +196,25 @@
 
           <div class="proposal done">
             <div class="proposal-head">
-              <code>functions/chat/chat.md</code>
-              <span class="pill done">Resolved</span>
+              <code>screens/style/style.md</code>
+              <span class="note">+1 line · 24 words added</span>
+              <span class="pill done">Resuelta</span>
               <span class="spacer"></span>
               <button class="button small" type="button">Undo</button>
             </div>
             <div class="change">
-              <span>The map shows one line per section, in reading order.</span>
+              <span>La marca Off-look abre un chat que le pide a la IA arreglar el diseño.</span>
               <span class="result">Accepted</span>
             </div>
-            <div class="change">
-              <span>A proposal names the file it changes.</span>
-              <span class="result">Accepted</span>
-            </div>
+            <details class="diff" open="">
+              <summary>See the change</summary>
+              <div class="diff-body">
+                <div class="fold">⋯ 8 unchanged lines</div>
+                <div class="line del"><i>12</i><span>A design that does not take them from `design.css`, or brings its own type or more colors of its own than shared ones, is marked "Off-look" in its card, and the mark says why. Black, white, greys and see-through colors do not count.</span></div>
+                <div class="line add"><i>12</i><span>A design that does not take them from `design.css`, or brings its own type or more colors of its own than shared ones, is marked "Off-look" in its card, and the mark says why. Black, white, greys and see-through colors do not count. <mark>Clicking the mark opens a chat that asks the AI to bring the design to the shared look, and proposes the changes to accept.</mark></span></div>
+                <div class="fold">⋯ 3 unchanged lines</div>
+              </div>
+            </details>
           </div>
 
           <div class="proposal">
@@ -229,7 +251,7 @@
       <div class="field">
         <div class="box">Write another answer…</div>
         <button class="button icon-only" type="button" title="Attach an image">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 0 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
         </button>
         <button class="button accept" type="button">
           <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-send-horizontal lucide-send-horizonal lucide-icon" aria-hidden="true"><!----><path d="M22 12H6"></path><!----><path d="M3.1 5.43a1 1 0 0 1 1.28-1.35l17 7a1 1 0 0 1 0 1.84l-17 7a1 1 0 0 1-1.28-1.35l2.5-5.28a3 3 0 0 0 0-2.58z"></path><!----><!----></svg>

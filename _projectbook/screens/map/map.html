@@ -11,12 +11,12 @@
   a { color: var(--accent-text); }
   button, input { font: inherit; color: inherit; }
   * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px;  text-decoration: none; white-space: nowrap; background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px; text-decoration: none; white-space: nowrap; background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
   .btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: rgb(255, 255, 255); }
   .btn.icon { width: 36px; padding: 0px; }
   .btn.ghost { background: none; border-color: transparent; }
   .panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); }
-  .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; padding: 0px 10px;  background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .name.in-project-menu { display: flex; align-items: center; gap: 6px; min-width: 0px; min-height: 36px; padding: 0px 10px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
   .name.in-project-menu strong:where(.in-project-menu) { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name.in-project-menu > svg { flex: 0 0 auto; color: var(--text-dim); }
   .wrap.in-status-bar { position: relative; min-width: 0px; }
@@ -44,39 +44,6 @@
   .sr.in-app-frame { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   main.in-app-frame { grid-area: main; display: flex; flex-direction: column; min-width: 0px; min-height: 0px; }
   .content.in-app-frame { flex: 1 1 0%; min-height: 0px; }
-  .stage.in-map-canvas { position: absolute; inset: 0px; overflow: hidden;  touch-action: none;  background-image: radial-gradient(circle, rgb(36, 35, 59) 1px, transparent 1.5px); }
-  .plane.in-map-canvas { position: absolute; top: 0px; left: 0px; transform-origin: 0px 0px; }
-  svg.in-map-canvas { position: absolute; top: 0px; left: 0px; overflow: visible; pointer-events: none; }
-  path.in-map-canvas { fill: none; stroke-width: 2; stroke-opacity: 0.45; }
-  .far.in-map-canvas path:where(.in-map-canvas) { stroke-width: calc(1.5 / var(--z)); }
-  .map-card.in-map-canvas { position: absolute; }
-  .open.in-map-canvas { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0px; overflow: hidden; text-align: left;  color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: 12px; }
-  .main.in-map-canvas > .open:where(.in-map-canvas) { border-color: var(--c); box-shadow: inset 0 3px 0 var(--c); }
-  img.in-map-canvas { flex: 1 1 0%; min-height: 0px; width: 100%; object-fit: cover; object-position: center top; pointer-events: none; }
-  .text.in-map-canvas { flex: 0 0 auto; display: grid; gap: 4px; padding: 12px 14px; }
-  .name.in-map-canvas { display: flex; align-items: center; gap: 8px; min-width: 0px; padding-right: 26px; font-size: 16px; line-height: 22px; }
-  .name.in-map-canvas svg { flex: 0 0 auto; color: var(--c); }
-  b.in-map-canvas { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .state.in-map-canvas { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--text-dim); white-space: nowrap; }
-  .state.in-map-canvas svg { flex: 0 0 auto; }
-  .written.in-map-canvas svg { color: var(--ok); }
-  .state.empty.in-map-canvas { color: var(--warn); }
-  .state.conflict.in-map-canvas { color: var(--danger); }
-  .root.in-map-canvas > .open:where(.in-map-canvas) { background: var(--accent-soft); border: 2px solid var(--accent); text-align: center; justify-content: center; }
-  .root.in-map-canvas .name:where(.in-map-canvas) { justify-content: center; padding: 0px; font-size: 21px; line-height: 27px; }
-  .blank.in-map-canvas > .open:where(.in-map-canvas) { background: var(--bg); border: 2px dashed var(--warn); }
-  .bad.in-map-canvas > .open:where(.in-map-canvas) { background: rgb(42, 18, 32); border: 2px solid var(--danger); }
-  .far.in-map-canvas .name:where(.in-map-canvas) > svg { display: none; }
-  .far.in-map-canvas .open:where(.in-map-canvas) { justify-content: center; }
-  .far.in-map-canvas .text:where(.in-map-canvas) { padding: 8px 12px; }
-  .far.in-map-canvas .name:where(.in-map-canvas) { padding: 0px; font-size: clamp(16px, calc(12.5px / var(--z)), 30px); line-height: 1.1; }
-  .far.in-map-canvas b:where(.in-map-canvas) { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
-  .far.in-map-canvas .state:where(.in-map-canvas) { font-size: clamp(13px, calc(11px / var(--z)), 26px); line-height: 1.15; }
-  .far.in-map-canvas .state:where(.in-map-canvas) svg { width: 1em; height: 1em; }
-  .zoom.in-map-canvas { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; padding: 3px; }
-  .zoom.in-map-canvas .btn:where(.in-map-canvas) { min-height: 32px; font-size: 14px; }
-  .zoom.in-map-canvas .icon:where(.in-map-canvas) { width: 32px; }
-  output.in-map-canvas { min-width: 46px; text-align: center; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
   .view.in-map-view { position: relative; height: 100%; overflow: hidden; }
   .top.in-map-view { position: absolute; z-index: 2; top: 12px; left: 14px; display: grid; gap: 8px; pointer-events: none; container: barra / inline-size; }
   .row.in-map-view { display: flex; align-items: flex-start; gap: 8px; min-width: 0px; }
@@ -114,6 +81,48 @@
   .content.in-pane-frame { flex: 1 1 0%; min-height: 0px; container: panel / size; }
   .workspace.in-workspace { position: relative; height: 100%; overflow: clip; }
   section.in-workspace { position: absolute; display: flex; flex-direction: column; overflow: clip; background: var(--bg); }
+
+  /* Map canvas */
+  .stage.in-map-canvas { position: absolute; inset: 0px; overflow: hidden; touch-action: none; background-image: radial-gradient(circle, rgb(36, 35, 59) 1px, transparent 1.5px); }
+  .plane.in-map-canvas { position: absolute; top: 0px; left: 0px; transform-origin: 0px 0px; }
+  svg.in-map-canvas { position: absolute; top: 0px; left: 0px; overflow: visible; pointer-events: none; }
+  path.in-map-canvas { fill: none; stroke-width: 2; stroke-opacity: 0.45; stroke-linecap: round; }
+  path.spine.in-map-canvas { stroke-opacity: 0.75; }
+  .far.in-map-canvas path:where(.in-map-canvas) { stroke-width: calc(1.6 / var(--z)); }
+  .map-card.in-map-canvas { position: absolute; width: 190px; height: 72px; }
+  .map-card.tall.in-map-canvas { height: 140px; }
+  .map-card.root.in-map-canvas { width: 300px; height: 64px; }
+  .open.in-map-canvas { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0px; overflow: hidden; text-align: left; color: var(--text); background: var(--bg-raised); border: 1px solid var(--c); border-radius: var(--radius); cursor: pointer; }
+  .main.in-map-canvas > .open:where(.in-map-canvas) { box-shadow: inset 0 3px 0 var(--c); }
+  .text.in-map-canvas { flex: 0 0 auto; display: grid; gap: 4px; padding: 12px 14px; }
+  .name.in-map-canvas { display: flex; align-items: center; gap: 7px; min-width: 0px; padding-right: 30px; font-size: 15px; line-height: 20px; }
+  .name.in-map-canvas > svg { flex: 0 0 auto; color: var(--c); }
+  .name.in-map-canvas b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .state.in-map-canvas { font-size: 13px; line-height: 18px; color: var(--text-dim); white-space: nowrap; }
+  .state.empty.in-map-canvas { color: var(--warn); }
+  .state.conflict.in-map-canvas { color: var(--danger); }
+  .badge.in-map-canvas { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 1em; height: 1em; font-size: 20px; border: 1px solid transparent; border-radius: 50%; }
+  .badge > svg { width: 0.72em; height: 0.72em; }
+  .badge.written.in-map-canvas { color: var(--ok); background: var(--ok-soft); border-color: rgb(79, 208, 138, 0.45); }
+  .badge.empty.in-map-canvas { color: var(--warn); background: rgb(242, 184, 75, 0.14); border-color: rgb(242, 184, 75, 0.45); }
+  .badge.conflict.in-map-canvas { color: var(--danger); background: var(--danger-soft); border-color: rgb(255, 122, 134, 0.5); }
+  .badge.group.in-map-canvas { color: var(--accent-text); background: var(--accent-soft); border-color: var(--border-strong); }
+  .open img.in-map-canvas { flex: 1 1 0%; min-height: 0px; width: 100%; object-fit: cover; object-position: center top; pointer-events: none; display: block; }
+  .blank.in-map-canvas > .open:where(.in-map-canvas) { background: var(--bg); border: 2px dashed var(--warn); box-shadow: none; }
+  .bad.in-map-canvas > .open:where(.in-map-canvas) { background: var(--danger-soft); border: 2px solid var(--danger); box-shadow: none; }
+  .root.in-map-canvas > .open:where(.in-map-canvas) { background: var(--accent-soft); border: 2px solid var(--accent); justify-content: center; text-align: center; box-shadow: none; }
+  .root.in-map-canvas .text:where(.in-map-canvas) { padding: 0px; }
+  .root.in-map-canvas .name:where(.in-map-canvas) { justify-content: center; padding: 0px; font-size: 20px; line-height: 26px; }
+  .far.in-map-canvas .text:where(.in-map-canvas) { gap: 2px; padding: 8px 11px; }
+  .far.in-map-canvas .name:where(.in-map-canvas) { padding-right: 58px; font-size: clamp(15px, calc(12px / var(--z)), 26px); line-height: 1.05; }
+  .far.in-map-canvas .name > svg { display: none; }
+  .far.in-map-canvas .state:where(.in-map-canvas) { font-size: clamp(12px, calc(10px / var(--z)), 22px); line-height: 1.05; }
+  .far.in-map-canvas .badge:where(.in-map-canvas) { top: 10px; right: 10px; font-size: clamp(18px, calc(12px / var(--z)), 40px); }
+  .far.in-map-canvas .root .name:where(.in-map-canvas) { padding: 0px; font-size: clamp(17px, calc(13px / var(--z)), 30px); line-height: 1.1; }
+  .zoom.in-map-canvas { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; padding: 3px; }
+  .zoom.in-map-canvas .btn:where(.in-map-canvas) { min-height: 32px; font-size: 14px; }
+  .zoom.in-map-canvas .icon:where(.in-map-canvas) { width: 32px; }
+  output.in-map-canvas { min-width: 46px; text-align: center; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -188,180 +197,267 @@
             </div>
             <div class="content in-pane-frame">
               <div class="view in-map-view">
-                <section aria-label="Project map" class="stage far in-map-canvas" style="--z: 0.3660130718954248; background-size: 20.4967px 20.4967px; background-position: 32px 172.392px;">
-                  <div class="plane in-map-canvas" style="transform: translate(32px, 172.392px) scale(0.366013);">
-                    <svg aria-hidden="true" class="in-map-canvas" width="2754" height="894"><path class="in-map-canvas" d="M 281 278 V 314 Q 281 324 291 324 H 292" stroke="#5cc8e8"></path><path class="in-map-canvas" d="M 1113 278 V 314 Q 1113 324 1123 324 H 1124" stroke="#e8b45c"></path><path class="in-map-canvas" d="M 1405 278 V 314 Q 1405 324 1415 324 H 1416" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 1405 278 V 442 Q 1405 452 1415 452 H 1416" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 1405 278 V 570 Q 1405 580 1415 580 H 1416" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 2237 394 V 430 Q 2237 440 2247 440 H 2248" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 2237 394 V 674 Q 2237 684 2247 684 H 2248" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 2237 394 V 802 Q 2237 812 2247 812 H 2248" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 118 114, 118 164" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 388 114, 388 164" stroke="#5cc8e8"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 680 114, 680 164" stroke="#c08bff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 950 114, 950 164" stroke="#4fd0a5"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 1220 114, 1220 164" stroke="#e8b45c"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 1512 114, 1512 164" stroke="#ff8fb0"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 1804 114, 1804 164" stroke="#9ad05c"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 2074 114, 2074 164" stroke="#ff9a6b"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 2344 114, 2344 164" stroke="#7c9cff"></path><path class="in-map-canvas" d="M 1377 92 C 1377 142, 2636 114, 2636 164" stroke="#5cc8e8"></path></svg>
-                    <div class="map-card root in-map-canvas" style="--c: var(--accent); left: 1227px; top: 0px; width: 300px; height: 92px;"><button class="open in-map-canvas" aria-pressed="false">
+                <section aria-label="Project map" class="stage far in-map-canvas" style="--z: 0.37; background-size: 20.72px 20.72px; background-position: 175px 214px;">
+                  <div class="plane in-map-canvas" style="transform: translate(175px, 214px) scale(0.37);">
+                    <svg aria-hidden="true" class="in-map-canvas" width="1950" height="658">
+                      <path stroke="#ff9a6b" d="M 975 60 C 975 105, 95 105, 95 150"></path>
+                      <path stroke="#7c9cff" d="M 975 60 C 975 105, 315 105, 315 150"></path>
+                      <path stroke="#5cc8e8" d="M 975 60 C 975 105, 535 105, 535 150"></path>
+                      <path stroke="#ff8fb0" d="M 975 60 C 975 105, 755 105, 755 150"></path>
+                      <path stroke="#7c9cff" d="M 975 60 V 150"></path>
+                      <path stroke="#e8b45c" d="M 975 60 C 975 105, 1195 105, 1195 150"></path>
+                      <path stroke="#4fd0a5" d="M 975 60 C 975 105, 1415 105, 1415 150"></path>
+                      <path stroke="#c08bff" d="M 975 60 C 975 105, 1635 105, 1635 150"></path>
+                      <path stroke="#9ad05c" d="M 975 60 C 975 105, 1855 105, 1855 150"></path>
+                      <path class="spine" stroke="#5cc8e8" d="M 535 218 V 350"></path>
+                      <path class="spine" stroke="#ff8fb0" d="M 755 218 V 450"></path>
+                      <path class="spine" stroke="#7c9cff" d="M 975 286 V 586"></path>
+                      <path class="spine" stroke="#e8b45c" d="M 1195 218 V 250"></path>
+                    </svg>
+
+                    <div class="map-card root in-map-canvas" style="--c: var(--accent); left: 825px; top: 0px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="text in-map-canvas">
+                          <span class="name in-map-canvas"><b>Last Light</b></span>
+                        </span>
+                      </button>
+                    </div>
+
+                    <div class="map-card main blank in-map-canvas" style="--c: #ff9a6b; left: 0px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge empty in-map-canvas" title="Empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <b class="in-map-canvas">Last Light</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>
+                            <b>Technology</b>
                           </span>
+                          <span class="state empty in-map-canvas">Empty</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card main in-map-canvas" style="--c: #7c9cff; left: 0px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card main in-map-canvas" style="--c: #7c9cff; left: 220px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"></path><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"></path></svg>
-                            <b class="in-map-canvas">Vision</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"></path><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"></path></svg>
+                            <b>Vision</b>
                           </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                          <span class="state in-map-canvas">Written</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card main in-map-canvas" style="--c: #5cc8e8; left: 270px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card main in-map-canvas" style="--c: #5cc8e8; left: 440px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge group in-map-canvas" title="1 folder inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg>
-                            <b class="in-map-canvas">Personas</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                            <b>Personas</b>
                           </span>
-                          <span class="state group in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg> 1 inside</span>
+                          <span class="state in-map-canvas">1 inside</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card in-map-canvas" style="--c: #5cc8e8; left: 292px; top: 292px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card in-map-canvas" style="--c: #5cc8e8; left: 440px; top: 250px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="10" r="3"></circle><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"></path></svg>
-                            <b class="in-map-canvas">Night player</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="10" r="3"></circle><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"></path></svg>
+                            <b>Night player</b>
                           </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                          <span class="state in-map-canvas">Written</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card main blank in-map-canvas" style="--c: #c08bff; left: 562px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card blank in-map-canvas" style="--c: #5cc8e8; left: 440px; top: 350px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge empty in-map-canvas" title="Empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="10" r="3"></circle><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"></path></svg>
-                            <b class="in-map-canvas">Player</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="10" r="3"></circle><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"></path></svg>
+                            <b>Player</b>
                           </span>
-                          <span class="state empty in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg> Empty</span>
+                          <span class="state empty in-map-canvas">Empty</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card main in-map-canvas" style="--c: #4fd0a5; left: 832px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card main in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge group in-map-canvas" title="3 folders inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"></path></svg>
-                            <b class="in-map-canvas">Mechanics</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"></path><path d="M15 6h1v4"></path><path d="m6.134 14.768.866-.5 2 3.464"></path><circle cx="16" cy="8" r="6"></circle></svg>
+                            <b>Economy</b>
                           </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                          <span class="state in-map-canvas">3 inside</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card main in-map-canvas" style="--c: #e8b45c; left: 1102px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 250px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.895 2.553a1 1 0 0 0-1.777-.021l-.061.135-6 17A1 1 0 0 0 3 21h18a1 1 0 0 0 .942-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z"></path></svg>
-                            <b class="in-map-canvas">Sea</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b>Coins</b>
                           </span>
-                          <span class="state group in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg> 1 inside</span>
+                          <span class="state in-map-canvas">Written</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card blank in-map-canvas" style="--c: #e8b45c; left: 1124px; top: 292px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card bad in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 350px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge conflict in-map-canvas" title="Conflict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
-                            <b class="in-map-canvas">Fog</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+                            <b>Shop</b>
                           </span>
-                          <span class="state empty in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg> Empty</span>
+                          <span class="state conflict in-map-canvas">Conflict</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card main in-map-canvas" style="--c: #ff8fb0; left: 1394px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 660px; top: 450px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"></path><path d="M15 6h1v4"></path><path d="m6.134 14.768.866-.5 2 3.464"></path><circle cx="16" cy="8" r="6"></circle></svg>
-                            <b class="in-map-canvas">Economy</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b>Upgrades</b>
                           </span>
-                          <span class="state group in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg> 3 inside</span>
+                          <span class="state in-map-canvas">Written</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 1416px; top: 292px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card main tall in-map-canvas" style="--c: #7c9cff; left: 880px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
-                            <b class="in-map-canvas">Coins</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b>Lighthouse</b>
                           </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                          <span class="state in-map-canvas">Written</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card bad in-map-canvas" style="--c: #ff8fb0; left: 1416px; top: 420px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
-                        <span class="text in-map-canvas">
-                          <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"></path><path d="M15 6h1v4"></path><path d="m6.134 14.768.866-.5 2 3.464"></path><circle cx="16" cy="8" r="6"></circle></svg>
-                            <b class="in-map-canvas">Shop</b>
-                          </span>
-                          <span class="state conflict in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg> Conflict</span>
-                        </span>
-                      </button> </div>
-                    <div class="map-card in-map-canvas" style="--c: #ff8fb0; left: 1416px; top: 548px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
-                        <span class="text in-map-canvas">
-                          <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
-                            <b class="in-map-canvas">Upgrades</b>
-                          </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
-                        </span>
-                      </button> </div>
-                    <div class="map-card main blank in-map-canvas" style="--c: #9ad05c; left: 1686px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
-                        <span class="text in-map-canvas">
-                          <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>
-                            <b class="in-map-canvas">Look</b>
-                          </span>
-                          <span class="state empty in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg> Empty</span>
-                        </span>
-                      </button> </div>
-                    <div class="map-card main blank in-map-canvas" style="--c: #ff9a6b; left: 1956px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
-                        <span class="text in-map-canvas">
-                          <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"></path><path d="m8 6-6 6 6 6"></path></svg>
-                            <b class="in-map-canvas">Technology</b>
-                          </span>
-                          <span class="state empty in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg> Empty</span>
-                        </span>
-                      </button> </div>
-                    <div class="map-card main in-map-canvas" style="--c: #7c9cff; left: 2226px; top: 164px; width: 236px; height: 230px;"><button class="open in-map-canvas" aria-pressed="false">
                         <img alt="" class="in-map-canvas" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMjAgMTgwIj48cmVjdCB3aWR0aD0iMzIwIiBoZWlnaHQ9IjE4MCIgZmlsbD0iIzEwMWMzZiIvPjxwYXRoIGQ9Ik0xMDIgNjJMMzIwIDEwVjEyMFoiIGZpbGw9IiNiMDlhNTYiLz48cmVjdCB5PSIxMzUiIHdpZHRoPSIzMjAiIGhlaWdodD0iNDUiIGZpbGw9IiMwZDJhNWMiLz48cGF0aCBkPSJNNzYgMTM1TDgyIDcwaDE2bDYgNjV6IiBmaWxsPSIjZjRmNGY0Ii8+PHJlY3QgeD0iODAiIHk9IjU0IiB3aWR0aD0iMjAiIGhlaWdodD0iMTYiIGZpbGw9IiNmZmU5YTgiLz48cGF0aCBkPSJNNzcgNTRMOTAgNDNsMTMgMTF6IiBmaWxsPSIjZDhkOGU0Ii8+PC9zdmc+">
+                      </button>
+                    </div>
+
+                    <div class="map-card tall in-map-canvas" style="--c: #7c9cff; left: 880px; top: 318px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
-                            <b class="in-map-canvas">Lighthouse</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b>Beam</b>
                           </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                          <span class="state in-map-canvas">Written</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card in-map-canvas" style="--c: #7c9cff; left: 2248px; top: 408px; width: 236px; height: 230px;"><button class="open in-map-canvas" aria-pressed="false">
                         <img alt="" class="in-map-canvas" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMjAgMTgwIj48cmVjdCB3aWR0aD0iMzIwIiBoZWlnaHQ9IjE4MCIgZmlsbD0iIzEwMWMzZiIvPjxwYXRoIGQ9Ik03MiA2MkwzMjAgMTBWOTVaIiBmaWxsPSIjYjA5YTU2Ii8+PHJlY3QgeT0iMTM1IiB3aWR0aD0iMzIwIiBoZWlnaHQ9IjQ1IiBmaWxsPSIjMGQyYTVjIi8+PHBhdGggZD0iTTQ2IDEzNUw1MiA3MGgxNmw2IDY1eiIgZmlsbD0iI2Y0ZjRmNCIvPjxyZWN0IHg9IjUwIiB5PSI1NCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjE2IiBmaWxsPSIjZmZlOWE4Ii8+PHBhdGggZD0iTTQ3IDU0TDYwIDQzbDEzIDExeiIgZmlsbD0iI2Q4ZDhlNCIvPjwvc3ZnPg==">
+                      </button>
+                    </div>
+
+                    <div class="map-card bad in-map-canvas" style="--c: #7c9cff; left: 880px; top: 486px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge conflict in-map-canvas" title="Conflict"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
-                            <b class="in-map-canvas">Beam</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b>Energy</b>
                           </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                          <span class="state conflict in-map-canvas">Conflict</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card bad in-map-canvas" style="--c: #7c9cff; left: 2248px; top: 652px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card in-map-canvas" style="--c: #7c9cff; left: 880px; top: 586px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
-                            <b class="in-map-canvas">Energy</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b>Repairs</b>
                           </span>
-                          <span class="state conflict in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg> Conflict</span>
+                          <span class="state in-map-canvas">Written</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card in-map-canvas" style="--c: #7c9cff; left: 2248px; top: 780px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card main in-map-canvas" style="--c: #e8b45c; left: 1100px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge group in-map-canvas" title="1 folder inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
-                            <b class="in-map-canvas">Repairs</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.895 2.553a1 1 0 0 0-1.777-.021l-.061.135-6 17A1 1 0 0 0 3 21h18a1 1 0 0 0 .942-1.336l-5-14a1 1 0 0 0-1.717-.296l-1.208 1.993a1 1 0 0 1-1.752-.067z"></path></svg>
+                            <b>Sea</b>
                           </span>
-                          <span class="state written in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Written</span>
+                          <span class="state in-map-canvas">1 inside</span>
                         </span>
-                      </button> </div>
-                    <div class="map-card main in-map-canvas" style="--c: #5cc8e8; left: 2518px; top: 164px; width: 236px; height: 114px;"><button class="open in-map-canvas" aria-pressed="false">
+                      </button>
+                    </div>
+
+                    <div class="map-card blank in-map-canvas" style="--c: #e8b45c; left: 1100px; top: 250px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge empty in-map-canvas" title="Empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></span>
                         <span class="text in-map-canvas">
                           <span class="name in-map-canvas">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path></svg>
-                            <b class="in-map-canvas">Variables</b>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                            <b>Fog</b>
                           </span>
-                          <span class="state group in-map-canvas"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg> 2 values</span>
+                          <span class="state empty in-map-canvas">Empty</span>
                         </span>
-                      </button> </div>
+                      </button>
+                    </div>
+
+                    <div class="map-card main in-map-canvas" style="--c: #4fd0a5; left: 1320px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge written in-map-canvas" title="Written"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                        <span class="text in-map-canvas">
+                          <span class="name in-map-canvas">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"></path></svg>
+                            <b>Mechanics</b>
+                          </span>
+                          <span class="state in-map-canvas">Written</span>
+                        </span>
+                      </button>
+                    </div>
+
+                    <div class="map-card main in-map-canvas" style="--c: #c08bff; left: 1540px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge group in-map-canvas" title="2 values inside"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path></svg></span>
+                        <span class="text in-map-canvas">
+                          <span class="name in-map-canvas">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path></svg>
+                            <b>Variables</b>
+                          </span>
+                          <span class="state in-map-canvas">2 values</span>
+                        </span>
+                      </button>
+                    </div>
+
+                    <div class="map-card main blank in-map-canvas" style="--c: #9ad05c; left: 1760px; top: 150px;">
+                      <button class="open in-map-canvas" aria-pressed="false">
+                        <span class="badge empty in-map-canvas" title="Empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></span>
+                        <span class="text in-map-canvas">
+                          <span class="name in-map-canvas">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>
+                            <b>Look</b>
+                          </span>
+                          <span class="state empty in-map-canvas">Empty</span>
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </section>
                 <div class="zoom panel in-map-canvas" role="group" aria-label="Zoom">
