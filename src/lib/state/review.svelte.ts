@@ -2,6 +2,7 @@ import { api } from '#lib/api.ts';
 import { pathsOf } from '#lib/components/map/tree.ts';
 import type { DesignWaiting } from '#lib/design.ts';
 import type { Proposal, ReviewState } from '#lib/types.ts';
+import { panes } from './panes.svelte.ts';
 import { project } from './project.svelte.ts';
 
 /** What the AI is doing and what it has left to decide. */
@@ -77,10 +78,17 @@ class Review {
 
 	/** Throws the error so each view can show it next to its proposal. */
 	async resolve(proposal: Proposal, accept: boolean) {
+		if (accept && proposal.rename) this.free(proposal.rename.from);
 		const left = await api.resolveProposal(proposal.id, accept);
 		if (accept) this.accepted = [...this.accepted, proposal];
 		this.proposals = left;
+		if (accept && proposal.rename) await panes.follow(proposal.rename.from, proposal.rename.to);
 		if (accept) await project.refresh();
+	}
+
+	/** A file with something unsaved keeps its name: saving it later would bring the old one back. */
+	private free(path: string) {
+		if (panes.editing(path)) throw new Error(`${path} has unsaved changes in a pane. Save or discard them first.`);
 	}
 
 	/** was: what that change said when the person started to edit it. */
@@ -93,9 +101,12 @@ class Review {
 
 	/** Its documents say again what they said, and it waits to be decided. */
 	async undo(id: string) {
+		const rename = this.accepted.find((p) => p.id === id)?.rename;
+		if (rename) this.free(rename.to);
 		const back = await api.undoProposal(id);
 		this.accepted = this.accepted.filter((p) => p.id !== id);
 		this.proposals = back;
+		if (rename) await panes.follow(rename.to, rename.from);
 		await project.refresh();
 	}
 

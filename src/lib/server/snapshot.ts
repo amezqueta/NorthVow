@@ -1,8 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { comparable, splitFront } from '#lib/doc.ts';
-import type { Edit, Variable } from '#lib/types.ts';
-import { readMarkdown, readText } from './files.ts';
+import type { Edit, Rename, Variable } from '#lib/types.ts';
+import { followLinks, movedBy, readMarkdown, readText } from './files.ts';
 import { cacheDir } from './llm/cache.ts';
 import { parseVariables, VARIABLES_PATH } from './variables.ts';
 
@@ -50,6 +50,14 @@ export async function revertReviewed(writes: { path: string; before: string; aft
 		else delete reviewed[path];
 	}
 	await saveReviewed(reviewed);
+}
+
+/** A file has another name: that is nothing to review. links: its links in the documents have followed it too. */
+export async function renameReviewed(rename: Rename, links: boolean): Promise<void> {
+	const reviewed = await readReviewed();
+	if (!reviewed) return;
+	const moved = movedBy(rename);
+	await saveReviewed(Object.fromEntries(Object.entries(reviewed).map(([path, text]) => [moved(path), links && path !== VARIABLES_PATH ? comparable(followLinks(text, path, rename)) : text])));
 }
 
 export interface Change {

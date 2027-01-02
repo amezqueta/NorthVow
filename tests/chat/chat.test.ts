@@ -477,6 +477,19 @@ test('server chosen in Settings: it wins whole over the environment, and its key
 	}
 });
 
+test('the chat proposes another name for a file, and the person decides it', async () => {
+	await writeFile(path.join(root, '_projectbook/vision/old.html'), '<html></html>\n');
+	const s = await sessions.createSession(null);
+	replies = [use('rename_file', { from: 'vision/old.html', new_name: 'sketch.html', reason: 'Clearer' }), say('The new name waits below.')];
+	const events = await turn(s.id, 'Rename it');
+	assert.ok(events.some((e) => e.type === 'proposed'));
+	const [p] = (await proposals.listProposals()).filter((x) => x.session === s.id);
+	assert.deepEqual(p.rename, { from: 'vision/old.html', to: 'vision/sketch.html' });
+	assert.match((await sessions.loadSession(s.id)).messages.at(-1)!.tools![0].result, /still has to accept/);
+	await proposals.resolveProposal(p.id, false);
+	assert.equal(await read('vision/old.html'), '<html></html>\n');
+});
+
 test('tools never leave _projectbook and never write rules', async () => {
 	const s = await sessions.createSession(null);
 	const paths = ['../outside.md', '.cache/chat/x.json', 'rules.md', './RULES.md', 'functions/../rules.md', 'rules.md. '];

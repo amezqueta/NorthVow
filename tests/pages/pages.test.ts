@@ -5,7 +5,7 @@ import { parseValue, valueText } from '../../src/lib/components/pages/variables.
 import { fitAll, layoutMap, reveal, zoomAt } from '../../src/lib/components/map/layout.ts';
 import { above, buildTree, flatten, inConflict, nodeFor, statesOf } from '../../src/lib/components/map/tree.ts';
 import { addParagraph, editable, joinFront, setIndex, splitFront, withEditable, withMeta } from '../../src/lib/doc.ts';
-import { format, leaves, openFrom, parse, place, replace, resize, sameContent, split, type Pane } from '../../src/lib/panes.ts';
+import { afterRename, format, leaves, openFrom, parse, place, replace, resize, sameContent, split, type Pane } from '../../src/lib/panes.ts';
 import { phrases } from '../../src/lib/point.ts';
 import { linksIn, relativeLink, renderAnswer, renderMarkdown, unclosedTags } from '../../src/lib/markdown.ts';
 import { citesOf, citeValue, linkName, looseValues, mentionsOf, namesIn, placesOf, swapEdit, valuesIn } from '../../src/lib/mentions.ts';
@@ -158,6 +158,12 @@ test('panes: the address stores them and restores them', () => {
 	}
 	assert.deepEqual(replace(three, 1, null), { ...(three as any).b }, 'when one closes, the other takes its place');
 	assert.ok(sameContent('/?open=a&quote=b#c', '/?open=a') && !sameContent('/?open=a', '/?open=b'));
+});
+
+test('panes: one that shows a renamed file goes on with it', () => {
+	assert.equal(afterRename('/design?path=a%2Fold.html&proposal=1', 'a/old.html', 'a/new.html'), '/design?path=a%2Fnew.html&proposal=1');
+	assert.equal(afterRename('/?open=a%2Fb.md', 'a/b.md', 'a/c.md'), '/?open=a%2Fc.md');
+	for (const at of ['/', '/design?path=a%2Fother.html', '/search?q=a%2Fold.html']) assert.equal(afterRename(at, 'a/old.html', 'x'), at);
 });
 
 test('panes: they share the whole space and are resized', () => {

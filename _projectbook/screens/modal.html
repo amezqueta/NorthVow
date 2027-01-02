@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="projectbook-size" content="desktop">
+<title>Modal — Projectbook</title>
+<link rel="stylesheet" href="../design.css">
+<style>
+  .backdrop { display: grid; place-items: center; min-height: 100vh; padding: 16px; }
+  .modal { display: grid; gap: 16px; width: min(480px, 100%); padding: 22px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow); }
+  h1 { margin: 0; font-size: 20px; }
+  p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .names { font-size: 14px; }
+  code { font-family: var(--mono); font-size: 13px; }
+  .caution { display: flex; gap: 9px; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-sm); }
+  .caution svg { flex: none; margin-top: 2px; color: var(--warn); }
+  .caution div { display: grid; gap: 4px; min-width: 0; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+  .accept { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+</style>
+</head>
+<body>
+<main class="backdrop">
+  <section class="modal" role="alertdialog" aria-labelledby="title">
+    <h1 id="title">Rename this file?</h1>
+    <p class="names"><code>screens/map/old-map.html</code> will be called <code>map-folded.html</code></p>
+    <div class="caution">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+      <div>
+        <p>The links to it are fixed in screens/map/map.md.</p>
+        <p><b>Still with the old name, to fix by hand:</b> screens/map/map.html.</p>
+        <p>Projectbook never touches the code: if it uses this file, it stops finding it.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="button" type="button">Cancel</button>
+      <button class="button accept" type="button">Rename file</button>
+    </div>
+  </section>
+</main>
+</body></html>

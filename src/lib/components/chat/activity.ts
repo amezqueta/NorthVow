@@ -4,6 +4,7 @@ const LABELS: Record<string, { doing: string; did: string; failed: string; arg?:
 	read_file: { doing: 'Reading', did: 'Read', failed: 'Could not read', arg: 'path' },
 	write_file: { doing: 'Preparing', did: 'Proposed', failed: 'Could not propose', arg: 'path' },
 	edit_file: { doing: 'Preparing a change to', did: 'Proposed changing', failed: 'Could not propose a change to', arg: 'path' },
+	rename_file: { doing: 'Preparing a new name for', did: 'Proposed renaming', failed: 'Could not propose renaming', arg: 'from' },
 	draw_design: { doing: 'Drawing the design', did: 'Drew the design', failed: 'Could not draw the design', arg: 'path' },
 	create_folder: { doing: 'Preparing the folder', did: 'Proposed the folder', failed: 'Could not propose the folder', arg: 'name' },
 	change_variable: { doing: 'Preparing a change to', did: 'Proposed changing', failed: 'Could not propose a change to', arg: 'key' },

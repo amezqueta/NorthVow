@@ -57,7 +57,7 @@ export function flatten(root: MapNode): MapNode[] {
 }
 
 /** Documents a proposal relies on. */
-export const pathsOf = (p: Proposal) => [...new Set([...p.quotes, ...p.edits].map((x) => x.path))].filter((x) => !isCode(x));
+export const pathsOf = (p: Proposal) => [...new Set([...[...p.quotes, ...p.edits].map((x) => x.path), ...(p.rename ? [p.rename.from] : [])])].filter((x) => !isCode(x));
 
 /** Node that shows a file or a folder: its own or the folder that contains it. */
 export function nodeFor(nodes: MapNode[], path: string): MapNode | null {

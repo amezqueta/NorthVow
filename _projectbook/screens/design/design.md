@@ -12,9 +12,11 @@ Changes are asked for in the [chat](../../functions/chat/chat.md), the only plac
 
 "Discuss in chat" opens the thread about a proposal, where the AI explains it and can change it. It opens only when pressed, and the conversation that was open stays in its tab.
 
+Accepting a proposal keeps the changes made by hand and not saved yet on top of it, and none of them is lost.
+
 ## Proposals
 
-A design can have several proposals waiting, the newest first. Choosing one shows it in place of the design; back in the design, it can be changed by hand while they wait. Accepting or discarding one leaves the others. Every proposal shows Retry, and pressing it generates a new one in place of it, losing the old one. It answers the same request with the design as it is now; if it fails, the old one stays. A proposal for one element changes only that element, so what was accepted or done by hand since then stays. If the element has changed meanwhile, the proposal says that it brings back the whole design it was made from.
+A design can have several proposals waiting, the newest first. Choosing one shows it in place of the design; back in the design, it can be changed by hand while they wait. Accepting or discarding one leaves the others. Every proposal shows Retry, and pressing it generates a new one in place of it, losing the old one. It answers the same request with the design as it is now; if it fails, the old one stays. A proposal for one element changes only that element, so what was accepted or done by hand since then stays. If the element has changed meanwhile, the proposal is redone from the design as it is now and changes only that element.
 
 The panel on the right holds the proposals. In a narrow pane it goes below the design. Each proposal says whether it comes from the editor, the chat or Review, what it changes and what was asked when there was one, with a miniature that marks what changes and what is removed, the texts it adds and removes and whether the look changes. While the AI prepares one, the design is not changed by hand and its block at the top of the panel gets the flowing gradient, and the finished proposal replaces that block. A proposal being redone gets it too.
 

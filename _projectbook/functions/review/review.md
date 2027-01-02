@@ -26,7 +26,7 @@ Changes made outside the web app also count: they are looked at when coming back
 
 If the AI can read the code, chosen in [Settings](../../screens/settings/settings.md), these reviews use it. **General** says where the documents and the code disagree, quoting both. The proposed change is always in the document; if the code is what is wrong, the thread says so. **Technical** says what in the code puts at risk something the documents promise.
 
-The personas and Skeptic do not see the code. The review of each change does not use it either, because the code always trails a document that just changed. A review makes at most 12 calls for the code, starting with what the documents mention. The AI bar says how many files it read.
+The personas and Skeptic do not see the code. The review of each change does not use it either, because the code always trails a document that just changed. A review makes at most 12 calls for the code, starting with what the documents mention. The [AI bar](../../screens/status-bar/status-bar.md) says how many files it read.
 
 Retrying a whole-project review repeats it with the same reviewer, in its own thread.
 

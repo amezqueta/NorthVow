@@ -93,6 +93,6 @@ description: What holds across the whole project
 
 - Reason: A clear name says the block is shared, not a generic attribute.
 
-## If a design links a stylesheet that does not exist, create it with the shared variables and classes before rendering the design.
+## If a design links a stylesheet that does not exist, create design.css at the root with the shared variables and classes before rendering the design.
 
 - Reason: Designs linked to a missing stylesheet render unstyled and break the shared look.

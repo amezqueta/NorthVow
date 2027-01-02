@@ -3,11 +3,11 @@ import { mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 
 import path from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { INDEX, sectionAt, setIndex, setSection, splitFront, VIEWS, withMeta } from '#lib/doc.ts';
-import type { Doc, FileContent, FileEntry, FileType, FolderNode, HitKind, ProjectInfo, SearchHit, Variable } from '#lib/types.ts';
+import type { Doc, FileContent, FileEntry, FileType, FolderNode, HitKind, ProjectInfo, Rename, SearchHit, Variable } from '#lib/types.ts';
 import { AppError } from './http.ts';
 import { BRIEF_PATH } from '#lib/brief.ts';
 import { findSection, splitSections } from '#lib/entries.ts';
-import { isDesign, relinkStyle, visibleLines } from '#lib/design.ts';
+import { isDesign, relinkStyle, STYLE_PATH, visibleLines } from '#lib/design.ts';
 import { linksIn, relativeLink } from '#lib/markdown.ts';
 import { BOOK_DIR, BOOK_NAME, CACHE_DIR, LOCAL_DIRS, PathError, PROJECT_ROOT, resolveInside } from './paths.ts';
 import { parseVariables, readVariables, refsIn, resolveRefs, VARIABLES_PATH } from './variables.ts';
@@ -318,6 +318,18 @@ async function syncIndexes(): Promise<void> {
 
 export const refreshIndexes = () => exclusive(syncIndexes);
 
+/** On Windows an antivirus or editor may have the file open for an instant. */
+async function renamePatiently(from: string, to: string): Promise<void> {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await rename(from, to);
+		} catch (e) {
+			if (attempt === 5 || !['EPERM', 'EACCES', 'EBUSY'].includes(errorCode(e) ?? '')) throw e;
+			await new Promise((r) => setTimeout(r, 40 * attempt));
+		}
+	}
+}
+
 /**
  * Writes to a temp file and renames; keeps the line endings the file already had.
  * tmpDir: a folder on the same disk. By default .cache, so the temp file never shows up in the map or in validation.
@@ -332,16 +344,7 @@ export async function writeText(abs: string, content: string, tmpDir = CACHE_DIR
 	await mkdir(tmpDir, { recursive: true });
 	try {
 		await writeFile(tmp, previous.includes('\r\n') ? lf.replace(/\n/g, '\r\n') : lf);
-		for (let attempt = 1; ; attempt++) {
-			try {
-				await rename(tmp, abs);
-				return;
-			} catch (e) {
-				// On Windows an antivirus or editor may have the file open for an instant.
-				if (attempt === 5 || !['EPERM', 'EACCES', 'EBUSY'].includes(errorCode(e) ?? '')) throw e;
-				await new Promise((r) => setTimeout(r, 40 * attempt));
-			}
-		}
+		await renamePatiently(tmp, abs);
 	} finally {
 		await rm(tmp, { force: true });
 	}
@@ -414,6 +417,16 @@ export function createFolder(parent: string, title: string, description: string)
 	});
 }
 
+/** The text of a document with its links fixed after files changed place. moved: where each one is now. */
+function relink(text: string, doc: string, moved: (path: string) => string): string {
+	const here = moved(doc);
+	return text.replace(/(\]\(<?)([^)\s>]+)/g, (all, open, href) => {
+		const target = linksIn(doc, `[x](${href})`)[0];
+		if (!target || relativeLink(doc, target) === relativeLink(here, moved(target))) return all;
+		return open + relativeLink(here, moved(target)) + (/#.*/.exec(href)?.[0] ?? '');
+	});
+}
+
 /** Changes a folder name, description or location and fixes the links that pointed to it. */
 export function updateFolder(rel: string, input: { title: string; description: string; parent: string }): Promise<{ path: string }> {
 	return change(async () => {
@@ -451,11 +464,7 @@ export function updateFolder(rel: string, input: { title: string; description: s
 			for (const d of docs) {
 				const text = texts.get(d.path)!;
 				const here = moved(d.path);
-				const next = text.replace(/(\]\(<?)([^)\s>]+)/g, (all, open, href) => {
-					const target = linksIn(d.path, `[x](${href})`)[0];
-					if (!target || relativeLink(d.path, target) === relativeLink(here, moved(target))) return all;
-					return open + relativeLink(here, moved(target)) + (/#.*/.exec(href)?.[0] ?? '');
-				});
+				const next = relink(text, d.path, moved);
 				if (next !== text) await writeText(resolveInside(here), next);
 			}
 		}
@@ -464,6 +473,82 @@ export function updateFolder(rel: string, input: { title: string; description: s
 		if (next !== text) await writeNow(newMain, next);
 		return { path: to };
 	});
+}
+
+/** Where a path is after a rename. */
+export const movedBy = ({ from, to }: Rename) => (path: string) => (path === from ? to : path);
+
+/** What a document says after a rename: its links and its cover follow the file. doc: its path before. */
+export function followLinks(text: string, doc: string, rename: Rename): string {
+	const next = relink(text, doc, movedBy(rename));
+	const { cover } = splitFront(next).meta;
+	return cover && path.posix.join(path.posix.dirname(doc), cover) === rename.from
+		? withMeta(next, { cover: path.posix.join(path.posix.dirname(cover), path.posix.basename(rename.to)) }) : next;
+}
+
+const FIXED = [BRIEF_PATH, 'rules.md', VARIABLES_PATH, STYLE_PATH, GUIDE_PATH].map((p) => p.toLowerCase());
+const isMainDoc = (rel: string) => rel.toLowerCase() === `${path.posix.dirname(rel)}/${path.posix.basename(path.posix.dirname(rel))}.md`.toLowerCase();
+
+/** Fails if the file cannot take that name. Returns the two paths as they are on disk. */
+export async function checkRename({ from, to }: Rename): Promise<Rename> {
+	const [now, next] = await Promise.all([locate(from), locate(to)]);
+	if (now.missing.length) throw new AppError(`"${from}" does not exist`, 404);
+	if (!(await stat(now.abs)).isFile()) throw new AppError('Only files are renamed like this. A folder is renamed by the person, from its card on the map');
+	const name = path.posix.basename(to);
+	const target = join(path.posix.dirname(now.rel).replace(/^\.$/, ''), name);
+	for (const p of [now.rel, target]) {
+		if (FIXED.includes(p.toLowerCase())) throw new AppError(`"${p}" is a fixed name of Projectbook`);
+		if (isMainDoc(p)) throw new AppError(`"${p}" is the document of its folder: its name changes with the folder, which the person renames from its card on the map`);
+	}
+	checkNewName(name, false);
+	if (ext(name) !== ext(now.rel)) throw new AppError(`The new name has to end in "${ext(now.rel)}", like the one it has`);
+	if (path.posix.dirname(next.rel) !== path.posix.dirname(now.rel)) throw new AppError('A rename does not move the file to another folder');
+	if (target.toLowerCase() === now.rel.toLowerCase()) throw new AppError('The file already has that name');
+	if (!next.missing.length) throw new AppError(`"${next.rel}" already exists`, 409);
+	return { from: now.rel, to: target };
+}
+
+/** A document a rename wrote in, by its path after it. */
+export type Written = { path: string; before: string; after: string };
+
+/** Renames a file and writes its documents. All or nothing: if one cannot be written, everything goes back. Call only inside change(). */
+export async function renameNow(rename: Rename, textOf: (doc: string, now: string) => string = (doc, now) => followLinks(now, doc, rename)): Promise<Written[]> {
+	const { from, to } = await checkRename(rename);
+	const { texts } = await readTree();
+	const moved = movedBy({ from, to });
+	const writes = [...texts].map(([doc, before]) => ({ path: moved(doc), before, after: textOf(doc, before) })).filter((w) => w.after !== w.before);
+	const [a, b] = [resolveInside(from), resolveInside(to)];
+	await renamePatiently(a, b);
+	const done: Written[] = [];
+	try {
+		for (const w of writes) {
+			await writeText(resolveInside(w.path), w.after);
+			done.push(w);
+		}
+	} catch (e) {
+		for (const w of done) await writeText(resolveInside(w.path), w.before);
+		await renamePatiently(b, a);
+		throw e;
+	}
+	return writes;
+}
+
+/** Whether a text names a file, not another one whose name ends or starts the same. */
+export const namesFile = (text: string, name: string) => new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'i').test(text);
+
+/** What a rename fixes, and the files that name it without a link: nobody changes those. */
+export async function reachOf(rename: Rename): Promise<{ links: string[]; named: string[] }> {
+	const { texts, folders } = await readTree();
+	const name = path.posix.basename(rename.from);
+	const out = { links: [] as string[], named: [] as string[] };
+	for (const f of folders.flatMap((x) => x.files)) {
+		if (f.type === 'image' || f.size > MAX_SEARCH_FILE || !TEXT_EXT.includes(ext(f.path))) continue;
+		const text = texts.get(f.path) ?? (await readText(f.path));
+		const next = f.type === 'markdown' ? followLinks(text, f.path, rename) : text;
+		if (next !== text) out.links.push(f.path);
+		if (f.path !== rename.from && namesFile(next, name)) out.named.push(f.path);
+	}
+	return out;
 }
 
 /** Moves a folder or file to .cache/trash: it can be recovered by hand. */

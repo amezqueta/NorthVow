@@ -1,7 +1,7 @@
 import { getContext, setContext } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { format, leaves, openFrom, parse, replace, resize, sameContent, sectionOf, split, type Pane, type Split } from '#lib/panes.ts';
+import { afterRename, format, leaves, openFrom, parse, replace, resize, sameContent, sectionOf, split, type Pane, type Split } from '#lib/panes.ts';
 
 /** The panes in view. They live in the URL: reloading keeps them, and back and forward walk through them. */
 class Panes {
@@ -72,6 +72,14 @@ class Panes {
 		return () => set.delete(dirty);
 	}
 	private dirty = (id: number) => [...(this.guards.get(id) ?? [])].some((f) => f());
+
+	/** Whether a pane shows that file with something unsaved. */
+	editing = (path: string) => leaves(this.tree).some((l) => afterRename(l.at, path, '') !== l.at && this.dirty(l.id));
+	/** The panes that showed a file go on with it under its new name. */
+	async follow(from: string, to: string) {
+		const tree = leaves(this.tree).reduce<Pane>((t, l) => replace(t, l.id, { ...l, at: afterRename(l.at, from, to) })!, this.tree);
+		if (format(tree) !== format(this.tree)) await this.commit(tree, this.active, true);
+	}
 
 	/** Whether going to that URL would lose something unsaved. null: the page is closed. */
 	loses(to: URL | null, back = false): boolean {

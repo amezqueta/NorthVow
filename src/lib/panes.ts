@@ -34,6 +34,15 @@ export function sameContent(a: string, b: string): boolean {
 	return clean(a) === clean(b);
 }
 
+/** The location after a file was renamed, if it was the one it showed. */
+export function afterRename(at: string, from: string, to: string): string {
+	const url = new URL(at, 'http://x');
+	const key = ['path', 'open'].find((k) => url.searchParams.get(k) === from);
+	if (!key) return at;
+	url.searchParams.set(key, to);
+	return url.pathname + url.search + url.hash;
+}
+
 /** Replaces one pane with something else. null removes it, and its sibling takes the place. */
 export function replace(p: Pane, id: number, next: Pane | null): Pane | null {
 	if (!isSplit(p)) return p.id === id ? next : p;

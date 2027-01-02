@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { addParagraph } from '#lib/doc.ts';
 import { ENTRY_DOCS } from '#lib/entries.ts';
-import type { Question } from '#lib/types.ts';
+import type { Question, Rename } from '#lib/types.ts';
 import { applyEdit } from './edits.ts';
-import { change, readProjectFile, writeNow, writeText } from './files.ts';
+import { change, movedBy, readProjectFile, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
 
@@ -78,6 +78,14 @@ export function changeQuestion(id: string, patch: Partial<Pick<Question, 'blocks
 		if (!list.some((q) => q.id === id)) throw new AppError('That question is no longer in the list', 404);
 		return save(list.map((q) => (q.id === id ? { ...q, ...patch } : q)));
 	});
+}
+
+/** The questions about a file follow it when it is renamed. Call only inside change(). */
+export async function renameInQuestions(rename: Rename): Promise<void> {
+	const list = await load();
+	const moved = movedBy(rename);
+	const next = list.map((q) => ({ ...q, target: moved(q.target), ...(q.design ? { design: { ...q.design, path: moved(q.design.path) } } : {}) }));
+	if (JSON.stringify(next) !== JSON.stringify(list)) await save(next);
 }
 
 /** The last question answered or removed, to take it back. write: what its document said before and says now. */

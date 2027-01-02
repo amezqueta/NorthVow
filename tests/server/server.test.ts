@@ -13,7 +13,7 @@ const { createProject, readBrief, saveBrief } = await import('../../src/lib/serv
 const { dropDraft, listDrafts, proposeDesign, readDesign, saveDesign, saveDraft, talkOver } = await import('../../src/lib/server/design.ts');
 const { readEntries, saveEntries } = await import('../../src/lib/server/entries.ts');
 const { checkProject, getHandoff, writeHandoff } = await import('../../src/lib/server/handoff.ts');
-const { addFindings: store, draftText, listProposals, listTaken, proposeEdit, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
+const { addFindings: store, draftText, listProposals, listTaken, proposeEdit, proposeRename, proposeRule, leaveAsQuestion, listRejected, resolveProposal, undoProposal, viewProposals } = await import('../../src/lib/server/proposals.ts');
 const { hasSecret } = await import('../../src/lib/server/secrets.ts');
 const { addQuestion, answerQuestion, listQuestions, changeQuestion, prepared, removeQuestion, settledInChat, undoQuestion } = await import('../../src/lib/server/questions.ts');
 const { searchAll } = await import('../../src/lib/server/search.ts');
@@ -565,6 +565,80 @@ test('proposals: an acceptance is undone, unless its words have changed since', 
 	assert.ok(!(await files.getProject()).paths.some((p) => p.startsWith('data/brief')));
 	assert.equal(await disk('data/data.md'), data, 'and its index forgets it');
 	await resolveProposal(folder.id, false);
+});
+
+test('proposals: a rename takes its links with it, and is undone whole', async () => {
+	const session = crypto.randomUUID();
+	const html = '<!doctype html><html><body>Old</body></html>\n';
+	const [from, to] = ['data/old-look.html', 'data/look.html'];
+	await files.writeProjectFile(from, html);
+	await files.writeProjectFile('data/twin.html', '<a href="old-look.html">x</a>');
+	const data = `${(await disk('data/data.md')).trimEnd()}\n\nSee [it](old-look.html#top) and [other](very-old-look.html).\n`;
+	await files.writeProjectFile('data/data.md', data);
+	const brief = `${(await disk('project.md')).trimEnd()}\n\n[Look](data/old-look.html)\n`;
+	await files.writeProjectFile('project.md', brief);
+	const before = { data: await disk('data/data.md'), brief: await disk('project.md') };
+	await snapshot.saveReviewed(await snapshot.currentTexts());
+	await saveDraft(from, { id: 'd', html, css: '', request: 'r', at: '' });
+
+	for (const [a, b, why] of [
+		['data/no.html', 'data/x.html', /does not exist/], ['data', 'info', /Only files/], ['data/data.md', 'data/facts.md', /document of its folder/],
+		['rules.md', 'laws.md', /fixed name/], ['design.css', 'x.css', /./], [from, 'data/look.md', /end in/], [from, 'look.html', /another folder/],
+		[from, 'data/twin.html', /already exists/], [from, 'data/a?.html', /not valid/], [from, '../look.html', /outside/], ['.cache/x.json', '.cache/y.json', /reserved/]
+	] as const) await assert.rejects(proposeRename(session, '', { from: a, to: b }), why, `${a} → ${b}`);
+
+	// A change that waits on the same document follows the file, and one that only fixed the links is no longer needed.
+	const waits = await proposeEdit(session, 'More', '', { path: 'data/data.md', before: 'See [it](old-look.html#top)', after: 'Look at [it](old-look.html#top)' });
+	const only = await proposeEdit('links', 'Link', '', { path: 'project.md', before: '[Look](data/old-look.html)', after: '[Look](data/look.html)' });
+	await proposeRename(session, '', { from, to: 'data/other.html' });
+	const p = await proposeRename(session, 'Shorter', { from, to });
+	assert.equal(await disk(from), html, 'nothing changes until it is accepted');
+	const shown = (await viewProposals()).filter((x) => x.rename);
+	assert.deepEqual(shown.map((x) => [x.id, x.stale, x.reach]), [[p.id, undefined, { links: ['project.md', 'data/data.md'], named: ['data/twin.html'] }]], 'the last one takes the place of the other');
+
+	await resolveProposal(p.id, true);
+	assert.equal(await disk(to), html);
+	await assert.rejects(disk(from));
+	assert.match(await disk('data/data.md'), /See \[it\]\(look\.html#top\) and \[other\]\(very-old-look\.html\)/);
+	assert.match(await disk('project.md'), /\(data\/look\.html\)/);
+	assert.deepEqual((await listDrafts()).map((d) => d.path), [to]);
+	const left = await listProposals();
+	assert.ok(!left.some((x) => x.id === only.id));
+	assert.equal(left.find((x) => x.id === waits.id)!.edits[0].after, 'Look at [it](look.html#top)');
+	assert.deepEqual(snapshot.compare((await snapshot.readReviewed())!, await snapshot.currentTexts()), [], 'there is nothing to review');
+
+	await undoProposal(p.id);
+	assert.equal(await disk(from), html);
+	assert.deepEqual({ data: await disk('data/data.md'), brief: await disk('project.md') }, before);
+	assert.deepEqual((await listDrafts()).map((d) => d.path), [from]);
+	assert.deepEqual(snapshot.compare((await snapshot.readReviewed())!, await snapshot.currentTexts()), []);
+
+	// In a document that has changed since, only its links go back.
+	await resolveProposal(p.id, true);
+	await files.writeProjectFile('data/data.md', `${await disk('data/data.md')}\nMine.\n`);
+	await undoProposal(p.id);
+	assert.match(await disk('data/data.md'), /\(old-look\.html#top\)[\s\S]*Mine\./);
+	await files.writeProjectFile(to, html);
+	assert.equal((await viewProposals()).find((x) => x.id === p.id)!.stale, 'change', 'the name is taken');
+	await assert.rejects(resolveProposal(p.id, true), /already exists/);
+	for (const x of await listProposals()) await resolveProposal(x.id, false);
+});
+
+test('proposals: a rename leaves the links that already had the new name', async () => {
+	const session = crypto.randomUUID();
+	await files.writeProjectFile('data/old.html', 'x');
+	await files.writeProjectFile('data/data.md', `${(await disk('data/data.md')).trimEnd()}\n\n[It](old.html)\n`);
+	const edit = await proposeEdit(session, 'Link', '', { path: 'data/data.md', before: '[It](old.html)', after: '[It](new.html)' });
+	await resolveProposal(edit.id, true);
+	const text = await disk('data/data.md');
+	const p = await proposeRename(session, '', { from: 'data/old.html', to: 'data/new.html' });
+	await resolveProposal(p.id, true);
+	assert.equal(await disk('data/data.md'), text);
+	await undoProposal(p.id);
+	assert.equal(await disk('data/data.md'), text);
+	await undoProposal(edit.id);
+	assert.match(await disk('data/data.md'), /\(old\.html\)/);
+	for (const x of await listProposals()) await resolveProposal(x.id, false);
 });
 
 test('proposals: rejection by the quoted phrase, stale warnings and moving to Questions', async () => {

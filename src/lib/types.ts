@@ -136,6 +136,12 @@ export interface Edit {
 	after: string;
 }
 
+/** A file that gets another name in its folder. */
+export interface Rename {
+	from: string;
+	to: string;
+}
+
 /** Who looks at the project: 'general', 'technical', 'skeptic' or the folder of a persona. */
 export interface Reviewer {
 	id: string;
@@ -156,6 +162,10 @@ export interface Proposal {
 	/** Documents it affects, with the literal phrase it leans on. The code goes with "../" in front. */
 	quotes: { path: string; text: string }[];
 	edits: Edit[];
+	/** The file it renames, if it proposes that. It goes alone, without edits. */
+	rename?: Rename;
+	/** What the rename reaches: the documents whose links are fixed, and the files that name it in another way and stay as they are. */
+	reach?: { links: string[]; named: string[] };
 	/** Rule fields, if it proposes one. */
 	rule?: Record<string, string>;
 	/** Title of the rule it replaces. */

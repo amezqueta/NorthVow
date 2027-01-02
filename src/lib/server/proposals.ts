@@ -4,15 +4,17 @@ import path from 'node:path';
 import { aboutCode, inProject, isCode } from '#lib/code.ts';
 import { pointTo } from '#lib/doc.ts';
 import { ENTRY_DOCS, readRule, ruleText } from '#lib/entries.ts';
-import type { Edit, Proposal, ProposalKind, Question } from '#lib/types.ts';
-import { codeInScope, codeText } from './code.ts';
+import { linksIn } from '#lib/markdown.ts';
+import type { Edit, Proposal, ProposalKind, Question, Rename } from '#lib/types.ts';
+import { codeInScope, codeText, searchCode } from './code.ts';
+import { renameDrafts } from './design.ts';
 import { addRule, readEntries } from './entries.ts';
-import { change, getProject, readText, removeNow, writeNow } from './files.ts';
+import { change, checkRename, followLinks, getProject, movedBy, namesFile, readMarkdown, readText, reachOf, removeNow, renameNow, writeNow } from './files.ts';
 import { applyEdit } from './edits.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
-import { addQuestion, listQuestions, reopenQuestions, settledFinding, settledInChat } from './questions.ts';
-import { applyToReviewed, revertReviewed } from './snapshot.ts';
+import { addQuestion, listQuestions, renameInQuestions, reopenQuestions, settledFinding, settledInChat } from './questions.ts';
+import { applyToReviewed, renameReviewed, revertReviewed } from './snapshot.ts';
 import { VARIABLES_PATH } from './variables.ts';
 
 interface Store {
@@ -33,6 +35,8 @@ interface Accepted {
 	writes: { path: string; before: string; after: string }[];
 	/** The ones that were answered with it. */
 	questions: Question[];
+	/** The documents that already linked to the new name of a file before it was renamed: those links are not undone with it. */
+	already?: string[];
 }
 
 export interface Decided {
@@ -180,17 +184,30 @@ export function rewriteEdits(id: string, old: Edit[], edits: Edit[]): Promise<vo
 	});
 }
 
+/** What a rename fixes and what it leaves as it is, also in the code if it can be read. */
+async function reach(rename: Rename): Promise<Proposal['reach']> {
+	const name = path.posix.basename(rename.from);
+	const [{ links, named }, code] = await Promise.all([reachOf(rename), searchCode(name, 50)]);
+	// Each one comes as "- path:line text".
+	const found = code.flatMap((line) => {
+		const m = /^- (.+?):\d+ (.*)$/.exec(line);
+		return m && namesFile(m[2], name) ? [m[1]] : [];
+	});
+	return { links, named: [...new Set([...named, ...found])] };
+}
+
 /** The proposals as they are shown: they say whether the text has changed since they were made. */
 const view = (list: Proposal[]): Promise<Proposal[]> => Promise.all(list.map(async (p) => {
 	const lost = !!p.replaces && !(await readEntries('rules')).some((e) => same(e.title, p.replaces!));
 	const stale = lost || !(await fits(p.edits)) ? 'change' as const : (await unread(p.quotes)) ? 'unread' as const : !(await stillSays(quoted(p))) ? 'quote' as const : null;
+	if (p.rename) return { ...p, ...((await checkRename(p.rename).then(() => false, () => true)) ? { stale: 'change' as const } : { reach: await reach(p.rename) }) };
 	return { ...p, ...(stale ? { stale } : {}) };
 }));
 export const viewProposals = async (): Promise<Proposal[]> => view(await listProposals());
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export type NewProposal = Pick<Proposal, 'kind' | 'title' | 'why'> & Partial<Pick<Proposal, 'quotes' | 'edits' | 'rule' | 'replaces' | 'cause' | 'session' | 'builds' | 'by'>>;
+export type NewProposal = Pick<Proposal, 'kind' | 'title' | 'why'> & Partial<Pick<Proposal, 'quotes' | 'edits' | 'rename' | 'rule' | 'replaces' | 'cause' | 'session' | 'builds' | 'by'>>;
 
 const create = (p: NewProposal): Proposal => ({
 	id: randomUUID(), at: new Date().toISOString(), quotes: [], edits: [], cause: '', session: null, ...p, title: p.title.replace(/\s+/g, ' ').trim()
@@ -271,6 +288,84 @@ export function proposeApart(session: string, changes: { title: string; why: str
 		await open(made);
 		await save(made.reduce(withLatest, await load()));
 	});
+}
+
+/** A file with another name. It is decided on its own, and the last one proposed for a file takes the place of the earlier ones. */
+export function proposeRename(session: string | null, why: string, asked: Rename): Promise<Proposal> {
+	return serial(async () => {
+		const store = await load();
+		const rename = await checkRename(asked);
+		const old = store.list.filter((p) => p.rename && (p.rename.from === rename.from || same(p.rename.to, rename.to)));
+		const proposal = create({ kind: 'change', title: `Rename ${rename.from} to ${path.posix.basename(rename.to)}`, why, rename, session });
+		await save({ ...store, list: [...store.list.filter((p) => !old.includes(p)), proposal], decided: old.reduce((decided, p) => withDecided({ ...store, decided }, p, 'replaced by a later proposal'), store.decided ?? []) });
+		return proposal;
+	});
+}
+
+/** What waits and what can be undone talks about a file by its path: it follows the file to its new name. already: documents whose links were fine before, which stay as they are. */
+function follow(store: Store, rename: Rename, already: string[]): Store {
+	const moved = movedBy(rename);
+	const text = (doc: string, s: string) => (already.includes(doc) || already.includes(moved(doc)) || isCode(doc) ? s : followLinks(s, doc, rename));
+	const edit = (e: Edit): Edit => ({ path: moved(e.path), before: e.before === null ? null : text(e.path, e.before), after: text(e.path, e.after) });
+	const quotes = <T extends Pick<Proposal, 'quotes'>>(x: T): T => ({ ...x, quotes: x.quotes.map((q) => ({ path: moved(q.path), text: text(q.path, q.text) })) });
+	const proposal = (p: Proposal): Proposal => ({ ...quotes(p), edits: p.edits.map(edit), ...(p.proposed ? { proposed: { ...p.proposed, edits: p.proposed.edits.map(edit) } } : {}) });
+	let decided = store.decided ?? [];
+	const list = store.list.map(proposal).filter((p, i) => {
+		// It only changed the links that the rename has just fixed.
+		const settled = !p.by && p.edits.length > 0 && p.edits.every(unchanged) && !store.list[i].edits.every(unchanged);
+		if (settled) decided = withDecided({ ...store, decided }, p, 'replaced by a later proposal');
+		return !settled;
+	});
+	return {
+		...store, list, decided, rejected: store.rejected.map(quotes),
+		accepted: store.accepted?.map((a) => ({ ...a, proposal: proposal(a.proposal), writes: a.writes.map((w) => ({ path: moved(w.path), before: text(w.path, w.before), after: text(w.path, w.after) })) }))
+	};
+}
+
+/** Accepts a rename: the file, the links to it and everything that waits about it. */
+async function acceptRename(store: Store, proposal: Proposal): Promise<Proposal[]> {
+	const rename = proposal.rename!;
+	const already = (await readMarkdown()).filter((d) => linksIn(d.path, d.text).includes(rename.to)).map((d) => d.path);
+	const writes = await change(async () => {
+		const done = await renameNow(rename);
+		await renameReviewed(rename, true);
+		await renameDrafts(rename);
+		await renameInQuestions(rename);
+		return done;
+	});
+	// With the indexes already up to date.
+	for (const w of writes) w.after = await readText(w.path);
+	const at = store.list.indexOf(proposal);
+	const next = follow({ ...store, list: store.list.filter((p) => p !== proposal), decided: withDecided(store, proposal, 'accepted') }, rename, already);
+	const taken: Accepted = { proposal, at, writes, questions: [], already };
+	await save({ ...next, accepted: [...(next.accepted ?? []), taken].slice(-KEEP_ACCEPTED) });
+	if (proposal.session) {
+		taken.questions = await settledInChat(proposal.session);
+		if (taken.questions.length) await save({ ...next, accepted: [...(next.accepted ?? []), taken].slice(-KEEP_ACCEPTED) });
+	}
+	return view((await split(next.list)).open);
+}
+
+/** The file has its old name again, and the documents say what they said. In one that has changed since, only its links go back. */
+async function undoRename(store: Store, taken: Accepted): Promise<Proposal[]> {
+	const { proposal, writes, questions, already = [] } = taken;
+	const back: Rename = { from: proposal.rename!.to, to: proposal.rename!.from };
+	await change(async () => {
+		await renameNow(back, (doc, now) => {
+			const write = writes.find((w) => w.path === doc);
+			if (write) return now === write.after ? write.before : followLinks(now, doc, back);
+			return already.includes(doc) ? now : followLinks(now, doc, back);
+		});
+		await revertReviewed(writes);
+		await renameReviewed(back, false);
+		await renameDrafts(back);
+		await renameInQuestions(back);
+	});
+	const next = follow({ ...store, accepted: store.accepted?.filter((a) => a !== taken) }, back, already);
+	const list = next.list.toSpliced(taken.at, 0, proposal);
+	await save({ ...next, list, decided: next.decided?.filter((d) => d.id !== proposal.id) });
+	await reopenQuestions(questions);
+	return view((await split(list)).open);
 }
 
 export function proposeRule(title: string, fields: Record<string, string>, session: string | null = null, replaces = ''): Promise<Proposal> {
@@ -399,6 +494,7 @@ export function resolveProposal(id: string, accept: boolean): Promise<Proposal[]
 		const store = await load();
 		const proposal = store.list.find((p) => p.id === id);
 		if (!proposal) throw new AppError('That proposal is no longer in the list', 404);
+		if (accept && proposal.rename) return acceptRename(store, proposal);
 		// The documents are saved first: if it fails, the proposal stays here.
 		const paths = proposal.rule ? [ENTRY_DOCS.rules.path] : [...new Set(proposal.edits.map((e) => e.path))];
 		if (accept && (!paths.length || (!proposal.rule && proposal.edits.every(unchanged)))) throw new AppError('There is no change to accept');
@@ -434,6 +530,7 @@ export function undoProposal(id: string): Promise<Proposal[]> {
 		const store = await load();
 		const taken = store.accepted?.find((a) => a.proposal.id === id);
 		if (!taken) throw new AppError('This can no longer be undone', 409);
+		if (taken.proposal.rename) return undoRename(store, taken);
 		const { proposal, at, questions } = taken;
 		await change(async () => {
 			const writes = await Promise.all(taken.writes.map(async ({ path }) => {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '../pages/pages.css';
+	import { TriangleAlert } from '@lucide/svelte';
 	import { shrink } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -30,6 +32,11 @@
 		return { text: shown.length ? plain(shown[0].parts.map((p) => p.text).join('')) : proposal.title, removed: !added.length && shown.length > 0, more: shown.length - 1 };
 	};
 
+	const nameOf = (path: string) => path.split('/').at(-1);
+	const several = (list: string[]) => `${list.slice(0, 4).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more` : ''}`;
+	/** Renaming reaches more than what is seen here: it is asked again before doing it. */
+	let asking = $state<HTMLDialogElement>();
+
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let versions = $state<Versions>();
@@ -54,12 +61,28 @@
 	}
 </script>
 
+{#snippet reach()}
+	<div class="caution">
+		<TriangleAlert size={16} aria-hidden="true" />
+		<div>
+			<p>{proposal.reach?.links.length ? `The links to it are fixed in ${several(proposal.reach.links)}.` : 'No document has links to fix.'}</p>
+			{#if proposal.reach?.named.length}<p><b>Still with the old name, to fix by hand:</b> {several(proposal.reach.named)}.</p>{/if}
+			<p>Projectbook never touches the code: if it uses this file, it stops finding it.</p>
+		</div>
+	</div>
+{/snippet}
+
 <section class={['proposal', { finding, done }]} data-point={proposal.id} out:shrink|global={() => ![...review.proposals, ...review.accepted].some((p) => p.id === proposal.id)} aria-label={`${done ? 'Accepted' : 'Proposed'} change: ${proposal.title}`}>
 	{#if finding}{const kind = $derived(labelOf(proposal))}<p class="kind" style:color={done ? 'var(--text-dim)' : kind.color}>{kind.label}</p>{/if}
 	{#snippet undo()}<span class="pill">Resolved</span><span class="pill">Accepted</span><button class="btn undo" disabled={busy} title="The document says again what it said, and this waits to be decided" onclick={() => act(() => review.undo(proposal.id))}>Undo</button>{/snippet}
 	{#if proposal.rule}
 		<div class="head"><code>rules</code> <span>{proposal.replaces ? `Replaces the rule "${proposal.replaces}"` : 'New rule'}</span>{#if done}{@render undo()}{/if}</div>
 		<p class="line">{proposal.title}</p>
+	{:else if proposal.rename}
+		<div class="head">{#if done}<a href={pointTo(proposal.rename.to, '')} data-beside><code>{proposal.rename.to}</code></a>{@render undo()}{:else}<code>{proposal.rename.from}</code> <span>Rename file</span>{/if}</div>
+		<p class="line"><span class="muted">{done ? 'Before:' : 'New name:'}</span> <code>{nameOf(done ? proposal.rename.from : proposal.rename.to)}</code></p>
+		{#if proposal.why && !done}<p class="muted">{proposal.why}</p>{/if}
+		{#if !done && !proposal.stale}{@render reach()}{/if}
 	{:else}
 		{#each files as [path, edits], n (path)}
 			<div class="head">{#if done}<a href={pointTo(path, '')} data-beside><code>{path}</code></a>{:else}<code>{path}</code>{/if}{#if !n && count > 1}<span>{count} changes, decided together</span>{/if}{#if done && !n}{@render undo()}{/if}</div>
@@ -79,6 +102,7 @@
 	{/if}
 	{#if done}{#if hasToBeBuilt(proposal)}<p class="muted">It still has to be built.</p>{/if}
 	{:else if nothing}<p class="muted">You left everything as it was, so there is nothing to accept.</p>
+	{:else if proposal.rename && proposal.stale}<p class="warn" role="status">The file is no longer there or the new name is taken, so it cannot be renamed.</p>
 	{:else if version?.stale}<p class="warn" role="status">The text has changed and this change no longer fits. Ask for another one.</p>
 	{:else if proposal.stale === 'quote'}<p class="warn" role="status">The phrase quoted has changed: it may already be resolved.</p>
 	{:else if proposal.stale === 'unread'}<p class="warn" role="status">The AI no longer reads that code: this may be out of date.</p>
@@ -86,7 +110,8 @@
 	{#if proposal.kind === 'code' && !done}<p class="muted">If the code is what is wrong, the AI that builds has to fix it. Projectbook never touches the code.</p>{/if}
 	{#if proposal.later && !done}<p class="muted">You left it for later: it also waits in <a href="/questions">Questions</a>.</p>{/if}
 	{#if !done}<div class="decide">
-		{#if version && !version.stale && !nothing}<button class="btn accept" disabled={busy} onclick={() => resolve(true)}>Accept</button>{/if}
+		{#if proposal.rename}{#if !proposal.stale}<button class="btn accept" disabled={busy} aria-haspopup="dialog" onclick={() => asking?.showModal()}>Accept</button>{/if}
+		{:else if version && !version.stale && !nothing}<button class="btn accept" disabled={busy} onclick={() => resolve(true)}>Accept</button>{/if}
 		<button class="btn" disabled={busy} title={finding ? 'It is not a problem. It does not come back while the text is the same' : undefined} onclick={() => resolve(false)}>Reject</button>
 		{#if finding}
 			{#if !proposal.later}<button class="btn" disabled={busy} title="Everything stays as it is for now. It also waits in Questions, with answers to choose from" onclick={() => act(() => review.leave(proposal.id))}>Decide later</button>{/if}
@@ -95,6 +120,18 @@
 	</div>{/if}
 	{#if error}<p class="error-text" role="alert">{done ? 'It was not undone.' : 'Could not apply.'} {error}</p>{/if}
 </section>
+{#if proposal.rename && !done}
+	<dialog bind:this={asking} class="panel pg-dialog ask" aria-labelledby={`rename-${proposal.id}`}>
+		<h2 id={`rename-${proposal.id}`}>Rename this file?</h2>
+		<p class="names"><code>{proposal.rename.from}</code> will be called <code>{nameOf(proposal.rename.to)}</code></p>
+		{@render reach()}
+		<div class="pg-actions end">
+			<!-- svelte-ignore a11y_autofocus -->
+			<button class="btn" autofocus onclick={() => asking?.close()}>Cancel</button>
+			<button class="btn accept" onclick={() => { asking?.close(); void resolve(true); }}>Rename file</button>
+		</div>
+	</dialog>
+{/if}
 
 <style>
 	.proposal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -107,6 +144,11 @@
 	p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 	.line { font-size: 14px; }
 	.warn { color: var(--warn); }
+	.caution { display: flex; gap: 9px; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: var(--radius-sm); }
+	.caution > :global(svg) { flex: none; margin-top: 2px; color: var(--warn); }
+	.caution div { display: grid; gap: 4px; min-width: 0; }
+	.ask[open] { display: grid; gap: 16px; }
+	.names { font-size: 14px; }
 	.decide { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 	.kind { font-weight: 600; }
 	.btn { min-height: 30px; padding: 3px 10px; font-size: 13px; background: var(--bg-panel); border-color: var(--border); border-radius: var(--radius); }

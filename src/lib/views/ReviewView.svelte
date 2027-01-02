@@ -35,7 +35,7 @@
 
 	const placeOf = (p: Proposal) => {
 		const change = changeOf(p);
-		return [...new Set(change ? targets(change) : p.quotes.map((q) => q.path))].map((path) => project.titleOf(path)).join(', ');
+		return [...new Set(p.rename ? [p.rename.from] : change ? targets(change) : p.quotes.map((q) => q.path))].map((path) => project.titleOf(path)).join(', ');
 	};
 
 	async function all(by: string) {

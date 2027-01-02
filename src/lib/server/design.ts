@@ -4,7 +4,8 @@ import path from 'node:path';
 import { getSection, INDEX, pageOf, setSection, splitFront, VIEWS } from '#lib/doc.ts';
 import { belongs, cleanCss, isDesign, HEIGHTS, offLook, STARTER_CSS, STYLE_PATH, usesStyle, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look, type Seen, type Style, WIDTHS } from '#lib/design.ts';
 import { linksIn } from '#lib/markdown.ts';
-import { assertWritable, change, exclusive, getProject, readText, titleFromName, writeNow, writeText } from './files.ts';
+import type { Rename } from '#lib/types.ts';
+import { assertWritable, change, exclusive, getProject, movedBy, readText, titleFromName, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
 import { cacheDir } from './llm/cache.ts';
 import { resolveInside } from './paths.ts';
@@ -28,6 +29,14 @@ export async function readDrafts(): Promise<Record<string, DesignDraft[]>> {
 
 /** Call only inside exclusive(). */
 export const writeDrafts = async (drafts: Record<string, DesignDraft[]>) => writeText(await draftsFile(), JSON.stringify(drafts));
+
+/** What waits for a design follows it when it is renamed. Call only inside change(). */
+export async function renameDrafts(rename: Rename): Promise<void> {
+	const drafts = await readDrafts();
+	const moved = movedBy(rename);
+	const next = Object.fromEntries(Object.entries(drafts).map(([rel, list]) => [moved(rel), list.map((d) => (d.shared ? { ...d, shared: { ...d.shared, like: moved(d.shared.like) } } : d))]));
+	if (JSON.stringify(next) !== JSON.stringify(drafts)) await writeDrafts(next);
+}
 
 const sizeFile = async () => path.join(await cacheDir('designs'), 'size.json');
 

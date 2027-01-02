@@ -8,7 +8,7 @@ import { draftOf, proposeDesign, readDesign } from '#lib/server/design.ts';
 import { linesLost, MANY_LINES } from '#lib/lost.ts';
 import { applyEdit } from '#lib/server/edits.ts';
 import { BOOK_NAME } from '#lib/server/paths.ts';
-import { draftText, proposeEdit, proposeRule, withdrawFinding } from '#lib/server/proposals.ts';
+import { draftText, proposeEdit, proposeRename, proposeRule, withdrawFinding } from '#lib/server/proposals.ts';
 import { variableEdit, VARIABLES_PATH } from '#lib/server/variables.ts';
 import { parseValue } from '#lib/components/pages/variables.ts';
 import { searchAll } from '#lib/server/search.ts';
@@ -46,6 +46,11 @@ export const TOOLS = [
 		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.'),
 		removes: REMOVES
 	}, ['path', 'current_text', 'new_text', 'reason']),
+	tool('rename_file', 'Proposes another name for a file, in its same folder: a loose document, a design or an image. When the person accepts it, the links of every document are fixed by themselves. Not for folders nor for the document of a folder.', {
+		from: text(`Path the file has now, relative to ${BOOK_NAME}, with "/". Example: lighthouse/old-map.html`),
+		new_name: text('New name with the same extension, without folders. Example: map.html'),
+		reason: text('Why it is worth it, in one sentence for the person, in the language you talk to them in.')
+	}, ['from', 'new_name', 'reason']),
 	tool('change_variable', 'Proposes a value for a variable or creates a new one.', {
 		key: text('Key, like lighthouse.battery.'),
 		value: text('New value. A number is written with digits only.'),
@@ -214,6 +219,14 @@ export async function runTool(name: string, args: Args, session: string | null =
 			keepRest(args, own, before, after);
 			await proposeEdit(session, `Change ${path}`, str(args, 'reason', true), { path, before, after }, about);
 			return proposed(`Proposed the change in ${path}.`);
+		}
+		case 'rename_file': {
+			const from = clean(str(args, 'from'));
+			const name = str(args, 'new_name').trim();
+			// Small models repeat the folder.
+			const to = /[\\/]/.test(name) ? clean(name) : posix.join(posix.dirname(from), name);
+			const { rename } = await proposeRename(session, str(args, 'reason', true), { from, to });
+			return proposed(`Proposed renaming ${rename!.from} to ${rename!.to}. Until then the file keeps its old name. The links to it are fixed when it is accepted: do not propose changing them.`);
 		}
 		case 'change_variable': {
 			const key = str(args, 'key').trim();
