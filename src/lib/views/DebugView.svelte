@@ -12,7 +12,7 @@
 	let loading = $state(false);
 	let open = $state<string | null>(null);
 
-	const purposes = { chat: 'Chat', review: 'Revision', proposal: 'Question about a proposal', question: 'Answers to a question', sketch: 'Sketch', design: 'Design' };
+	const purposes = { chat: 'Chat', review: 'Revision', proposal: 'Question about a proposal', question: 'Answers to a question', design: 'Design' };
 	const roles: Record<string, string> = { system: 'Instructions', user: 'Person', assistant: 'AI', tool: 'Tool result' };
 	const number = new Intl.NumberFormat('en');
 	const count = (n: number | null) => (n === null ? '—' : number.format(n));

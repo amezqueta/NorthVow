@@ -1,11 +1,11 @@
-/** A sketch in progress: the bar shows it and it can be stopped from there. */
-class Sketching {
+/** A design being drawn: the bar shows it and it can be stopped from there. */
+class Designing {
 	since = $state<number | null>(null);
 	/** What it is doing, for the bar. */
 	doing = $state('');
 	private controller: AbortController | null = null;
 
-	start(doing = 'Drawing the sketch'): AbortSignal {
+	start(doing: string): AbortSignal {
 		this.doing = doing;
 		this.controller = new AbortController();
 		this.since = Date.now();
@@ -21,4 +21,4 @@ class Sketching {
 	}
 }
 
-export const sketching = new Sketching();
+export const designing = new Designing();

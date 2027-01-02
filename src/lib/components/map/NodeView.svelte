@@ -7,7 +7,6 @@
 	import DesignThumb from '#lib/components/design/DesignThumb.svelte';
 	import FolderDialog from '#lib/components/pages/FolderDialog.svelte';
 	import ProposalNotice from '#lib/components/pages/ProposalNotice.svelte';
-	import SketchDialog from '#lib/components/pages/SketchDialog.svelte';
 	import Suggest from '#lib/components/pages/Suggest.svelte';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { errorMessage } from '#lib/components/pages/util.ts';
@@ -41,7 +40,6 @@
 	let actionError = $state<string | null>(null);
 	let uploading = $state(false);
 	let folderDialog = $state<FolderDialog>();
-	let sketchDialog = $state<SketchDialog>();
 	let picker = $state<HTMLInputElement>();
 	let body = $state<HTMLElement>();
 
@@ -296,7 +294,6 @@
 							<input type="file" accept="image/*" multiple hidden bind:this={picker} onchange={() => upload(picker?.files ?? null)} />
 							<button class="btn ghost" title="You can also paste it with Ctrl+V" disabled={uploading} onclick={() => picker?.click()}><Image size={16} /> {uploading ? 'Uploading…' : 'Add image'}</button>
 							<a class="btn ghost" href={pageOf(freeDesign(folder.path, folder.files.map((f) => f.name)))} data-beside><PenTool size={16} /> {designs.length ? 'Another design' : 'Design it'}</a>
-							<button class="btn ghost" onclick={() => sketchDialog?.open()}><Sparkles size={16} /> Draw a sketch</button>
 							<button class="btn ghost" onclick={() => folderDialog?.edit(folder)}><FolderPen size={16} /> Rename or move</button>
 						{/if}
 						{#if node.id}<button class="btn ghost danger" onclick={() => remove(folder.path, folder.title)}><Trash2 size={16} /> Remove</button>{/if}
@@ -321,7 +318,6 @@
 </aside>
 
 <FolderDialog bind:this={folderDialog} ondone={(p) => here.goto(mapPage(p))} />
-<SketchDialog bind:this={sketchDialog} doc={main ?? ''} folder={folder?.path ?? ''} title={node.title} />
 
 <style>
 	aside { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; border-color: var(--border-strong); box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }

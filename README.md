@@ -81,7 +81,7 @@ Say how a screen should look and the AI draws it as a real page. Drag and resize
 
 ## The AI
 
-Chat, change review, sketches and designs need an AI server with an OpenAI-compatible API, on your machine or online. By default Projectbook looks for it at `http://127.0.0.1:8080/v1`. Without it, the rest of the app works the same.
+Chat, change review and designs need an AI server with an OpenAI-compatible API, on your machine or online. By default Projectbook looks for it at `http://127.0.0.1:8080/v1`. Without it, the rest of the app works the same.
 
 | Variable | What it is for | Default |
 | --- | --- | --- |

@@ -92,3 +92,7 @@ description: What holds across the whole project
 ## Blocks repeated across designs carry the same `shared-block` name; each design keeps its own copy and nothing is unified without confirmation.
 
 - Reason: A clear name says the block is shared, not a generic attribute.
+
+## If a design links a stylesheet that does not exist, create it with the shared variables and classes before rendering the design.
+
+- Reason: Designs linked to a missing stylesheet render unstyled and break the shared look.

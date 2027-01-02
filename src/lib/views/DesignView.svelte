@@ -23,7 +23,7 @@
 	import { review } from '#lib/state/review.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { redoing as answers } from '#lib/state/redoing.svelte.ts';
-	import { sketching } from '#lib/state/sketch.svelte.ts';
+	import { designing } from '#lib/state/designing.svelte.ts';
 
 	const here = getHere();
 	const path = $derived(here.url.searchParams.get('path') ?? '');
@@ -84,7 +84,7 @@
 	let redoing = $state<string | null>(null);
 	/** An answer given in Questions is redoing it. */
 	const answered = $derived(answers.list.some((r) => r.path === path && r.state === 'working'));
-	const busy = $derived(asking || redoing !== null || saving || sketching.since !== null);
+	const busy = $derived(asking || redoing !== null || saving || designing.since !== null);
 
 	// --- Reading ---
 
@@ -168,7 +168,7 @@
 	onDestroy(() => {
 		turn++;
 		rememberSize();
-		if (redoing) sketching.stop();
+		if (redoing) designing.stop();
 	});
 
 	/** The size of the canvas that is already kept, for each design. */
@@ -312,7 +312,7 @@
 		redoing = draft.id;
 		problem = null;
 		view(draft.id);
-		const signal = sketching.start(`Designing ${title}`);
+		const signal = designing.start(`Designing ${title}`);
 		try {
 			const answer = await api.askDesign(target, {
 				html: part ? markPart(base.html, base.way, target) : base.html, css: base.css, request: text, width: wide, part: !!part,
@@ -329,7 +329,7 @@
 		} catch (err) {
 			if (!signal.aborted && path === target) problem = errorMessage(err);
 		} finally {
-			sketching.end();
+			designing.end();
 			redoing = null;
 		}
 	}
@@ -347,7 +347,7 @@
 		redoing = id;
 		problem = null;
 		view(id);
-		const signal = sketching.start(`Designing ${title}`);
+		const signal = designing.start(`Designing ${title}`);
 		try {
 			const answer = await api.askDesign(target, {
 				html: base ? (only ? markPart(base.html, only.way, target) : base.html) : '', css: base?.css ?? disk.css, request, width: wide, part: !!only, again: true
@@ -356,7 +356,7 @@
 		} catch (err) {
 			if (!signal.aborted && path === target) problem = errorMessage(err);
 		} finally {
-			sketching.end();
+			designing.end();
 			redoing = null;
 		}
 	}
@@ -512,7 +512,7 @@
 						draft={d} look={looks.get(d.id)!} {now} {path} {wide} settled={() => settled.has(d.id)} current={current === d.id} comparing={before} {busy} answering={redoing === d.id}
 						onview={() => view(current === d.id ? null : d.id)} onretry={() => void retry(d)} onaccept={() => accept(d)} ondiscard={() => discard(d)}
 						oncompare={() => { if (current !== d.id) view(d.id); else before = !before; }}
-						onanswer={(text) => void answerTo(d, text)} onstop={() => sketching.stop()}
+						onanswer={(text) => void answerTo(d, text)} onstop={() => designing.stop()}
 					/>
 				{/each}
 				{#if !drafts.length && !drawing && !answered}<p class="quiet">Nothing is waiting. What you ask for in the chat appears here before it is saved.</p>{/if}

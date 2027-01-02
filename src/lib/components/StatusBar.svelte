@@ -3,7 +3,7 @@
 	import { Check, Circle } from '@lucide/svelte';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import { errorMessage } from '#lib/components/pages/util.ts';
-	import { sketching } from '#lib/state/sketch.svelte.ts';
+	import { designing } from '#lib/state/designing.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
 
 	let open = $state(false);
@@ -16,7 +16,7 @@
 	/** The AI does one thing at a time: first, what the person is waiting for. */
 	const busy = $derived(
 		chat.running ? { doing: `${chat.running.doing ?? 'Writing'}, in the chat`, since: chat.running.startedAt, review: false }
-		: sketching.since ? { doing: sketching.doing, since: sketching.since, review: false }
+		: designing.since ? { doing: designing.doing, since: designing.since, review: false }
 		: s?.status === 'thinking' ? { doing: `${s.doing}${s.subject !== ALL && !s.doing.includes(s.subject) ? ` for ${subject}` : ''}${s.by ? ` (${s.by})` : ''}`, since: s.startedAt ?? now, review: true }
 		: null
 	);
@@ -73,7 +73,7 @@
 
 	function stop() {
 		if (chat.running) chat.stop();
-		else if (sketching.since) sketching.stop();
+		else if (designing.since) designing.stop();
 		else void run('stop');
 	}
 </script>

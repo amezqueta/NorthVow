@@ -291,7 +291,7 @@ export interface DebugRecord {
 	id: string;
 	at: string;
 	sessionId: string | null;
-	purpose: 'chat' | 'review' | 'proposal' | 'question' | 'sketch' | 'design';
+	purpose: 'chat' | 'review' | 'proposal' | 'question' | 'design';
 	model: string;
 	latencyMs: number;
 	firstTokenMs: number | null;

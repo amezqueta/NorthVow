@@ -11,7 +11,7 @@
 	import { sectionOf } from '#lib/panes.ts';
 	import { motion } from '#lib/state/motion.svelte.ts';
 	import { redoing } from '#lib/state/redoing.svelte.ts';
-	import { sketching } from '#lib/state/sketch.svelte.ts';
+	import { designing } from '#lib/state/designing.svelte.ts';
 	import { panes } from '#lib/state/panes.svelte.ts';
 	import { chat } from '#lib/components/chat/chat.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -32,7 +32,7 @@
 
 	$effect(() => { document.documentElement.dataset.motion = motion.on ? 'on' : 'off'; });
 	// A design that waits its turn to be redone.
-	$effect(() => { if (!sketching.since) void redoing.next(); });
+	$effect(() => { if (!designing.since) void redoing.next(); });
 
 	// --- Width of the chat, remembered in this browser ---
 

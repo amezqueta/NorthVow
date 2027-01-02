@@ -63,7 +63,6 @@ let review: typeof import('#lib/server/llm/review.ts');
 let proposals: typeof import('#lib/server/proposals.ts');
 let design: typeof import('#lib/server/llm/design.ts');
 let settings: typeof import('#lib/server/settings.ts');
-let sketch: typeof import('#lib/server/llm/sketch.ts');
 
 before(async () => {
 	root = await mkdtemp(path.join(tmpdir(), 'projectbook-chat-'));
@@ -79,7 +78,6 @@ before(async () => {
 	proposals = await import('#lib/server/proposals.ts');
 	design = await import('#lib/server/llm/design.ts');
 	settings = await import('#lib/server/settings.ts');
-	sketch = await import('#lib/server/llm/sketch.ts');
 });
 after(async () => {
 	server.closeAllConnections();
@@ -1108,17 +1106,6 @@ test('questions: what the chat leaves unanswered, with its suggestions', async (
 	await sessions.leaveSession(s.id);
 	assert.deepEqual(await listQuestions(), []);
 	assert.deepEqual(await removeQuestion('none'), []);
-});
-
-test('sketch: only an SVG made of shapes comes out', async () => {
-	const signal = new AbortController().signal;
-	replies = [say('Here it goes:\n<svg viewBox="0 0 640 360"><rect width="1" height="1"/></svg>'), say('I cannot draw')];
-	assert.equal((await sketch.drawSketch('screens/map/map.md', 'The map', signal)).svg,
-		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="1" height="1"/></svg>');
-	await assert.rejects(sketch.drawSketch('screens/map/map.md', 'The map', signal), { status: 502 });
-	for (const bad of ['<script>x</script>', '<rect onclick="x"/>', '<image href="https://e.com"/>', '<rect fill="url(https://e.com)"/>']) {
-		assert.throws(() => sketch.cleanSvg(`<svg>${bad}</svg>`), { status: 502 }, bad);
-	}
 });
 
 test('chat: a document does not lose most of its text unless the person asked for it', async () => {

@@ -64,7 +64,6 @@ export const api = {
 		if (!res.ok) throw new Error(out?.message ?? `Error ${res.status}`);
 		return out as { path: string };
 	},
-	sketch: (path: string, text: string, signal: AbortSignal) => request<{ svg: string }>('POST', '/api/sketch', { path, request: text }, signal),
 	design: (path: string) => request<DesignFile>('GET', `/api/design?path=${q(path)}`),
 	style: () => request<Style>('GET', '/api/design/style'),
 	/** was: what it said before, so as not to write over another change. */

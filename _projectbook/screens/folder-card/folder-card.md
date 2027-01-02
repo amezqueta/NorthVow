@@ -12,7 +12,7 @@ While writing, `[[` offers the documents and `{{` the variables. What is chosen 
 
 Below the text the card says which documents link to it, with the phrase that does, and which ones name it without a link. The link can be added right there. The indexes do not count.
 
-Images are uploaded, pasted or requested from the AI as a sketch. The sketch is seen before saving it. The [designs](../design/design.md) of the folder appear above the images and open beside. On the map, a design is the picture of a folder without images.
+Images are uploaded or pasted. The [designs](../design/design.md) of the folder appear above the images and open beside. On the map, a design is the picture of a folder without images.
 
 Renaming or moving a folder fixes the links that pointed to it. What is removed goes to `_projectbook/.cache/trash` and is recovered by hand.
 
