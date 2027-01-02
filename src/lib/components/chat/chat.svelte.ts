@@ -32,6 +32,7 @@ export interface Outgoing {
 	text: string;
 	images: Attached[];
 	passages: Passage[];
+	personality: string | null;
 	effort: string | null;
 	about?: string;
 	design?: OnScreen;
@@ -54,7 +55,7 @@ export class Tab {
 	attached = $state.raw<Attached[]>([]);
 	/** Passages of the documents and designs that go with the next message. */
 	marked = $state.raw<Passage[]>([]);
-	/** Personality it is created with. */
+	/** Personality from the next message on. null: the one it starts with. */
 	personality = $state<string | null>(null);
 	/** Reasoning effort from the next message on. null: as the model comes. */
 	effort = $state<string | null>(null);
@@ -67,7 +68,7 @@ export class Tab {
 
 	constructor(session: ChatSession | null = null, personality: string | null = null) {
 		this.session = session;
-		this.personality = personality;
+		this.personality = session?.personality ?? personality;
 		this.effort = session?.effort ?? null;
 	}
 	get id() {
@@ -81,7 +82,7 @@ export class Chat {
 	/** The one seen, and the only one that talks to the model. Without any open, one that is still nowhere. */
 	tab = $state.raw(new Tab());
 	/** What was being written and chosen in the threads whose tab is closed. */
-	private unsent = new Map<string, Pick<Tab, 'draft' | 'attached' | 'marked' | 'effort'>>();
+	private unsent = new Map<string, Pick<Tab, 'draft' | 'attached' | 'marked' | 'personality' | 'effort'>>();
 	/** Finding or proposal a link leads to, inside its thread. */
 	pointing = $state<{ id: string } | null>(null);
 	/** Goes up when the person has to be able to write right away. */
@@ -152,7 +153,7 @@ export class Chat {
 		if (!(await this.checkServer())) return;
 		// What the person has rewritten or taken out meanwhile is what counts.
 		const rewritten = this.draft.trim() || this.attached.length || this.marked.length;
-		const message: Outgoing = { ...failed.message, effort: this.tab.effort, text: this.draft.trim() || failed.message.text, ...(rewritten ? { images: this.attached, passages: this.marked } : {}) };
+		const message: Outgoing = { ...failed.message, personality: this.tab.personality, effort: this.tab.effort, text: this.draft.trim() || failed.message.text, ...(rewritten ? { images: this.attached, passages: this.marked } : {}) };
 		this.draft = '';
 		this.attached = [];
 		this.marked = [];
@@ -226,6 +227,10 @@ export class Chat {
 		}
 	}
 
+	private keep({ id, draft, attached, marked, personality, effort }: Tab) {
+		if (id) this.unsent.set(id, { draft, attached, marked, personality, effort });
+	}
+
 	private add(tab: Tab) {
 		const before = tab.id && this.unsent.get(tab.id);
 		if (before) Object.assign(tab, before);
@@ -247,7 +252,7 @@ export class Chat {
 		this.tabs = this.tabs.filter((t) => t !== tab);
 		this.remember();
 		if (tab.id) {
-			if (tab.draft || tab.attached.length || tab.marked.length || tab.effort !== (tab.session?.effort ?? null)) this.unsent.set(tab.id, { draft: tab.draft, attached: tab.attached, marked: tab.marked, effort: tab.effort });
+			if (tab.draft || tab.attached.length || tab.marked.length || tab.effort !== (tab.session?.effort ?? null) || tab.personality !== (tab.session?.personality ?? null)) this.keep(tab);
 			else this.unsent.delete(tab.id);
 		}
 		this.leave(tab);
@@ -428,7 +433,7 @@ export class Chat {
 		this.error = null;
 		tab.failed = null;
 		const message: Outgoing = {
-			id: crypto.randomUUID(), tab, text, images, passages, effort: tab.effort,
+			id: crypto.randomUUID(), tab, text, images, passages, personality: tab.personality, effort: tab.effort,
 			about: this.aboutOf(tab)?.id, design: $state.snapshot(editors.of(tab.design)?.screen) as OnScreen | undefined, panes: [...panes.inView]
 		};
 		this.queue = [...this.queue, message];
@@ -477,7 +482,7 @@ export class Chat {
 
 	/** Whether it got to the server. */
 	private async deliver(outgoing: Outgoing): Promise<boolean> {
-		const { tab, text, images, passages, effort, about, design } = outgoing;
+		const { tab, text, images, passages, personality, effort, about, design } = outgoing;
 		if (tab === this.tab) this.error = null;
 		const controller = new AbortController();
 		const now = () => new Date().toISOString();
@@ -498,11 +503,11 @@ export class Chat {
 			const res = await fetch(`/api/chat/sessions/${running.sessionId}/messages`, {
 				method: 'POST', signal: controller.signal,
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ content: text, effort, panes: outgoing.panes, ...(about ? { about } : {}), ...(design ? { design } : {}), passages, images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
+				body: JSON.stringify({ content: text, personality, effort, panes: outgoing.panes, ...(about ? { about } : {}), ...(design ? { design } : {}), passages, images: images.map((i) => ({ name: i.name, data: i.url.slice(i.url.indexOf(',') + 1) })) })
 			});
 			if (!res.ok || !res.body) throw new Error((await res.json().catch(() => null))?.message ?? `Error ${res.status}`);
 			accepted = true;
-			tab.session!.effort = effort;
+			Object.assign(tab.session!, { personality, effort });
 			// The server has already set the title from the first message.
 			void this.refreshList();
 			if (project.questions.some((q) => q.session === running.sessionId)) void project.loadQuestions();
@@ -528,7 +533,7 @@ export class Chat {
 				if (!tab.attached.length) tab.attached = images;
 				if (!tab.marked.length) tab.marked = passages;
 				tab.failed = { message: outgoing, error: textOf(e) };
-				if (tab.id && !this.tabs.includes(tab)) this.unsent.set(tab.id, { draft: tab.draft, attached: tab.attached, marked: tab.marked, effort: tab.effort });
+				if (!this.tabs.includes(tab)) this.keep(tab);
 				if (tab === this.tab) this.error = textOf(e);
 				this.running = null;
 				return false;

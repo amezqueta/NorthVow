@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { ChatMessage, ChatSession, ChatSessionMeta, Proposal, Reviewer } from '#lib/types.ts';
 import { cacheDir } from './cache.ts';
 import { AppError } from '#lib/server/http.ts';
-import { personalityOf } from '#lib/personalities.ts';
+import { personalityOf, STANDARD } from '#lib/personalities.ts';
 import { endsAsking, questionOf } from '#lib/options.ts';
 import { copyFolder, dropFolder } from './images.ts';
 import { quotesOf, rehome } from '#lib/server/proposals.ts';
@@ -64,9 +64,12 @@ export async function saveSession(session: StoredSession, at = new Date().toISOS
 /** How the message that opens the conversation about a question starts: the ones from before do not say where they come from. */
 const ABOUT_QUESTION = /^Help me decide this question: "/;
 
+/** What can be chosen for a thread. */
+export const isPersonality = (id: string) => id === STANDARD.id || !!personalityOf(id);
+
 const metaOf = ({ id, title, personality, by, effort, from, unopened, parentId, createdAt, updatedAt, messages }: StoredSession): ChatSessionMeta => ({
 	// The ones from before have none.
-	id, title, personality: personalityOf(personality)?.id ?? null, by: by ?? null, effort: effort ?? null, from: from ?? (ABOUT_QUESTION.test(messages[0]?.content ?? '') ? 'questions' : null), ...(unopened ? { unopened } : {}), parentId, createdAt, updatedAt
+	id, title, personality: personality && isPersonality(personality) ? personality : null, by: by ?? null, effort: effort ?? null, from: from ?? (ABOUT_QUESTION.test(messages[0]?.content ?? '') ? 'questions' : null), ...(unopened ? { unopened } : {}), parentId, createdAt, updatedAt
 });
 
 /** The person opens it. */
@@ -111,7 +114,7 @@ async function keepWaiting(): Promise<void> {
 /** A subsection goes on with the personality and the effort of its mother. */
 export async function createSession(parentId: string | null, personality: string | null = null, from: StoredSession['from'] = null): Promise<StoredSession> {
 	const parent = parentId ? await loadSession(parentId) : null;
-	if (personality && !personalityOf(personality)) throw new AppError('That personality does not exist.', 400);
+	if (personality && !isPersonality(personality)) throw new AppError('That personality does not exist.', 400);
 	const now = new Date().toISOString();
 	const session: StoredSession = {
 		id: randomUUID(), title: emptyTitle(parentId), personality: parent ? (parent.personality ?? null) : personality, by: parent?.by ?? null, effort: parent?.effort ?? null, from, parentId, createdAt: now, updatedAt: now, messages: [],

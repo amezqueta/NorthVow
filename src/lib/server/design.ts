@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { getSection, INDEX, pageOf, setSection, splitFront, VIEWS } from '#lib/doc.ts';
-import { belongs, cleanCss, isDesign, HEIGHTS, offLook, STARTER_CSS, STYLE_PATH, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look, type Seen, type Style, WIDTHS } from '#lib/design.ts';
+import { belongs, cleanCss, isDesign, HEIGHTS, offLook, STARTER_CSS, STYLE_PATH, usesStyle, type DesignDraft, type DesignFile, type DesignNote, type DesignWaiting, type Look, type Seen, type Style, WIDTHS } from '#lib/design.ts';
 import { linksIn } from '#lib/markdown.ts';
 import { assertWritable, change, exclusive, getProject, readText, titleFromName, writeNow, writeText } from './files.ts';
 import { AppError } from './http.ts';
@@ -29,23 +29,22 @@ export async function readDrafts(): Promise<Record<string, DesignDraft[]>> {
 /** Call only inside exclusive(). */
 export const writeDrafts = async (drafts: Record<string, DesignDraft[]>) => writeText(await draftsFile(), JSON.stringify(drafts));
 
-const sizesFile = async () => path.join(await cacheDir('designs'), 'sizes.json');
+const sizeFile = async () => path.join(await cacheDir('designs'), 'size.json');
 
-async function readSizes(): Promise<Record<string, Seen>> {
+async function readSize(): Promise<Seen | null> {
 	try {
-		return JSON.parse(await readFile(await sizesFile(), 'utf8'));
+		return JSON.parse(await readFile(await sizeFile(), 'utf8'));
 	} catch (e) {
-		if ((e as NodeJS.ErrnoException).code === 'ENOENT' || e instanceof SyntaxError) return {};
+		if ((e as NodeJS.ErrnoException).code === 'ENOENT' || e instanceof SyntaxError) return null;
 		throw e;
 	}
 }
 
-/** The size the person leaves the canvas at. It is how it is looked at, not part of the design. */
-export async function rememberSize(rel: string, { w, h }: Seen): Promise<{ ok: true }> {
-	await check(rel);
+/** The size the person leaves the canvas at, for every design. It is how they are looked at, not part of them. */
+export async function rememberSize({ w, h }: Seen): Promise<{ ok: true }> {
 	const within = (n: number, { min, max }: typeof WIDTHS) => Number.isInteger(n) && n >= min && n <= max;
 	if (!within(w, WIDTHS) || (h !== null && !within(h, HEIGHTS))) throw new AppError('That size is out of range');
-	await exclusive(async () => writeText(await sizesFile(), JSON.stringify({ ...(await readSizes()), [rel]: { w, h } })));
+	await exclusive(async () => writeText(await sizeFile(), JSON.stringify({ w, h })));
 	return { ok: true };
 }
 
@@ -67,10 +66,21 @@ const checkSize = (look: Look) => {
 	if (look.html.length + look.css.length > MAX) throw new AppError('The design is too large', 413);
 };
 
+/** The shared look. It is created if a design links it and it does not exist: without it, that design is seen without style. */
+async function styleFor(pages: string[]): Promise<string> {
+	const css = await readText(STYLE_PATH);
+	if (css || !pages.some(usesStyle)) return css;
+	return change(async () => {
+		if (!await stat(resolveInside(STYLE_PATH)).catch(() => null)) await writeNow(STYLE_PATH, STARTER_CSS);
+		return readText(STYLE_PATH);
+	});
+}
+
 export async function readDesign(rel: string): Promise<DesignFile> {
 	await check(rel);
-	const [html, css, drafts, sizes] = await Promise.all([readText(rel), readText(STYLE_PATH), readDrafts(), readSizes()]);
-	return { html: html || null, css, drafts: drafts[rel] ?? [], ...(sizes[rel] ? { seen: sizes[rel] } : {}) };
+	const [html, drafts, seen] = await Promise.all([readText(rel), readDrafts(), readSize()]);
+	const css = await styleFor([html]);
+	return { html: html || null, css, drafts: drafts[rel] ?? [], ...(seen ? { seen } : {}) };
 }
 
 /** The proposals that wait. The ones whose folder is gone can no longer be decided. */
@@ -82,8 +92,10 @@ export async function listDrafts(): Promise<DesignWaiting[]> {
 
 /** The look shared by all the designs, and the ones that do not follow it, with the reason. */
 export async function readStyle(): Promise<Style> {
-	const [css, { paths }] = await Promise.all([readText(STYLE_PATH), getProject()]);
-	const off = await Promise.all(paths.filter(isDesign).map(async (p) => [p, offLook(await readText(p), css)] as const));
+	const designs = (await getProject()).paths.filter(isDesign);
+	const pages = await Promise.all(designs.map(readText));
+	const css = await styleFor(pages);
+	const off = designs.map((p, i) => [p, offLook(pages[i], css)] as const);
 	return { css, off: Object.fromEntries(off.filter((o): o is [string, string] => o[1] !== null)) };
 }
 

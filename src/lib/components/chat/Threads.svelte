@@ -2,7 +2,7 @@
 	import More from '#lib/components/More.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { Trash2 } from '@lucide/svelte';
-	import { personalityOf, STANDARD } from '#lib/personalities.ts';
+	import { runsAs } from '#lib/personalities.ts';
 	import { chat } from './chat.svelte.ts';
 	import Origin from './Origin.svelte';
 
@@ -67,7 +67,7 @@
 		<li class={{ waits: count }}>
 			<button class="thread" aria-current={s.id === chat.current?.id ? 'true' : undefined} title={s.title} onclick={() => chat.open(s.id)}>
 				<span class="title"><Origin session={s} size={15} done={chat.resolved(s)} /><b>{s.title}</b></span>
-				<small>{(s.by ?? personalityOf(s.personality) ?? STANDARD).name} · {when(s.updatedAt)}</small>
+				<small>{runsAs(s).name} · {when(s.updatedAt)}</small>
 			</button>
 			{#if answering}<span class="state" role="status">Answering…</span>
 			{:else if chat.queue.some((m) => m.tab.id === s.id)}<span class="state" title="Its message is sent when the AI is free">Queued</span>

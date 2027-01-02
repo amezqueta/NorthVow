@@ -27,9 +27,8 @@
   .empty { min-height: 0; display: grid; align-content: start; justify-items: start; gap: 10px; padding: 24px 20px; overflow-y: auto; }
   .empty p { margin: 0; max-width: 52ch; color: var(--text-dim); font-size: 14px; }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: 62ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .option { display: flex; align-items: center; gap: 10px; padding: 7px 12px; font-size: 13px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-raised); cursor: pointer; }
-  .option svg { flex: none; color: var(--text-dim); }
   .option:hover { border-color: var(--border-strong); background: var(--bg-hover); }
 
   .composer { display: grid; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
@@ -62,16 +61,16 @@
   </div>
 
   <div class="empty" style="box-sizing: border-box;">
-    <p>The thread starts with all the documents of Projectbook. Ask anything, or start with one of these:</p>
-    <div class="chips">
-      <span class="option"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>What is missing or unfinished</span>
-      <span class="option"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>Where the documents contradict each other</span>
-      <span class="option"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>Which decisions fail a persona</span>
-      <span class="option"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9"></path><path d="M3 6v12h18V10H11l-2-2"></path><path d="M14 14h5"></path><path d="M17 12l2 2-2 2"></path></svg>Propose a folder reordering that splits what can be split</span>
-    </div>
+    <p>The thread starts with all the documents of Projectbook. Ask anything, or start with one of the options below.</p>
   </div>
 
   <div class="composer">
+    <div class="chips">
+      <span class="option">What is missing or unfinished</span>
+      <span class="option">Where the documents contradict each other</span>
+      <span class="option">Which decisions fail a persona</span>
+      <span class="option">Propose a folder reordering that splits what can be split</span>
+    </div>
     <div class="field">
       <div class="box">Ask anything…</div>
       <button class="button icon-only" type="button" title="Attach an image">

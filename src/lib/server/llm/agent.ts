@@ -4,7 +4,7 @@ import { claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import { showsCall, writtenCalls } from '#lib/written.ts';
 import type { ChatEvent, ChatMessage, Passage, ToolRun } from '#lib/types.ts';
-import { personalityOf } from '#lib/personalities.ts';
+import { personalityOf, runsAs } from '#lib/personalities.ts';
 import { describeWhere } from '#lib/where.ts';
 import { listDrafts } from '#lib/server/design.ts';
 import { proposedIn } from '#lib/server/proposals.ts';
@@ -32,20 +32,22 @@ type Emit = (event: ChatEvent) => void;
  * panes: what the person has in view, the pane used last first. It only counts for this turn, so it is not saved.
  * about: finding of the thread the message talks about: what the AI proposes changes that one.
  * screen: the design it talks about, as the person sees it in the editor.
+ * personality: who the AI is in this thread from this message on. null: as it started. undefined: as it was.
  * effort: how much the model reasons in this thread from this message on. null: as it comes. undefined: as it was.
  */
-export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null, screen: OnScreen | null = null, passages: Passage[] = [], effort?: string | null): Promise<(emit: Emit) => Promise<void>> {
+export async function startTurn(id: string, content: string, signal: AbortSignal, panes: string[] = [], sent: NewImage[] = [], about: string | null = null, screen: OnScreen | null = null, passages: Passage[] = [], effort?: string | null, personality?: string | null): Promise<(emit: Emit) => Promise<void>> {
 	const release = await lockSession(id, signal);
 	try {
 		const session = await loadSession(id);
 		if (effort !== undefined) session.effort = effort;
+		if (personality !== undefined) session.personality = personality;
 		const model = await withEffort(await resolveModel(), session.effort);
 		const images = await saveImages(id, sent);
 		if (!session.messages.length) session.title = titleFrom(content || images[0]?.name || passages[0].text);
 		session.messages.push({ id: randomUUID(), role: 'user', content, at: new Date().toISOString(), ...(images.length ? { images } : {}), ...(passages.length ? { passages } : {}) });
 		const tools = await toolsNow(!!screen, (await proposedIn(id)).waiting.some((p) => p.by));
 		const log = [describeWhere(panes), await proposalLog(session, about), screen && describeScreen(screen)].filter(Boolean).join('\n\n');
-		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), session.by ? await asReviewer(session.by) : personalityOf(session.personality)), ...await history(session, log)];
+		const messages = [await systemPrompt(tools.some((t) => t.function.name === 'read_code'), session.by && runsAs(session) === session.by ? await asReviewer(session.by) : personalityOf(session.personality)), ...await history(session, log)];
 		try {
 			assertFits(messages, model, tools);
 			await saveSession(session);

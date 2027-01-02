@@ -6,6 +6,7 @@ import { isDesign, type OnScreen } from '#lib/design.ts';
 import { AppError, eventStream, readBody, route, text } from '#lib/server/http.ts';
 import { startTurn } from '#lib/server/llm/agent.ts';
 import { readImages } from '#lib/server/llm/images.ts';
+import { isPersonality } from '#lib/server/llm/sessions.ts';
 
 /** The design they talk about, as they see it. */
 function readScreen(value: unknown): OnScreen | null {
@@ -37,8 +38,9 @@ export const POST: RequestHandler = route(async ({ params, request }) => {
 	const images = readImages(body.images);
 	const passages = readPassages(body.passages);
 	if (!content && !images.length && !passages.length) throw new AppError('The message is empty');
-	const { effort } = body;
+	const { effort, personality } = body;
 	if (effort != null && !(typeof effort === 'string' && /^\w{1,20}$/.test(effort))) throw new AppError('"effort" is not valid');
+	if (personality != null && !(typeof personality === 'string' && isPersonality(personality))) throw new AppError('That personality does not exist.');
 	const panes = Array.isArray(body.panes) ? body.panes.filter((at) => typeof at === 'string') : [];
-	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images, typeof body.about === 'string' ? body.about : null, readScreen(body.design), passages, effort as string | null | undefined));
+	return eventStream<ChatEvent>(request, (signal) => startTurn(params.id, content, signal, panes, images, typeof body.about === 'string' ? body.about : null, readScreen(body.design), passages, effort as string | null | undefined, personality as string | null | undefined));
 });

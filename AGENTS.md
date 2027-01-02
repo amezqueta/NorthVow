@@ -39,6 +39,7 @@ SvelteKit with Svelte 5 and TypeScript, on Node 22.17 or later.
 - A list with many items shows a limited number and loads more as the person scrolls.
 - While content loads, show a skeleton placeholder in its final shape, never an empty space.
 - Blocks repeated across designs carry the same `shared-block` name; each design keeps its own copy and nothing is unified without confirmation.
+- If a design links a stylesheet that does not exist, create it with the shared variables and classes before rendering the design.
 
 When touching `src/**`:
 

@@ -5,7 +5,7 @@
 	import { api } from '#lib/api.ts';
 	import { panes } from '#lib/state/panes.svelte.ts';
 	import { pointAt } from '#lib/point.ts';
-	import { PERSONALITIES, personalityOf, STANDARD } from '#lib/personalities.ts';
+	import { PERSONALITIES, STANDARD } from '#lib/personalities.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { editors } from '#lib/state/editors.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -21,9 +21,10 @@
 	import { readyFor } from './pages/proposals.ts';
 
 	const starters = [
-		'Interview me to complete what is missing from the project.',
-		'Which decision of the project convinces you least, and why?',
-		'What is left to decide before building it?'
+		'What is missing or unfinished',
+		'Where the documents contradict each other',
+		'Which decisions fail a persona',
+		'Propose a folder reordering that splits what can be split'
 	];
 
 	let panel: HTMLElement;
@@ -45,7 +46,11 @@
 	/** Only the last question is still waiting for an answer. */
 	const queued = $derived(chat.queuedIn(chat.tab));
 	const asking = $derived(!chat.loading && !chat.runningHere && !queued.length && !!messages.at(-1)?.options?.length);
-	const personality = $derived(chat.current?.by ?? personalityOf(chat.current ? chat.current.personality : chat.tab.personality) ?? STANDARD);
+	/** null: what the thread starts with, which is its reviewer in one that comes from a review. */
+	const personalities = $derived([
+		...(chat.current?.by ? [{ id: null, name: chat.current.by.name, description: 'Who reviewed' }, STANDARD] : [{ ...STANDARD, id: null }]), ...PERSONALITIES
+	]);
+	const chosen = $derived(personalities.find((p) => p.id === chat.tab.personality) ?? personalities[0]);
 	const effortName = (effort: string) => (effort === 'none' ? 'No reasoning' : `${effort === 'xhigh' ? 'Extra high' : effort[0].toUpperCase() + effort.slice(1)} effort`);
 	const empty = $derived(!chat.loading && !messages.length && !chat.runningHere && !queued.length);
 
@@ -249,8 +254,10 @@
 		<header>
 			<button class="btn icon back" aria-label="Back to the threads" title="Back to the threads" onclick={back}><ArrowLeft size={16} /></button>
 			<h2 {title}>{title}</h2>
-			{#if chat.current && personality !== STANDARD}<span class="personality" title={chat.current.by ? 'Who reviewed. The thread goes on with that reviewer' : 'Personality of this thread'}>{personality.name}</span>{/if}
 			{@render server()}
+			<select class={['personality', { own: chosen.name !== STANDARD.name }]} aria-label="Personality" title={`${chosen.description}. Personality of this thread, from the next message on`} bind:value={() => chosen.id, (id) => (chat.tab.personality = id)}>
+				{#each personalities as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+			</select>
 			{#if chat.efforts.length}
 				<select class="effort" aria-label="Reasoning effort" title="Reasoning effort of this thread, from the next message on" bind:value={() => (chat.efforts.includes(chat.tab.effort ?? '') ? chat.tab.effort : null), (effort) => (chat.tab.effort = effort)}>
 					<option value={null}>Default effort</option>
@@ -284,15 +291,7 @@
 			<Skeleton shape="text" count={2} label="Loading conversations" />
 		{:else if empty}
 			<div class="empty">
-				{#if !chat.current}
-					<fieldset>
-						<legend>Personality of this thread</legend>
-						{#each [{ id: null, ...STANDARD }, ...PERSONALITIES] as p (p.id)}
-							<label><input type="radio" name="personality" value={p.id} bind:group={chat.tab.personality} /> <span><b>{p.name}</b> <small>{p.description}</small></span></label>
-						{/each}
-					</fieldset>
-				{/if}
-				<p>Ask, request changes, or let it challenge your ideas. Nothing changes in {project.info?.name ?? 'the project'} until you accept it.</p>
+				<p>The thread starts with all the documents of {project.info?.name ?? 'the project'}. Ask anything, or start with one of the options below.</p>
 			</div>
 		{/if}
 		{#each messages as message, i (message.id)}
@@ -348,7 +347,7 @@
 			</div>
 		{/if}
 		<input bind:this={files} type="file" accept="image/*" multiple hidden onchange={(e) => { void chat.attach([...(e.currentTarget.files ?? [])].map((f) => ({ name: f.name, blob: f }))); e.currentTarget.value = ''; input.focus(); }} />
-		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} {onpaste} rows="1" placeholder={asking ? 'Write another answer…' : !drawing ? 'Write a message…' : drawing.screen.html ? 'What to change, or ask about it…' : 'What you want to see…'} aria-label="Message"></textarea>
+		<textarea bind:this={input} bind:value={chat.draft} {onkeydown} {onpaste} rows="1" placeholder={asking ? 'Write another answer…' : !drawing ? (empty ? 'Ask anything…' : 'Write a message…') : drawing.screen.html ? 'What to change, or ask about it…' : 'What you want to see…'} aria-label="Message"></textarea>
 		<button type="button" class="btn icon" aria-label="Attach an image" title="Attach an image" aria-expanded={nearby.length ? choosing : undefined} onclick={pick}><Paperclip size={17} /></button>
 		{#if chat.running}
 			<div class="busy-send">
@@ -383,9 +382,8 @@
 	header .btn:hover { background: var(--bg-hover); }
 	.back { width: 32px; }
 	.new { padding: 4px 12px; font-size: 14px; }
-	.personality { padding: 1px 8px; font-size: 12px; white-space: nowrap; color: var(--accent-text); border: 1px solid var(--accent-strong); border-radius: 999px; }
 	.server { flex: 0 100 auto; min-width: 60px; margin-left: auto; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-dim); }
-	.effort { flex: none; padding: 4px 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+	.personality, .effort { flex: 0 1 auto; min-width: 72px; padding: 4px 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 	.tabs { grid-area: tabs; display: flex; gap: 6px; min-width: 0; margin: 0; padding: 8px 20px 0; list-style: none; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
 	.tabs { overflow-x: auto; scrollbar-width: none; }
 	.tabs li { display: flex; flex: 0 0 auto; align-items: center; min-width: 0; max-width: 200px; font-size: 13px; color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); border-bottom: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
@@ -412,15 +410,11 @@
 	.about p { display: flex; align-items: center; gap: 6px; flex: 1 0 100%; min-width: 0; margin: 0; color: var(--text-dim); }
 	.about b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--accent-text); }
 	.about p button { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }
-	small { font-size: 13px; color: var(--text-dim); }
-	fieldset { display: grid; gap: 8px; min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
-	legend { margin-bottom: 8px; padding: 0; font-size: 13px; color: var(--text-dim); }
-	fieldset label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
-	fieldset input { accent-color: var(--accent); }
-	fieldset small { display: block; }
+	.personality.own { color: var(--accent-text); border-color: var(--accent-strong); }
 	.strip button { padding: 0; font: inherit; border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; text-align: left; }
 	.messages { grid-area: messages; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
 	.narrow > header { padding-inline: 14px; }
+	.narrow > header select { padding-inline: 4px; font-size: 12px; }
 	.narrow .messages { padding-inline: 14px; }
 	.narrow > :global(ul) { padding-inline: 14px; }
 	.narrow .tabs { gap: 4px; }

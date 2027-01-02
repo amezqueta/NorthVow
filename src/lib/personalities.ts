@@ -58,6 +58,9 @@ export const PERSONALITIES: Personality[] = [
 ];
 
 /** The thread runs without any: the AI as it always is. */
-export const STANDARD = { name: 'Standard', description: 'The AI as it always is' };
+export const STANDARD = { id: 'standard', name: 'Standard', description: 'The AI as it always is' };
 
 export const personalityOf = (id: string | null | undefined) => PERSONALITIES.find((p) => p.id === id) ?? null;
+
+/** Who a thread runs as: what was chosen in it or, if nothing was, its reviewer. */
+export const runsAs = ({ personality, by }: { personality: string | null; by: { id: string; name: string } | null }) => personalityOf(personality) ?? (personality === STANDARD.id ? null : by) ?? STANDARD;

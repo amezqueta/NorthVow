@@ -80,7 +80,7 @@ export const api = {
 	saveDesignDraft: (path: string, draft: DesignDraft) => request<{ ok: true }>('PATCH', '/api/design', { path, draft }),
 	/** The proposal is talked over in that conversation, which can change it. */
 	talkOverDesign: (path: string, id: string, talk: string) => request<{ ok: true }>('PATCH', '/api/design', { path, id, talk }),
-	seeDesign: (path: string, seen: Seen) => request<{ ok: true }>('PATCH', '/api/design', { path, seen }),
+	seeDesigns: (seen: Seen) => request<{ ok: true }>('PATCH', '/api/design', { seen }),
 	dropDesignDraft: (path: string, id: string) => request<{ ok: true }>('DELETE', '/api/design', { path, id }),
 	/** The state arrives through events from GET /api/review. */
 	review: (action: 'check' | 'retry' | 'stop') => request<{ ok: true }>('POST', '/api/review', { action }),

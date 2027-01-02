@@ -111,7 +111,7 @@ export interface DesignFile {
 	css: string;
 	/** The proposals that wait, the newest last. */
 	drafts: DesignDraft[];
-	/** The size of the canvas the last time it was changed. Without it, the one it was made for. */
+	/** The size the canvas was last used at, in any design. Without it, the one it was made for. */
 	seen?: Seen;
 }
 
@@ -136,6 +136,9 @@ export const TARGET = 'data-change-this';
 export const ASKED = 'data-asked-about';
 
 /** From a design to the shared look: "../../design.css". */
+/** It links the shared look. */
+export const usesStyle = (html: string) => /<link\b[^>]*\bdesign\.css/i.test(html);
+
 export const styleHref = (path: string) => '../'.repeat(path.split('/').length - 1) + STYLE_PATH;
 
 /** After moving a design, its link to the shared look has to follow. */
@@ -163,7 +166,7 @@ const plain = (color: string) => /^#([\da-f]{1,2})\1\1$/i.test(color) || /[/,]\s
 /** Why a design does not follow the shared look, or null if it does: it takes nothing from it, has its own type, or more colors of its own than shared ones. */
 export function offLook(html: string, css: string): string | null {
 	const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n') + [...html.matchAll(/\s(?:style|fill|stroke)="([^"]*)"/gi)].map((m) => m[1]).join('\n');
-	if (!/<link\b[^>]*\bdesign\.css/i.test(html)) return `It does not use ${STYLE_PATH}`;
+	if (!usesStyle(html)) return `It does not use ${STYLE_PATH}`;
 	const font = [...styles.matchAll(/\bfont-family\s*:\s*([^;}]+)/gi)].map((m) => m[1].trim()).find((f) => !/^(?:var\(|inherit)/i.test(f));
 	if (font) return `It has its own type: ${font}`;
 	const shared = css.toLowerCase();

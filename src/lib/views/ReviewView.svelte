@@ -8,7 +8,7 @@
 	import ReviewerDialog from '#lib/components/pages/ReviewerDialog.svelte';
 	import { errorMessage, parentOf } from '#lib/components/pages/util.ts';
 	import { pageOf, proposalPage } from '#lib/doc.ts';
-	import { personalityOf, STANDARD } from '#lib/personalities.ts';
+	import { runsAs } from '#lib/personalities.ts';
 	import { shrink } from '#lib/state/motion.svelte.ts';
 	import { project } from '#lib/state/project.svelte.ts';
 	import { review } from '#lib/state/review.svelte.ts';
@@ -25,7 +25,7 @@
 			const session = chat.sessions.find((s) => s.id === id);
 			return {
 				id, list: list.toSorted((a, b) => ORDER[a.kind] - ORDER[b.kind]), title: session?.title ?? 'Chat',
-				by: session ? (session.by ?? personalityOf(session.personality) ?? STANDARD).name : '', bad: list.some((p) => p.kind === 'conflict'), at: place.get(id ?? '') ?? Infinity
+				by: session ? runsAs(session).name : '', bad: list.some((p) => p.kind === 'conflict'), at: place.get(id ?? '') ?? Infinity
 			};
 		}).sort((a, b) => Number(b.bad) - Number(a.bad) || a.at - b.at);
 	});

@@ -251,9 +251,9 @@ export interface ChatMessage {
 export interface ChatSessionMeta {
 	id: string;
 	title: string;
-	/** Id of the personality it runs with. null: the standard one. */
+	/** Id of the personality it runs with. null: nothing chosen, so its reviewer or, without one, the standard one. */
 	personality: string | null;
-	/** Who reviewed, if the thread comes from a review: it runs with that reviewer. */
+	/** Who reviewed, if the thread comes from a review: it runs with that reviewer until another personality is chosen. */
 	by: Reviewer | null;
 	/** Reasoning effort chosen for it. null: as the model comes. */
 	effort: string | null;

@@ -401,6 +401,18 @@ test('personality: it is chosen when the thread is created, and its subsections 
 	await assert.rejects(sessions.createSession(null, 'nobody'), { status: 400 });
 });
 
+test('personality: it is changed from a message on, also in the thread of a review', async () => {
+	const id = randomUUID();
+	await sessions.createThread(id, 'Review', { id: 'skeptic', name: 'Skeptic' }, []);
+	replies = ['a', 'b', 'c', 'd'].map(say);
+	const as = async (personality?: string | null) => {
+		await (await agent.startTurn(id, 'Hello', new AbortController().signal, [], [], null, null, [], undefined, personality))(() => {});
+		return /you are "(\w+)"/.exec(String(requests.at(-1).messages[0].content))?.[1];
+	};
+	assert.deepEqual([await as(), await as('critic'), await as(), await as('standard')], ['Skeptic', 'Critic', 'Critic', undefined]);
+	assert.equal((await sessions.listSessions()).find((s) => s.id === id)?.personality, 'standard');
+});
+
 test('reasoning effort: each thread keeps its own, and it is sent only if the model admits it', async () => {
 	const { effortsOf, resolveModel } = await import('#lib/server/llm/client.ts');
 	const efforts = async () => effortsOf(await resolveModel());

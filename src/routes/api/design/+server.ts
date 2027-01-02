@@ -44,12 +44,12 @@ function readNote(n: Fields): DesignNote {
 }
 const readPart = (p: Fields): DesignPart => ({ way: way(p.way), name: text(p.name, 'name'), before: text(p.before, 'before'), after: text(p.after, 'after') });
 
-/** Keeps what the AI proposed until it is decided, says in which conversation it is talked over, or the size it is looked at. */
+/** Keeps what the AI proposed until it is decided, says in which conversation it is talked over, or the size designs are looked at. */
 export const PATCH: RequestHandler = route(async ({ request }) => {
 	const b = await readBody(request);
-	const path = text(b.path, 'path');
 	const [d, seen] = [fields(b.draft), fields(b.seen)];
-	if (seen) return rememberSize(path, { w: Number(seen.w), h: seen.h === null ? null : Number(seen.h) });
+	if (seen) return rememberSize({ w: Number(seen.w), h: seen.h === null ? null : Number(seen.h) });
+	const path = text(b.path, 'path');
 	if (!d) return talkOver(path, text(b.id, 'id'), text(b.talk, 'talk'));
 	const [part, note] = [fields(d.part), fields(d.note)];
 	const draft: DesignDraft = {

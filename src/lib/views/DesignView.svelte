@@ -13,7 +13,7 @@
 	import { applied, isBlank, markPart, partOf, replacePart, takeAsked, tidy, withSize } from '#lib/components/design/dom.ts';
 	import { guardUnsaved } from '#lib/components/pages/unsaved.ts';
 	import { errorMessage, parentOf } from '#lib/components/pages/util.ts';
-	import { cleanCss, HEIGHTS, HIGH, sizeFor, sizeOf, STANDARD, STARTER_CSS, TALL, WIDTHS, type DesignAnswer, type DesignDraft, type DesignNote, type Look, type NamedBlock } from '#lib/design.ts';
+	import { cleanCss, HEIGHTS, HIGH, sizeFor, sizeOf, STANDARD, STARTER_CSS, TALL, WIDTHS, type DesignAnswer, type DesignDraft, type DesignNote, type Look, type NamedBlock, type Seen } from '#lib/design.ts';
 	import { mapPage } from '#lib/doc.ts';
 	import { blocksOf } from '#lib/blocks.ts';
 	import { spansOf } from '#lib/markup.ts';
@@ -114,7 +114,7 @@
 			canvas?.recenter();
 			wide = sizeOf(null).w;
 			high = HIGH;
-			sized = null;
+			ready = false;
 			steps = [];
 			at = -1;
 			kept = picked = null;
@@ -158,7 +158,8 @@
 			}
 			if (!loaded) {
 				if (file.seen) ({ w: wide, h: high } = file.seen);
-				sized = { path: target, w: wide, h: high };
+				sized = file.seen ?? null;
+				ready = true;
 			}
 			loaded = true;
 		} catch (e) {
@@ -171,8 +172,9 @@
 		if (redoing) designing.stop();
 	});
 
-	/** The size of the canvas that is already kept, for each design. */
-	let sized: { path: string; w: number; h: number | null } | null = null;
+	/** The size of the canvas that is already kept, the same for every design. ready: this one is open at its size. */
+	let sized: Seen | null = null;
+	let ready = false;
 	let sizing: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		void [wide, high];
@@ -182,10 +184,10 @@
 	});
 	function rememberSize() {
 		clearTimeout(sizing);
-		if (!sized || (sized.w === wide && sized.h === high)) return;
-		sized = { path: sized.path, w: wide, h: high };
+		if (!ready || (sized?.w === wide && sized.h === high)) return;
+		sized = { w: wide, h: high };
 		// It is only a convenience.
-		api.seeDesign(sized.path, { w: wide, h: high }).catch(() => {});
+		api.seeDesigns(sized).catch(() => {});
 	}
 
 	function view(id: string | null) {

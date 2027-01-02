@@ -20,6 +20,7 @@ const { searchAll } = await import('../../src/lib/server/search.ts');
 const { readVariables, serializeVariables, validateVariables, variableEdit } = await import('../../src/lib/server/variables.ts');
 const { addVariable, editVariable, removeVariable } = await import('../../src/lib/server/variable-edit.ts');
 const { placesOfVariable, proposePlaces } = await import('../../src/lib/server/variable-places.ts');
+const { STARTER_CSS } = await import('../../src/lib/design.ts');
 const { linksIn } = await import('../../src/lib/markdown.ts');
 const snapshot = await import('../../src/lib/server/snapshot.ts');
 const { runValidation } = await import('../../src/lib/server/validation.ts');
@@ -695,6 +696,12 @@ test('design: a proposal stays outside the project; saving links it, moving fixe
 	assert.deepEqual(await listDrafts(), []);
 	assert.match(await disk(`${moved}/${moved}.md`), /\[Design of [^\]]+: empty state\]\(empty-state\.html\)/);
 
+	// A design that links a shared look that does not exist brings it back.
+	await saveDesign(view, { ...look, html: look.html.replace('<head>', '<head><link rel="stylesheet" href="../../design.css">') });
+	await rm(path.join(dir, 'design.css'));
+	assert.equal((await readDesign(view)).css, STARTER_CSS);
+	assert.equal(await disk('design.css'), STARTER_CSS);
+
 	for (const bad of ['map.html', 'nothing/x.html', 'screens/map.md', '../x/y.html', '.cache/x.html']) await assert.rejects(saveDesign(bad, look), undefined, bad);
 });
 
@@ -731,7 +738,7 @@ test('shared blocks: a difference waits in each design until it is gone or kept'
 	await compareBlocks();
 	assert.deepEqual(await listDrafts(), []);
 
-	await rememberSize(a, { w: 375, h: null });
-	assert.deepEqual((await readDesign(a)).seen, { w: 375, h: null });
-	await assert.rejects(rememberSize(a, { w: 10, h: 900 }), { status: 400 });
+	await rememberSize({ w: 375, h: null });
+	assert.deepEqual([(await readDesign(a)).seen, (await readDesign(b)).seen], [{ w: 375, h: null }, { w: 375, h: null }]);
+	await assert.rejects(rememberSize({ w: 10, h: 900 }), { status: 400 });
 });
