@@ -57,8 +57,12 @@
 	/** The server names a thread with its first message: the list knows it before. */
 	const title = $derived(chat.current ? (chat.sessions.find((s) => s.id === chat.current!.id) ?? chat.current).title : 'New thread');
 	const waiting = $derived(chat.current ? chat.waitsIn(chat.current.id) : 0);
-	const toDecide = $derived(proposals.filter((p) => !p.later));
-	const inEditor = $derived(waiting - toDecide.length);
+	const open = $derived(proposals.filter((p) => !p.later));
+	const inEditor = $derived(waiting - open.length);
+	/** The ones of the answer in progress cannot be seen yet: they count when it finishes. */
+	const toDecide = $derived(chat.runningHere ? open.filter((p) => !placed.get('')?.includes(p)) : open);
+	/** The first one and, each time it is pressed again, the one after it. */
+	const goToNext = () => (chat.pointing = { id: toDecide[(toDecide.findIndex((p) => p.id === chat.pointing?.id) + 1) % toDecide.length].id });
 	const nameOf = (tab: typeof chat.tab) => (tab.session ? (chat.sessions.find((s) => s.id === tab.id) ?? tab.session).title : 'New thread');
 
 	const about = $derived(chat.aboutOf());
@@ -204,8 +208,10 @@
 		}
 	});
 	$effect(() => {
+		// Opening the thread again later starts at its end, not where it pointed before.
+		if (chat.listing) chat.pointing = null;
 		const id = chat.pointing?.id;
-		if (id && !chat.listing) return pointAt(list, () => list.querySelector(`[data-point="${CSS.escape(id)}"]`));
+		if (id) return pointAt(list, () => list.querySelector(`[data-point="${CSS.escape(id)}"]`));
 	});
 
 	$effect(() => {
@@ -315,7 +321,7 @@
 			{#if chat.runningHere}<li><i class="pulse"></i> The AI is answering</li>
 			{:else if chat.running}<li><i class="pulse"></i> The AI is answering in another thread <button onclick={() => chat.show(chat.running!.tab)}>Go to it</button></li>{/if}
 			{#if queued.length}<li>{queued.length} {queued.length === 1 ? 'message' : 'messages'} queued</li>{/if}
-			{#if toDecide.length}<li class="yours"><button title="Go to the first one" onclick={() => (chat.pointing = { id: toDecide[0].id })}>{toDecide.length} {toDecide.length === 1 ? 'decision' : 'decisions'} waiting for you</button></li>{/if}
+			{#if toDecide.length}<li class="yours"><button title={toDecide.length === 1 ? 'Go to it' : 'Go to the next one'} onclick={goToNext}>{toDecide.length} {toDecide.length === 1 ? 'decision' : 'decisions'} waiting for you</button></li>{/if}
 			{#if inEditor}<li class="yours">{inEditor} {inEditor === 1 ? 'design' : 'designs'} to decide in the editor</li>{/if}
 		</ul>
 	{/if}

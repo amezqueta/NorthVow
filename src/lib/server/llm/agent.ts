@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { belongs, type OnScreen } from '#lib/design.ts';
-import { claimsDone, mayClaim } from '#lib/claims.ts';
+import { announces, claimsDone, mayClaim } from '#lib/claims.ts';
 import { splitOptions, withoutOptions } from '#lib/options.ts';
 import { showsCall, writtenCalls } from '#lib/written.ts';
 import type { ChatEvent, ChatMessage, Passage, ToolRun } from '#lib/types.ts';
@@ -22,7 +22,7 @@ const MAX_ROUNDS = 25;
 
 /** Goes after an answer that speaks of proposing and proposed nothing. */
 const NOTHING_PROPOSED = `[Projectbook] In this answer you called no tool that proposes, so nothing has been proposed: the person sees no change to accept. Writing that something is proposed, redone or fixed does not do it.
-If your answer says or announces it, call the tool now, reading the file first if you need its exact text. If you only asked, gave your opinion or spoke of what already waits, write only NONE.`;
+If your answer says or announces it, call the tool now, reading the file first if you need its exact text. If you only asked, gave your opinion or spoke of what already waits, write only NONE. A change you announce now and did not propose is not one that already waits.`;
 
 type Emit = (event: ChatEvent) => void;
 
@@ -157,6 +157,8 @@ async function answer(session: StoredSession, model: Model, messages: LlmMessage
 				}
 				if (options.length) message.options = options;
 				if (checked && !proposed && showsCall(message.content)) message.unproposed = true;
+				// With others waiting from before, the person would look for the new one among them.
+				else if (checked && !proposed && announces(message.content)) message.unproposed = true;
 				else if (checked && !proposed && claimsDone(message.content) && !(await proposedIn(session.id)).waiting.length && !(await listDrafts()).some((d) => belongs(d, session.id))) message.unproposed = true;
 				break;
 			}

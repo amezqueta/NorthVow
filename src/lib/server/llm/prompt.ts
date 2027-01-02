@@ -1,7 +1,7 @@
 import { BRIEF_PATH } from '#lib/brief.ts';
 import { mayClaim } from '#lib/claims.ts';
 import { describeTool } from '#lib/components/chat/activity.ts';
-import { belongs, isDesign, type OnScreen } from '#lib/design.ts';
+import { belongs, isDesign, SECTION, type OnScreen } from '#lib/design.ts';
 import { spansOf } from '#lib/markup.ts';
 import { inProject, isCode } from '#lib/code.ts';
 import { listDrafts } from '#lib/server/design.ts';
@@ -74,6 +74,7 @@ How ${BOOK_NAME} is organized:
 - What the product uses word for word, such as a prompt, goes between \`<!--prompt-->\` and \`<!--/prompt-->\`, each on its own line; a value that is only the default, between \`<!--default-->\` and \`<!--/default-->\`. Always write both: the one that opens and the one that closes.
 - A folder can have designs, one per view or state: .html files next to its document (chat/chat.html, chat/threads.html). You draw them with write_file and change them with edit_file; the person sees them drawn in the design editor, which opens by itself, and accepts them there.
 - A design is a still picture of a screen: a whole page from <!doctype html> to </html>, with no scripts, images, external fonts or addresses to other sites, icons as inline <svg> and real content from the documents. It links the shared look, <link rel="stylesheet" href="../../design.css">, and uses its variables and classes instead of repeating values. Read design.css and a design that already exists before drawing. <meta name="projectbook-size" content="desktop"> says the screen it is first seen as: desktop, tablet or phone. It is responsive: it has to work at any width.
+- One design can hold several views or states of the same screen, each in its own <section ${SECTION}="Name"> around only what changes between them: the editor shows them side by side, each as a whole screen, and what is outside every section is written once and seen in all of them. Use them for states or variants worth comparing, not for the parts of a screen; another screen goes in another file. A change names its section and touches only that one.
 - A file is renamed with rename_file, and the links to it are fixed by themselves: never propose those links apart. If something else names it in its text, propose that change too. Folders, the document of a folder and the fixed files are not renamed with it: the person renames a folder from its card on the map.
 - What is undecided is not written in the documents: ask it in the chat, so the person decides it. If they leave without answering, Projectbook moves it to Questions.
 - variables.json: each repeated datum, once, with its unit in "unit" and what it is for in "description". Changed with change_variable. In the .md files it is cited as {{key}}. Those of type "env" are environment variables: only the name, with null value. Never store passwords or keys.

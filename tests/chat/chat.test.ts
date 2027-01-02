@@ -311,6 +311,14 @@ test('an answer that says it proposed without doing it is made to do it', async 
 	replies = [say('Fine.')];
 	await turn(s.id, 'And now?');
 	assert.match(requests.at(-1)!.messages.at(-1).content, /Change vision\/vision\.md: waits for the person/);
+	// With that one still waiting, speaking of it is true; announcing another that is not there is not.
+	replies = [say('La propuesta sigue esperando.'), say('NONE')];
+	await turn(s.id, 'Is it there?');
+	assert.equal((await last()).unproposed, undefined);
+	replies = [say('Propongo ajustar también el primer párrafo. Las dos propuestas están en el editor.'), say('NONE')];
+	await turn(s.id, 'Write it down');
+	assert.equal((await last()).unproposed, true);
+
 	await proposals.resolveProposal(change.id, false);
 	replies = [say('Los cambios ya están propuestos.'), say('NONE')];
 	await turn(s.id, 'Do it again');

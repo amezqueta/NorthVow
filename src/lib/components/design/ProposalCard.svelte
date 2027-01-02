@@ -5,7 +5,7 @@
 	import type { DesignDraft, Look } from '#lib/design.ts';
 	import { pageOf } from '#lib/doc.ts';
 	import { appear, shrink } from '#lib/state/motion.svelte.ts';
-	import { changesOf } from './dom.ts';
+	import { changedSections, changesOf, sectionAt } from './dom.ts';
 	import Preview from './Preview.svelte';
 
 	/** What the AI proposes for the design, with what it asks about it. busy: something is being asked or saved. */
@@ -36,6 +36,12 @@
 	} = $props();
 
 	const changes = $derived(now ? changesOf(now, look) : []);
+	/** What it changes: an element, one or more sections, or all of it. */
+	const scope = $derived.by(() => {
+		if (!draft.part) return (now && changedSections(now.html, look.html)?.join(', ')) || 'Whole design';
+		const section = sectionAt(draft.html, draft.part.way);
+		return section && !draft.part.name.startsWith('Section ') ? `${section} · ${draft.part.name}` : draft.part.name;
+	});
 </script>
 
 {#snippet discuss()}
@@ -43,7 +49,7 @@
 {/snippet}
 
 <article class={{ current, flowing: answering }} in:appear out:shrink={settled} aria-label={`Proposal: ${draft.request}`} aria-current={current ? 'true' : undefined}>
-	<div class="head"><span class={['src', { chat: draft.session, shared: draft.shared }]}>{draft.shared ? 'Review' : draft.session ? 'Chat' : 'Editor'}</span><span class="scope">{draft.part?.name ?? 'Whole design'}</span></div>
+	<div class="head"><span class={['src', { chat: draft.session, shared: draft.shared }]}>{draft.shared ? 'Review' : draft.session ? 'Chat' : 'Editor'}</span><span class="scope">{scope}</span></div>
 	<button class="what" title={current ? 'Back to the design' : 'See it in the design'} aria-pressed={current} onclick={onview}>“{draft.request}” <span>Nothing is saved until you accept.</span></button>
 	<div class="small"><Preview before={now} after={look} {wide} /></div>
 	<div class="rest">

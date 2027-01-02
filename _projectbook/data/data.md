@@ -8,7 +8,7 @@ Everything is files inside `_projectbook`.
 
 The premises are in `project.md`. The name is the title and each part has its section, with fixed titles. Sections added by hand are kept. `rules.md` has one entry per rule, its `##` title and `- Field: value` fields. What is not a field is kept as a note. `variables.json` has `{id, key, value, type, unit, description}` for each one. They are cited with the key between double braces. The `env` type is an environment variable, with only its name.
 
-The document of each folder is `<folder>/<folder>.md`, with its images beside it. There can be other loose `.md` files. A design is `<folder>/<name>.html`, linked from the document of its folder. It carries its own styles and links to `design.css`, the look shared by all designs, at the root because it belongs to no folder. Its colors and type are the variables of `:root`.
+The document of each folder is `<folder>/<folder>.md`, with its images beside it. There can be other loose `.md` files. A design is `<folder>/<name>.html`, linked from the document of its folder. Each of its sections is marked with `data-section` and its name. It carries its own styles and links to `design.css`, the look shared by all designs, at the root because it belongs to no folder. Its colors and type are the variables of `:root`.
 
 Inside documents, tags mark literal content: `<!--prompt-->` ... `<!--/prompt-->` is used verbatim by the product, such as a personality prompt; `<!--default-->` ... `<!--/default-->` is a value that is only the default, editable by the person. [Hand off to the AI](../functions/handoff/handoff.md) warns of a tag without its pair.
 

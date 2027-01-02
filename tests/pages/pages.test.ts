@@ -12,7 +12,7 @@ import { citesOf, citeValue, linkName, looseValues, mentionsOf, namesIn, placesO
 import { optionsFor, replaced, typingAt } from '../../src/lib/complete.ts';
 import { compare } from '../../src/lib/diff.ts';
 import { cleanCss, dropSpot, freeDesign, hexColor, readAnswer, readTokens, relinkStyle, setToken, styleHref, visibleLines } from '../../src/lib/design.ts';
-import { claimsDone, mayClaim } from '../../src/lib/claims.ts';
+import { announces, claimsDone, mayClaim } from '../../src/lib/claims.ts';
 import { elementAt, joinStyle, linesOf, rulesOf, spansOf, splitStyle, still } from '../../src/lib/markup.ts';
 import { PERSONALITIES } from '../../src/lib/personalities.ts';
 import type { Doc, FolderNode, ProjectInfo, Proposal, Variable } from '../../src/lib/types.ts';
@@ -353,6 +353,8 @@ test('personalities: the prompt is the one of its document, word for word', asyn
 test('what an answer claims: only what it states, in several languages', () => {
 	for (const t of ['Propuesto con su cierre.\n\n¿Cerramos?', 'Lo rehago con apertura y cierre:', 'He vuelto a proponer el cambio.', 'I have proposed it.', 'Propuse una línea entre secciones.', 'Ich habe es vorgeschlagen.', '提案しました。']) assert.ok(mayClaim(t) && claimsDone(t), t);
 	assert.deepEqual([mayClaim('Antes de proponer nada, leo las reglas.'), claimsDone('Antes de proponer nada, leo las reglas.')], [true, false], 'asked, but without a notice');
+	for (const t of ['Propongo ajustarlo para que convivan.', 'Lo propongo en el documento.', 'I propose a shorter one.', "I'm proposing it now."]) assert.ok(announces(t), t);
+	for (const t of ['No propongo nada.', 'No lo propongo todavía.', 'Propongo nada más.', "I don't propose it.", '¿Lo propongo así?', 'Las propuestas están en el editor; la de Style sigue esperando.']) assert.ok(!announces(t), t);
 	for (const t of ['¿Lo propongo así?', 'La idea es buena.', 'Shall I propose it?\n\n```options\nYes, propose it\n```', '']) assert.ok(!mayClaim(t), t);
 });
 

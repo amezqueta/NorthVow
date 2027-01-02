@@ -1,7 +1,7 @@
 import path, { posix } from 'node:path';
 import { BRIEF_PATH, commandLine, parseBrief, parseCommands, type Brief } from '#lib/brief.ts';
 import { ENTRY_DOCS, type Entry } from '#lib/entries.ts';
-import { isDesign, readTokens, STYLE_PATH } from '#lib/design.ts';
+import { isDesign, readTokens, SECTION, STYLE_PATH } from '#lib/design.ts';
 import { INDEX, mapPage, pageOf, pointTo, setSection, splitFront } from '#lib/doc.ts';
 import type { Doc, FileEntry, FolderNode, Handoff, Issue, IssueCheck, Proposal, Question, Variable } from '#lib/types.ts';
 import { readPackage, readRoot } from './detect.ts';
@@ -60,7 +60,7 @@ function topDocs(s: Sources): { title: string; path: string; description: string
 /** With more, copying the values costs more than opening variables.json. */
 const MAX_VALUES = 15;
 
-const DESIGNS = ` The \`.html\` files next to a document are its design: what is built has to look like them, with the values of \`${BOOK_NAME}/${STYLE_PATH}\`.`;
+const DESIGNS = ` The \`.html\` files next to a document are its design: what is built has to look like them, with the values of \`${BOOK_NAME}/${STYLE_PATH}\`. Each \`${SECTION}\` in one is another view or state of the same screen, never a part below the others.`;
 
 /** Goes in every project: without it, what is decided while building stays only in the code. */
 const RECORD = [

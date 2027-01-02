@@ -100,8 +100,8 @@
     .mode b { font-weight:600; padding:2px 9px; border:1px solid var(--border-strong);
       border-radius:999px; background:var(--accent-soft); color:var(--accent-text); }
 
-    .zoomwrap { width:960px; }
-    .canvas { width:1280px; transform:scale(.75); transform-origin:top left;
+    .zoomwrap { width:430px; height:504px; }
+    .canvas { width:768px; height:900px; transform:scale(.56); transform-origin:top left;
       background:var(--bg-panel); border:1px solid var(--border-strong);
       border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
 
@@ -119,6 +119,14 @@
       border-bottom:1px solid var(--border); }
     .canvas-head h2 { margin:0; font-size:15px; }
     .canvas-head p { margin:0; font-size:13px; color:var(--text-faint); }
+
+    /* The sections of the design, side by side, each under its name */
+    .sections { display:flex; align-items:flex-start; gap:36px; }
+    .section-view { display:grid; gap:6px; }
+    .section-name { justify-self:start; padding:2px 4px; border:0; border-radius:var(--radius-sm);
+      background:transparent; color:var(--text-dim); font:inherit; font-size:12px; cursor:pointer; }
+    .section-name:hover { background:var(--bg-hover); color:var(--text); }
+    .section-name.on { color:var(--accent-text); }
 
     .row { display:flex; gap:14px; padding:16px 18px 10px; }
     .tile { flex:1; position:relative; display:grid; gap:6px; align-content:start;
@@ -317,12 +325,12 @@
 
       <div class="width" title="Drag to resize the canvas · click the number to type a width" style="box-sizing: border-box; width: 115px; flex: 0 0 auto;">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"></path></svg>
-        1280 px
+        768 px
         <span class="caret"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10l4-4 4 4"></path></svg></span>
         <div class="menu">
           <div>Phone <span>375</span></div>
-          <div>Tablet <span>768</span></div>
-          <div class="on">Desktop <span>1280</span></div>
+          <div class="on">Tablet <span>768</span></div>
+          <div>Desktop <span>1280</span></div>
           <div>Wide <span>1920</span></div>
         </div>
       </div>
@@ -413,6 +421,9 @@
   <span class="mode">Drop: <b>Free</b></span>
 </div>
 
+        <div class="sections">
+        <div class="section-view">
+        <button class="section-name on" title="See this section as wide as it fits">Filled</button>
         <div class="zoomwrap">
         <div class="canvas">
           <div class="canvas-head">
@@ -442,10 +453,31 @@
           </div>
         </div>
         </div>
+        </div>
+
+        <div class="section-view">
+        <button class="section-name" title="See this section as wide as it fits">Empty</button>
+        <div class="zoomwrap">
+        <div class="canvas">
+          <div class="canvas-head">
+            <h2>Folder</h2>
+            <p>Nothing is written yet.</p>
+          </div>
+
+          <div class="row">
+            <div class="tile is-dragged">
+              <h3>Say what goes here</h3>
+              <p>The AI asks what it needs and proposes the first text.</p>
+            </div>
+          </div>
+        </div>
+        </div>
+        </div>
+        </div>
 
         <div class="zoombar" title="Drag empty canvas to pan · scroll to zoom">
           <button title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14M5 7h4"></path></svg></button>
-          <span class="val">75%</span>
+          <span class="val">56%</span>
           <button title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14M5 7h4M7 5v4"></path></svg></button>
           <button title="Fit" aria-label="Fit the canvas"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"></path></svg></button>
         </div>
@@ -503,7 +535,7 @@
           <article class="card proposal preparing">
             <div class="proposal-head">
               <span class="src chat">Chat</span>
-              <span class="scope">Card: Index</span>
+              <span class="scope">Filled · Card: Index</span>
             </div>
             <p class="asked">Preparing…</p>
           </article>
@@ -519,7 +551,7 @@
               <div class="thumb-top">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path></svg>
                 If accepted
-                <span class="view">1280 px</span>
+                <span class="view">768 px</span>
               </div>
               <div class="thumb">
                 <span class="t-head"></span>
@@ -574,7 +606,7 @@
               <div class="thumb-top">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path></svg>
                 If accepted
-                <span class="view">1280 px</span>
+                <span class="view">768 px</span>
               </div>
               <div class="thumb">
                 <span class="t-head is-removed"></span>
@@ -609,7 +641,7 @@
           <article class="card proposal">
             <div class="proposal-head">
               <span class="src chat">Chat</span>
-              <span class="scope">Card: Index</span>
+              <span class="scope">Filled · Card: Index</span>
             </div>
             <p class="asked">“Index lists the sections in order.” <em>Nothing is saved until you accept.</em></p>
 
@@ -617,7 +649,7 @@
               <div class="thumb-top">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3.5" width="12" height="9" rx="1.5"></rect><path d="M2 6.5h12"></path></svg>
                 If accepted
-                <span class="view">1280 px</span>
+                <span class="view">768 px</span>
               </div>
               <div class="thumb">
                 <span class="t-head"></span>

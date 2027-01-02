@@ -5,223 +5,222 @@
 <title>Designer — Projectbook</title>
 <link rel="stylesheet" href="../../design.css">
 <style>
-  .page { padding: 28px 32px; max-width: 1120px; }
+  .page { padding: 28px 20px; display: flex; justify-content: center; }
+  .sheet { width: 100%; max-width: 720px; display: grid; gap: 18px; }
 
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
-  h1 { margin: 0; font-size: 24px; }
-  .head p { margin: 4px 0 0; }
-  .head .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .head h1 { margin: 0; font-size: 22px; }
+  .head p { margin: 4px 0 0; font-size: 13px; }
 
-  .button-primary { background: var(--accent); border-color: var(--accent-strong); color: var(--on-accent); }
-  .button-primary:hover { background: var(--accent-hover); }
-  .button-quiet { background: transparent; border-color: var(--border-strong); }
-  .button-sm { padding: 5px 10px; font-size: 13px; }
+  .card-title { margin: 0; font-size: 15px; }
+  .card-sub { margin: 4px 0 0; font-size: 13px; }
 
-  .card-title { margin: 0 0 14px; font-size: 15px; letter-spacing: .01em; }
-  .caption { margin: -8px 0 14px; font-size: 13px; }
+  /* Token list */
+  .token-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .token { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+  .token:hover { background: var(--bg-hover); }
+  .token .t-name { font-size: 13px; flex: 1 1 auto; min-width: 0; }
+  .token .t-kind { font-size: 11px; color: var(--text-faint); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; flex: 0 0 auto; }
+  .token code { font-family: var(--mono); font-size: 12px; color: var(--text-dim); flex: 0 0 auto; }
+  .token i { width: 30px; height: 30px; border-radius: var(--radius-sm); border: 1px solid var(--border); flex: 0 0 auto; }
 
-  .cols { display: grid; grid-template-columns: 1fr 1.1fr; gap: 18px; align-items: start; }
-  .stack { display: grid; gap: 18px; }
-  .fixed-card { margin-top: 18px; }
+  /* Derived tokens nested under their base */
+  .token-group { display: flex; flex-direction: column; gap: 8px; margin-left: 16px; padding-left: 14px; border-left: 2px solid var(--border-strong); }
 
-  /* Accent card */
-  .accent-top { display: flex; gap: 14px; align-items: stretch; }
-  .chip { flex: 0 0 140px; min-height: 104px; border-radius: var(--radius-sm); background: var(--accent); border: 1px solid var(--accent-strong); }
-  .accent-fields { flex: 1 1 auto; display: grid; gap: 10px; align-content: start; min-width: 0; }
-  .hex { font-family: var(--mono); font-size: 14px; letter-spacing: .02em; }
-  .presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .preset { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid var(--border-strong); cursor: pointer; }
-  .preset:hover { outline: 1px solid var(--text-faint); outline-offset: 2px; }
-  .preset[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+  /* Selected token: opens to hold its own editing controls */
+  .token.selected { flex-direction: column; align-items: stretch; min-height: 0; gap: 14px; padding: 10px; border-color: var(--border-strong); background: var(--bg-raised); cursor: default; }
+  .token.selected:hover { background: var(--bg-raised); }
+  .token.selected .t-head { display: flex; align-items: center; gap: 10px; }
+  .token.selected .t-name { font-size: 14px; font-weight: 600; }
 
-  .family { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
-  .tone { display: grid; grid-template-columns: 30px 1fr auto auto; align-items: center; gap: 10px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-  .tone i { width: 30px; height: 30px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
-  .tone .t-name { font-size: 13px; }
-  .tone .t-formula { font-size: 12px; color: var(--text-faint); }
-  .tone code { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
-  .t-hover i { background: color-mix(in srgb, var(--accent) 88%, black); }
-  .t-strong i { background: color-mix(in srgb, var(--accent) 70%, black); }
-  .t-soft i { background: color-mix(in srgb, var(--accent) 25%, var(--bg)); }
-  .t-text i { background: color-mix(in srgb, var(--accent) 65%, white); }
-  .t-on i { background: var(--on-accent); }
+  /* Derived rows: the two tokens it is mixed from, with the mix slider */
+  .token.derived .part { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .token.derived .sw { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); }
+  .token.derived .nm { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
+  .token.derived .plus { font-size: 12px; color: var(--text-faint); }
+  .token.derived .mix-ctl { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .token.derived .mix-val { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .token input[type="range"] { -webkit-appearance: none; appearance: none; width: 116px; height: 12px; margin: 0; background: transparent; cursor: pointer; }
+  .token input[type="range"]::-webkit-slider-runnable-track { height: 8px; border: 1px solid var(--border); border-radius: 999px; background: linear-gradient(90deg, var(--a), var(--b)); }
+  .token input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -3px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+  .token input[type="range"]::-moz-range-track { height: 8px; border: 1px solid var(--border); border-radius: 999px; background: linear-gradient(90deg, var(--a), var(--b)); }
+  .token input[type="range"]::-moz-range-thumb { width: 13px; height: 13px; margin-top: -3px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
 
-  .copy { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text-faint); cursor: pointer; }
-  .copy:hover { background: var(--bg-hover); color: var(--text); }
+  /* Source: own color or mix of two */
+  .source { display: flex; flex-direction: column; gap: 14px; }
+  .mode { display: flex; align-items: center; gap: 6px; }
+  .mode .m-opt { font-size: 12px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text-dim); cursor: pointer; }
+  .mode .m-opt[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: var(--bg-hover); }
+  .mix-panel { display: grid; gap: 10px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .mix-panel .m-part { display: flex; align-items: center; gap: 8px; }
+  .mix-panel select { font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; }
+  .mix-panel .dot { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); flex: 0 0 auto; }
+  .mix-panel .mix-row { display: flex; align-items: center; gap: 10px; }
+  .mix-panel .mix-row .mix-val { font-family: var(--mono); font-size: 12px; color: var(--text-dim); flex: 0 0 auto; }
+  .mix-panel .mix-row input[type="range"] { flex: 1 1 auto; }
 
-  /* Preview card */
-  .mini { display: grid; gap: 12px; padding: 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-  .mini h3 { margin: 0; font-size: 15px; }
-  .mini p { margin: 0; font-size: 13px; }
-  .mini .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .link { color: var(--accent-text); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
-  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
-  .badge { padding: 3px 9px; border-radius: 999px; font-size: 12px; border: 1px solid; }
-  .b-ok { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
-  .b-warn { color: var(--warn); background: var(--mark); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
-  .b-danger { color: var(--danger); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
-
-  /* Type card */
-  .type { display: grid; gap: 8px; }
-  .type-row { display: grid; grid-template-columns: 1fr 56px auto; align-items: center; gap: 12px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-  .type-row .t-label { font-size: 13px; }
-  .type-row .t-family { font-family: var(--mono); font-size: 12px; color: var(--text-faint); }
-  .sample { text-align: center; color: var(--text); }
-  .s-body { font-family: var(--font); font-size: 15px; }
-  .s-display { font-family: var(--display); font-size: 24px; }
-  .s-mono { font-family: var(--mono); font-size: 14px; }
-
-  /* Fixed colors card */
-  .fixed { display: flex; gap: 8px; flex-wrap: wrap; }
-  .fixed .swatch { display: flex; align-items: center; gap: 7px; padding: 5px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; font-size: 12px; color: var(--text-dim); }
-  .fixed .swatch i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border-strong); }
-  .fixed .swatch code { font-family: var(--mono); font-size: 11px; }
-  .f-bg i { background: var(--bg); } .f-panel i { background: var(--bg-panel); }
-  .f-text i { background: var(--text); } .f-dim i { background: var(--text-dim); }
-  .f-ok i { background: var(--ok); } .f-warn i { background: var(--warn); } .f-danger i { background: var(--danger); }
-
-  @media (max-width: 960px) {
-    .cols { grid-template-columns: 1fr; }
+  /* Spectrum with marker */
+  .spectrum {
+    position: relative; height: 120px; cursor: crosshair; touch-action: none;
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    background-image:
+      linear-gradient(to bottom, color-mix(in srgb, white 45%, transparent), transparent 52%, color-mix(in srgb, black 50%, transparent)),
+      linear-gradient(90deg, hsl(0 100% 50%), hsl(60 100% 50%), hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%), hsl(360 100% 50%));
   }
-  @media (max-width: 600px) {
-    .page { padding: 20px 16px; }
-    .accent-top { flex-direction: column; }
-    .chip { flex: 0 0 auto; min-height: 72px; }
-    .tone { grid-template-columns: 26px 1fr auto; }
-    .tone code { grid-column: 2; }
-    .copy { grid-column: 3; }
+  .spectrum .marker {
+    position: absolute; left: 73%; top: 22%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    border: 2px solid #fff; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(0 0 0 / 0.35);
+  }
+
+  /* Hue, saturation, lightness */
+  .sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .slider { display: grid; gap: 6px; padding: 9px 11px 11px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .slider .s-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .slider .s-name { font-size: 12px; color: var(--text-faint); }
+  .slider .s-val { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+
+  .slider input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; }
+  .slider input[type="range"]::-webkit-slider-runnable-track { height: 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--track); }
+  .slider input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -1px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+  .slider input[type="range"]::-moz-range-track { height: 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--track); }
+  .slider input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; margin-top: -1px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+
+  @media (max-width: 700px) {
+    .sliders { grid-template-columns: 1fr; }
+    .spectrum { height: 88px; }
+    .token { flex-wrap: wrap; }
+    .token code { flex-basis: 100%; }
   }
 </style>
 </head>
 <body>
 <main class="page">
-  <div class="head">
-    <div>
-      <h1>Designer</h1>
-      <p class="muted">Changes the colors and type of every design at once.</p>
-    </div>
-    <div class="actions">
-      <button class="button">Undo</button>
-      <button class="button button-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path><circle cx="9" cy="7" r="2" fill="currentColor" stroke="none"></circle><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"></circle><circle cx="7" cy="17" r="2" fill="currentColor" stroke="none"></circle></svg> Colors and type</button>
-    </div>
-  </div>
-
-  <div class="cols">
-    <section class="card">
-      <h2 class="card-title">Accent</h2>
-
-      <div class="accent-top">
-        <div class="chip" aria-hidden="true"></div>
-        <div class="accent-fields">
-          <input class="input hex" value="#a56bff" aria-label="Accent value" spellcheck="false">
-          <div class="presets" role="group" aria-label="Accent presets">
-            <button class="preset" aria-pressed="true" style="background:#a56bff" aria-label="#a56bff"></button>
-            <button class="preset" style="background:#4fd08a" aria-label="#4fd08a"></button>
-            <button class="preset" style="background:#f2b84b" aria-label="#f2b84b"></button>
-            <button class="preset" style="background:#ff7a86" aria-label="#ff7a86"></button>
-            <button class="preset" style="background:#5b8cff" aria-label="#5b8cff"></button>
-            <button class="preset" style="background:#3fc6c0" aria-label="#3fc6c0"></button>
-          </div>
-        </div>
+  <div class="sheet">
+    <div class="head">
+      <div>
+        <h1>Designer</h1>
+        <p class="muted">Changes the colors of every design at once.</p>
       </div>
+      <button class="button">Undo</button>
+    </div>
 
-      <div class="family">
-        <div class="tone t-hover">
-          <i aria-hidden="true"></i>
-          <span class="t-name">Hover<span class="t-formula"> — accent + 12% black</span></span>
+    <section class="card">
+      <h2 class="card-title">Tokens</h2>
+      <p class="card-sub muted">Select a token to edit it. Derived tokens are mixes that follow the tokens they are built from.</p>
+
+      <div class="token-list" role="tree" aria-label="Color tokens">
+        <div class="token selected" role="treeitem" aria-level="1" aria-expanded="true" aria-selected="true">
+          <div class="t-head">
+            <span class="t-name">Accent</span>
+            <span class="t-kind">base</span>
+            <code>#a56bff</code>
+            <i style="background:#a56bff" aria-hidden="true"></i>
+          </div>
+          <section class="source" data-section="Own color">
+            <div class="mode" role="group" aria-label="Accent source">
+              <button class="m-opt" aria-pressed="true">Own color</button>
+              <button class="m-opt" aria-pressed="false">Mix of two</button>
+            </div>
+            <div class="spectrum" role="img" aria-label="Full hue spectrum, lighter toward the top and darker toward the bottom. Accent #a56bff, hue 264°, lightness 71%">
+              <span class="marker" aria-hidden="true"></span>
+            </div>
+            <div class="sliders">
+              <div class="slider" style="--track: linear-gradient(90deg, hsl(0 100% 71%), hsl(60 100% 71%), hsl(120 100% 71%), hsl(180 100% 71%), hsl(240 100% 71%), hsl(300 100% 71%), hsl(360 100% 71%));">
+                <span class="s-head"><span class="s-name">Hue</span><span class="s-val">264°</span></span>
+                <input type="range" min="0" max="360" step="1" value="264" aria-label="Hue">
+              </div>
+              <div class="slider" style="--track: linear-gradient(90deg, hsl(264 0% 71%), hsl(264 100% 71%));">
+                <span class="s-head"><span class="s-name">Saturation</span><span class="s-val">100%</span></span>
+                <input type="range" min="0" max="100" step="1" value="100" aria-label="Saturation">
+              </div>
+              <div class="slider" style="--track: linear-gradient(90deg, var(--bg), hsl(264 100% 71%), var(--text));">
+                <span class="s-head"><span class="s-name">Lightness</span><span class="s-val">71%</span></span>
+                <input type="range" min="0" max="100" step="1" value="71" aria-label="Lightness">
+              </div>
+            </div>
+          </section>
+          <section class="source" data-section="Mix of two">
+            <div class="mode" role="group" aria-label="Accent source">
+              <button class="m-opt" aria-pressed="false">Own color</button>
+              <button class="m-opt" aria-pressed="true">Mix of two</button>
+            </div>
+            <div class="mix-panel" aria-label="Mix of two parts">
+              <div class="m-part">
+                <span class="dot" style="background:#a56bff" aria-hidden="true"></span>
+                <select aria-label="First part"><option>Token Accent</option><option>Token Background</option><option>Token Text</option><option>Raw color</option></select>
+              </div>
+              <div class="m-part">
+                <span class="dot" style="background:#0b0b18" aria-hidden="true"></span>
+                <select aria-label="Second part"><option>Token Background</option><option>Token Accent</option><option>Token Text</option><option>Raw color</option></select>
+              </div>
+              <div class="mix-row" style="--a:#a56bff; --b:#0b0b18;">
+                <span class="mix-val">88%</span>
+                <input type="range" min="0" max="100" step="1" value="88" aria-label="Share of the first part">
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="token-group" role="group" aria-label="Variants of Accent">
+        <div class="token derived" role="treeitem" aria-level="2" aria-selected="false">
+          <span class="t-name">Hover</span>
+          <span class="part"><span class="sw" style="background:#a56bff" aria-hidden="true"></span><span class="nm">Accent</span></span>
+          <span class="part"><span class="sw" style="background:#0b0b18" aria-hidden="true"></span><span class="nm">Background</span></span>
+          <span class="mix-ctl" style="--a:#a56bff; --b:#0b0b18;">
+            <span class="mix-val">Accent 88%</span>
+            <input type="range" min="0" max="100" step="1" value="88" aria-label="Accent share of Hover">
+          </span>
           <code>#8a4fe0</code>
-          <button class="copy" aria-label="Copy #8a4fe0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg></button>
+          <i style="background:#8a50e2" aria-hidden="true"></i>
         </div>
-        <div class="tone t-strong">
-          <i aria-hidden="true"></i>
-          <span class="t-name">Strong<span class="t-formula"> — accent + 30% black</span></span>
+        <div class="token derived" role="treeitem" aria-level="2" aria-selected="false">
+          <span class="t-name">Strong</span>
+          <span class="part"><span class="sw" style="background:#a56bff" aria-hidden="true"></span><span class="nm">Accent</span></span>
+          <span class="part"><span class="sw" style="background:#0b0b18" aria-hidden="true"></span><span class="nm">Background</span></span>
+          <span class="mix-ctl" style="--a:#a56bff; --b:#0b0b18;">
+            <span class="mix-val">Accent 70%</span>
+            <input type="range" min="0" max="100" step="1" value="70" aria-label="Accent share of Strong">
+          </span>
           <code>#7a3fd1</code>
-          <button class="copy" aria-label="Copy #7a3fd1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg></button>
+          <i style="background:#7a3fd1" aria-hidden="true"></i>
         </div>
-        <div class="tone t-soft">
-          <i aria-hidden="true"></i>
-          <span class="t-name">Soft<span class="t-formula"> — accent + 75% bg</span></span>
+        <div class="token derived" role="treeitem" aria-level="2" aria-selected="false">
+          <span class="t-name">Soft</span>
+          <span class="part"><span class="sw" style="background:#a56bff" aria-hidden="true"></span><span class="nm">Accent</span></span>
+          <span class="part"><span class="sw" style="background:#0b0b18" aria-hidden="true"></span><span class="nm">Background</span></span>
+          <span class="mix-ctl" style="--a:#a56bff; --b:#0b0b18;">
+            <span class="mix-val">Accent 25%</span>
+            <input type="range" min="0" max="100" step="1" value="25" aria-label="Accent share of Soft">
+          </span>
           <code>#35205f</code>
-          <button class="copy" aria-label="Copy #35205f"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg></button>
+          <i style="background:#35205f" aria-hidden="true"></i>
         </div>
-        <div class="tone t-text">
-          <i aria-hidden="true"></i>
-          <span class="t-name">Accent text<span class="t-formula"> — accent + 35% white</span></span>
+        <div class="token derived" role="treeitem" aria-level="2" aria-selected="false">
+          <span class="t-name">Accent text</span>
+          <span class="part"><span class="sw" style="background:#a56bff" aria-hidden="true"></span><span class="nm">Accent</span></span>
+          <span class="part"><span class="sw" style="background:#f1effa" aria-hidden="true"></span><span class="nm">Text</span></span>
+          <span class="mix-ctl" style="--a:#a56bff; --b:#f1effa;">
+            <span class="mix-val">Accent 65%</span>
+            <input type="range" min="0" max="100" step="1" value="65" aria-label="Accent share of Accent text">
+          </span>
           <code>#cdb0ff</code>
-          <button class="copy" aria-label="Copy #cdb0ff"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg></button>
+          <i style="background:#cdb0ff" aria-hidden="true"></i>
         </div>
-        <div class="tone t-on">
-          <i aria-hidden="true"></i>
-          <span class="t-name">On accent<span class="t-formula"> — fixed</span></span>
+        </div>
+        <div class="token" role="treeitem" aria-level="1" aria-selected="false">
+          <span class="t-name">Background</span>
+          <span class="t-kind">base</span>
           <code>#0b0b18</code>
-          <button class="copy" aria-label="Copy #0b0b18"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg></button>
+          <i style="background:#0b0b18" aria-hidden="true"></i>
+        </div>
+        <div class="token" role="treeitem" aria-level="1" aria-selected="false">
+          <span class="t-name">Text</span>
+          <span class="t-kind">base</span>
+          <code>#f1effa</code>
+          <i style="background:#f1effa" aria-hidden="true"></i>
         </div>
       </div>
     </section>
-
-    <div class="stack">
-      <section class="card">
-        <h2 class="card-title">Preview</h2>
-        <p class="caption muted">How it looks with these colors</p>
-        <div class="mini">
-          <h3>Bring design.css to the shared look</h3>
-          <p class="muted">The AI proposes the changes to accept; you accept or reject them.</p>
-          <div class="row">
-            <button class="button button-primary button-sm">Accept</button>
-            <button class="button button-quiet button-sm">Reject</button>
-            <span class="link">3 designs take colors from design.css</span>
-          </div>
-          <div class="badges">
-            <span class="badge b-ok">Types pass</span>
-            <span class="badge b-warn">Off-look</span>
-            <span class="badge b-danger">Build failed</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2 class="card-title">Type</h2>
-        <div class="type">
-          <div class="type-row">
-            <div>
-              <div class="t-label">Body</div>
-              <div class="t-family">Segoe UI Variable Text</div>
-            </div>
-            <span class="sample s-body" aria-hidden="true">Aa</span>
-            <button class="button button-sm">Change</button>
-          </div>
-          <div class="type-row">
-            <div>
-              <div class="t-label">Display</div>
-              <div class="t-family">Segoe UI Variable Text</div>
-            </div>
-            <span class="sample s-display" aria-hidden="true">Aa</span>
-            <button class="button button-sm">Change</button>
-          </div>
-          <div class="type-row">
-            <div>
-              <div class="t-label">Mono</div>
-              <div class="t-family">Cascadia Code</div>
-            </div>
-            <span class="sample s-mono" aria-hidden="true">Aa</span>
-            <button class="button button-sm">Change</button>
-          </div>
-        </div>
-      </section>
-    </div>
   </div>
-
-  <section class="card fixed-card">
-    <h2 class="card-title">Fixed colors</h2>
-    <div class="fixed">
-      <span class="swatch f-bg"><i aria-hidden="true"></i>Background <code>#0b0b18</code></span>
-      <span class="swatch f-panel"><i aria-hidden="true"></i>Surface <code>#10101f</code></span>
-      <span class="swatch f-text"><i aria-hidden="true"></i>Text <code>#f1effa</code></span>
-      <span class="swatch f-dim"><i aria-hidden="true"></i>Dim <code>#b3afcb</code></span>
-      <span class="swatch f-ok"><i aria-hidden="true"></i>Ok <code>#4fd08a</code></span>
-      <span class="swatch f-warn"><i aria-hidden="true"></i>Warn <code>#f2b84b</code></span>
-      <span class="swatch f-danger"><i aria-hidden="true"></i>Danger <code>#ff7a86</code></span>
-    </div>
-  </section>
 </main>
 </body></html>

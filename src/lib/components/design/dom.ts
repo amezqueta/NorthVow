@@ -1,5 +1,5 @@
 import { rulesOf, still as withoutState, type Rule } from '#lib/markup.ts';
-import { ASKED, cleanCss, dropSpot, styleHref, TARGET, type Area, type DesignDraft, type DesignPart, type Look } from '#lib/design.ts';
+import { ASKED, cleanCss, dropSpot, SECTION, styleHref, TARGET, type Area, type DesignDraft, type DesignPart, type Look } from '#lib/design.ts';
 
 /** Nothing in a design can run or load anything: neither what the model writes nor a file that came with Git. */
 const GUARD = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
@@ -82,6 +82,51 @@ export function withSize(html: string, size: string, path: string): string {
 	return write(doc.documentElement, path);
 }
 
+// --- Sections ---
+
+/** The ones that are not inside another. */
+const sectionsIn = (doc: Document) => [...doc.body.querySelectorAll(`[${SECTION}]`)].filter((el) => el.getAttribute(SECTION)!.trim() && !el.parentElement!.closest(`[${SECTION}]`));
+const namesIn = (doc: Document) => [...new Set(sectionsIn(doc).map((el) => el.getAttribute(SECTION)!))];
+/** The names of its sections, in the order they are written. */
+export const sectionNames = (html: string) => (html.includes(SECTION) ? namesIn(new DOMParser().parseFromString(html, 'text/html')) : []);
+
+/** The name of the section an element is in. */
+export function sectionOf(el: Element): string | null {
+	let name: string | null = null;
+	for (let at = el.closest(`[${SECTION}]`); at; at = at.parentElement?.closest(`[${SECTION}]`) ?? null) name = at.getAttribute(SECTION);
+	return name;
+}
+export function sectionAt(html: string, way: number[]): string | null {
+	const el = html.includes(SECTION) ? follow(new DOMParser().parseFromString(html, 'text/html'), way) : null;
+	return el && sectionOf(el);
+}
+
+/** Leaves only one section in view. What is outside all of them stays. */
+function showOnly(doc: Document, name: string): void {
+	const style = doc.createElement('style');
+	style.setAttribute(SHARED, '');
+	const text = name.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ');
+	style.textContent = `[${SECTION}]:not([${SECTION}="${text}"], [${SECTION}=""], [${SECTION}] [${SECTION}]) { display: none !important; }`;
+	doc.head.append(style);
+}
+
+/** The sections a proposal changes, or null if it also changes something that is not in one. */
+export function changedSections(before: string, after: string): string[] | null {
+	if (!after.includes(SECTION)) return null;
+	const [a, b] = [open(before).doc, open(after).doc];
+	const [was, is] = [a, b].map((doc) => Map.groupBy(sectionsIn(doc), (el) => el.getAttribute(SECTION)!));
+	if (is.size < 2 || [...was.keys()].some((name) => !is.has(name))) return null;
+	const text = (list: Element[] | undefined) => list?.map((el) => el.outerHTML).join('\n');
+	const changed = [...is].filter(([name, list]) => text(list) !== text(was.get(name))).map(([name]) => name);
+	// New rules are for what is new. A rule that changes can reach any section.
+	const rules = (doc: Document) => [...doc.querySelectorAll('style')].flatMap((el) => el.textContent.split('\n')).map((l) => l.trim()).filter(Boolean);
+	const kept = new Set(rules(b));
+	if (rules(a).some((l) => !kept.has(l))) return null;
+	for (const doc of [a, b]) for (const el of [...sectionsIn(doc), ...doc.querySelectorAll('style')]) el.remove();
+	const rest = (doc: Document) => doc.body.outerHTML.replace(/\s+/g, ' ').replace(/> </g, '><');
+	return changed.length && rest(a) === rest(b) ? changed : null;
+}
+
 function dress(doc: Document, css: string): Document {
 	const style = doc.createElement('style');
 	style.setAttribute(SHARED, '');
@@ -90,20 +135,24 @@ function dress(doc: Document, css: string): Document {
 	return doc;
 }
 
-/** Draws a design in the frame, without reloading it. */
-export function draw(frame: Document, look: Look): void {
+/** Draws a design in the frame, without reloading it. only: the one section that is seen. */
+export function draw(frame: Document, look: Look, only: string | null = null): void {
 	const { doc } = open(look.html);
 	const top = frame.scrollingElement?.scrollTop ?? 0;
-	frame.replaceChild(frame.adoptNode(dress(doc, look.css).documentElement), frame.documentElement);
+	dress(doc, look.css);
+	if (only !== null) showOnly(doc, only);
+	frame.replaceChild(frame.adoptNode(doc.documentElement), frame.documentElement);
 	if (frame.scrollingElement) frame.scrollingElement.scrollTop = top;
 }
 
 export const read = (frame: Document, path: string) => write(frame.documentElement, path);
 
-/** Whole page for a thumbnail, which nobody touches. */
+/** Whole page for a thumbnail, which nobody touches. With several sections, the first one. */
 export function still(look: Look): string {
 	const { doc } = open(look.html);
+	const [first, second] = namesIn(doc);
 	dress(doc, look.css).head.insertAdjacentHTML('afterbegin', HEAD);
+	if (second) showOnly(doc, first);
 	return `<!doctype html>${doc.documentElement.outerHTML}`;
 }
 
@@ -232,6 +281,10 @@ export function previewOf(before: Look | null, after: Look): { page: string; cha
 		}
 	}
 	dress(doc, after.css).head.insertAdjacentHTML('afterbegin', HEAD);
+	// In miniature, the section that changes.
+	const sections = namesIn(doc);
+	const touched = doc.querySelector(`[${CHANGED}], [${REMOVED}]`);
+	if (sections.length > 1) showOnly(doc, (touched && sectionOf(touched)) ?? sections[0]);
 	const mark = doc.createElement('style');
 	mark.textContent = `[${CHANGED}] { outline: 5px solid #8b7cf6 !important; outline-offset: -2px !important; } [${REMOVED}] { outline: 5px dashed #9a97a8 !important; outline-offset: -2px !important; opacity: 0.35 !important; }`;
 	doc.head.append(mark);
@@ -265,6 +318,8 @@ const NAMES: Record<string, string> = {
 	section: 'Section', aside: 'Side panel', svg: 'Drawing', img: 'Image', table: 'Table', form: 'Form'
 };
 export function nameOf(el: Element): string {
+	const section = el.getAttribute(SECTION)?.trim();
+	if (section) return `Section "${section}"`;
 	const text = ((el as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim();
 	return `${NAMES[el.localName] ?? 'Box'}${text && el.localName !== 'svg' ? ` "${text.length > 28 ? `${text.slice(0, 27)}…` : text}"` : ''}`;
 }

@@ -8,6 +8,9 @@ export const STYLE_PATH = 'design.css';
 
 export const isDesign = (path: string) => /\.html?$/i.test(path);
 
+/** Attribute with the name of a section: each one is a view or state of the same screen, and they are seen side by side. */
+export const SECTION = 'data-section';
+
 export interface Size {
 	id: string;
 	label: string;

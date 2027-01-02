@@ -67,7 +67,7 @@ Any change to the code that takes a decision writes it in `_projectbook` as part
 
 ## Where everything is
 
-Before changing anything, read the document of its folder; its index leads to the ones inside. What they say is what has to be built. If the task clashes with them or something is missing, say so before going on. The `.html` files next to a document are its design: what is built has to look like them, with the values of `_projectbook/design.css`.
+Before changing anything, read the document of its folder; its index leads to the ones inside. What they say is what has to be built. If the task clashes with them or something is missing, say so before going on. The `.html` files next to a document are its design: what is built has to look like them, with the values of `_projectbook/design.css`. Each `data-section` in one is another view or state of the same screen, never a part below the others.
 
 - Vision: What problem it solves and what sets it apart from a pile of notes → `_projectbook/vision/vision.md`
 - Personas: Who uses it and in what situation, one folder per persona → `_projectbook/personas/personas.md`

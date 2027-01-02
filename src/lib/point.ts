@@ -77,8 +77,10 @@ export function pointAt(root: HTMLElement, find: () => Element | Range | null): 
 
 function center(root: HTMLElement, target: Element | Range) {
 	let box = (target instanceof Range ? target.startContainer.parentElement : target.parentElement) as HTMLElement | null;
-	while (box && box !== root && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-	if (!box || box === root) return;
+	const scrolls = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+	while (box && box !== root && !scrolls(box)) box = box.parentElement;
+	// In the chat the one that scrolls is the root itself.
+	if (!box || !scrolls(box)) return;
 	const [a, b] = [target.getBoundingClientRect(), box.getBoundingClientRect()];
 	// What does not fit is shown from the top.
 	const gap = Math.max(16, (b.height - a.height) / 3);

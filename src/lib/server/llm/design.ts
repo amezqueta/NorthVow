@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { BRIEF_PATH } from '#lib/brief.ts';
-import { ASKED, cleanCss, readAnswer, readNote, sizeFor, sizeOf, STARTER_CSS, STYLE_PATH, TARGET, type DesignAnswer, type DesignPart, type Look, type OnScreen } from '#lib/design.ts';
+import { ASKED, cleanCss, readAnswer, readNote, SECTION, sizeFor, sizeOf, STARTER_CSS, STYLE_PATH, TARGET, type DesignAnswer, type DesignPart, type Look, type OnScreen } from '#lib/design.ts';
 import { SHARED_BLOCK } from '#lib/blocks.ts';
 import { spansOf } from '#lib/markup.ts';
 import { spokenLanguage } from '#lib/server/settings.ts';
@@ -25,6 +25,7 @@ How to design:
 Rules of the format:
 - It is a still picture: no scripts, no images, no external fonts and no addresses to other sites. Draw icons with a simple inline <svg>.
 - ${STYLE_PATH} is the look shared by all the designs. Use its variables and classes, and do not repeat its values. What only this design needs goes in one <style> in the <head>.
+- One file can hold several views or states of the same screen, each in its own <section ${SECTION}="Name"> around only what changes between them. They are seen side by side, each one as a whole screen with its own width, and what is outside every section is written once and seen in all of them. Use sections when the request asks for states or variants, never for the parts of a screen. If there are sections, change only the one the request is about.
 - An element with the attribute ${SHARED_BLOCK} repeats in other designs. Keep the attribute and its name, and change what it is made of only if the request is about it.`;
 
 const WHOLE = 'Answer with the complete document, from <!doctype html> to </html>, in one ```html block. Keep what the request does not mention exactly as it is.';
